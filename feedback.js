@@ -1,5 +1,6 @@
 const CombatAudio=(()=>{
   const cues={
+    surge:["triangle",392,784,.26,.09,3000],roar:["sawtooth",105,32,.55,.12,650],
     choke:["sawtooth",116,59,.38,.055,480],crush:["noise",1,1,.15,.1,880],
     cleave:["sawtooth",310,54,.22,.08,1450],gauntlet:["sine",155,233,.22,.08,1800],parry:["triangle",660,105,.23,.12,2300],
     elite:["triangle",392,588,.22,.08,2500],

@@ -107,7 +107,7 @@ function enemyBody(w,role,boss,phase,flash){
   bodyFrames.set(key,canvas);return canvas;
 }
 function enemy(g,w,e){
-const r=e.rank||0,sc=e.mini!==undefined?1.8+e.mini*.08:r===2?2.1:r===1?1.45:1,ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],p=(e.phase||0)+e.x*.035,f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
+const r=e.rank||0,sc=e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):r===2?2.1*e.r/28:r===1?1.45:1,ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],p=(e.phase||0)+e.x*.035,f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
 g.save();g.translate(e.x,e.y);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
 g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>.075),-40,-40,80,64);

@@ -2,7 +2,7 @@
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
-A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the boss.
+A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the boss. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and normal waves contain twice as many enemies. Minibosses arrive every 2½ minutes. Pauses and upgrade choices stop the mission clock.
 
 ## Operatives
 

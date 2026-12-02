@@ -143,7 +143,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   .chest-aura { opacity: .48; }
 }
 
-@media (min-width: 540px) and (max-height: 500px) {
+@media (min-width: 540px) and (max-height: 500px), (pointer:coarse) and (orientation:portrait) and (max-width:500px) {
   .dialog:has(.chest-reveal) { padding: 12px 18px; }
   .chest-reveal { grid-template-columns: minmax(0,3fr) minmax(0,4fr); gap: 8px 16px; align-items: center; }
   .chest-reveal .chest-stage { grid-column: 1; }
@@ -154,7 +154,8 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 
 #rotate-phone, #touch-hint { display: none; }
 @media (pointer: coarse) {
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; overflow:hidden; overscroll-behavior:none; }
+  body { --play-height:var(--screen-height,100dvh); position:fixed; inset:0 auto auto 0; width:var(--screen-width,100dvw); height:var(--screen-height,100dvh); overflow:hidden; overscroll-behavior:none; }
   button { touch-action: manipulation; }
   #operative-keys, footer { display: none; }
   .sector, .pilot { min-height: 44px; }
@@ -263,10 +264,10 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 
 @media (pointer: coarse) and (orientation: portrait) {
   html { overflow: hidden; }
-  body { --play-height: 100dvw; position: fixed; top: 0; left: 100dvw; width: 100dvh; height: 100dvw; transform: rotate(90deg); transform-origin: 0 0; overflow: hidden; }
-  main { height: 100dvw; margin: 0 8px; }
-  #game { width: 100dvh; height: 100dvw; }
-  #modal .dialog { max-height: calc(100dvw - 24px); }
+  body { --play-height: var(--screen-width,100dvw); position: fixed; top: 0; left: var(--screen-width,100dvw); width: var(--screen-height,100dvh); height: var(--screen-width,100dvw); transform: rotate(90deg); transform-origin: 0 0; overflow: hidden; }
+  main { height: var(--screen-width,100dvw); margin: 0 8px; }
+  #game { width: var(--screen-height,100dvh); height: var(--screen-width,100dvw); }
+  #modal .dialog { max-height: calc(var(--screen-width,100dvw) - 24px); }
   .hud { top: 6px; left: 8px; right: 8px; }
 }
 
@@ -309,7 +310,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   #brief { font-size:12px; line-height:1.3; padding:6px 0; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
-  #modal .dialog { max-height:calc(100dvw - 16px); }
+  #modal .dialog { max-height:calc(var(--screen-width,100dvw) - 16px); }
 }
 @media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
   .dialog.mode-choice { position:relative; }
@@ -322,7 +323,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   #game:has(.level-choice) #modal .dialog { max-height:100%; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
-  #game:has(.level-choice) #modal .dialog { max-height:calc(100dvw - 16px); }
+  #game:has(.level-choice) #modal .dialog { max-height:calc(var(--screen-width,100dvw) - 16px); }
 }
 
 .dialog button:focus { outline:2px solid #ffdc8f; outline-offset:2px; }
@@ -345,4 +346,17 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   .xp-track { height:8px; border:1px solid #81cdd9; background:#142d3d; }
   .xp-track i { background:linear-gradient(90deg,#18b4dc,#8dffff); min-height:6px; }
   .xpstrip .readout { top:-30px; }
+}
+
+.mission-tools{display:flex;align-items:center;gap:12px;margin-top:8px}.mission-tools>*{flex:1;min-width:0}.pace-option{display:flex;align-items:center;gap:8px;margin:0;font-size:.76rem;color:#c6d8e4;cursor:pointer}.pace-option input{accent-color:#f4c184;width:16px;height:16px;margin:0;flex-shrink:0}
+
+@keyframes kitpulse{50%{box-shadow:0 0 10px #ffda85;background:#68502e}}
+@media(prefers-reduced-motion:no-preference){#kit .upgraded{animation:kitpulse .6s ease-out}}
+
+@media(pointer:coarse) and (max-height:600px),(pointer:coarse) and (max-width:600px){
+  #lab{top:52px;bottom:4px;left:auto;right:4px;transform:none;width:50%;max-width:none;max-height:none;overflow:auto;touch-action:pan-y}
+  #lab .labtop button,#lab #modifier{min-height:30px;padding:3px 6px;font-size:11px}
+  #lab .labtop{gap:3px}
+  .chest-reveal{gap:4px 8px}
+  .chest-reveal .chest-stage{max-height:105px}
 }

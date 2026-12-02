@@ -10,7 +10,7 @@ const Campaign=(()=>{
     const sector=ids([data.sector],0,4)[0]||0,recruits=ids(data.recruits,4,8);
     const wins=ids(data.wins,0,4);
     for(let i=0;i<Galaxy.worlds.length;i++)if(!wins.includes(i)&&read("outerrim.held."+i)===1)wins.push(i);
-    return {sector,recruits,wins,pilot:ids([data.pilot],0,8).filter(i=>i<4||recruits.includes(i))[0]||0,world:ids([data.world],0,sector)[0]||0,sound:data.sound!==false,music:data.music!==false};
+    return {sector,recruits,wins,pilot:ids([data.pilot],0,8).filter(i=>i<4||recruits.includes(i))[0]||0,world:ids([data.world],0,sector)[0]||0,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};
   }
   function saveProfile(p){
     const prev=profile();p.sector=Math.max(p.sector,prev.sector);
@@ -45,6 +45,7 @@ const Campaign=(()=>{
       if(!Galaxy.phases[s.phaseIndex]||!s.gear||!s.timer||!Array.isArray(s.banned)||!Array.isArray(s.crateDamage)||Object.keys(s.gear).some(k=>!Galaxy.gear[k]))return null;
       const {crateDamage,banned,shots,...state}=s;
       for(const [key,value] of Object.entries(state))if(!(key in Object.prototype)&&!["cells","crates","events","random","region","fx","training"].includes(key))r[key]=value;
+      for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=42;
       r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:s.pierce===-1?Infinity:s.pierce}));
       if(r.mode==="choice"&&!r.cards.length)r.roll(false);
       r.cells.clear();
