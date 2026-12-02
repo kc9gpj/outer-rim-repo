@@ -95,7 +95,7 @@ const Campaign=(()=>{
       if(!s.enemyHealthDoubled)for(const e of r.enemies){e.hp*=2;e.maxHp*=2}
       r.fields=r.fields.filter(f=>f.k!=="echo");
       for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=42;
-      r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:s.pierce===-1?Infinity:s.pierce}));
+      r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));
       if(r.mode==="choice"&&!r.cards.length)r.roll(false);
       r.cells.clear();
       for(const [col,row,hp] of crateDamage)r.cell(col,row).crate.hp=hp;

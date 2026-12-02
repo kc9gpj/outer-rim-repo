@@ -242,6 +242,12 @@ const CombatArt=(()=>{
       const progress=Math.min(1,(b.max-b.life)/(b.flight||b.max));
       const lift=Math.sin(Math.PI*progress)*30;
       if(b.flight){
+        if(b.allyPilot===5){
+          g.strokeStyle="#ffcc875c";g.lineWidth=1.4;
+          for(let i=0;i<4;i++){
+            const a=i*Math.PI/2;g.beginPath();g.arc(b.landX-b.x,b.landY-b.y,b.blast,a-.2,a+.2);g.stroke();
+          }
+        }
         g.strokeStyle="#ffb27199";g.lineWidth=1.5;g.beginPath();g.ellipse(b.landX-b.x,b.landY-b.y,8+6*(1-progress),4+3*(1-progress),0,0,Math.PI*2);g.stroke();
       }
       g.fillStyle="#10152066";g.beginPath();g.ellipse(0,3,8*b.size,3*b.size,0,0,7);g.fill();g.translate(0,-lift);
@@ -389,7 +395,36 @@ const CombatArt=(()=>{
       Art.poly(g,"#fff2a9",[-r,0,-3,-2,0,-r*.64,2,-3,r,0,2,2,0,r*.64,-3,2]);
       g.restore();
     }
-    if(f.k==="damage"){
+    if(f.k==="allyCast"){
+      const fade=Math.min(1,f.life/.38),sweep=reduce?.5:1-fade*fade;
+      g.rotate(f.a);g.globalAlpha=fade*.8;
+      if(f.pilot===4){
+        for(const side of [-1,1]){
+          g.save();g.scale(1,side);g.translate(sweep*21,4);
+          g.beginPath();g.moveTo(-20,4);g.quadraticCurveTo(0,32,38,9);
+          g.quadraticCurveTo(6,26,-20,4);g.fillStyle="#98eaff";g.fill();
+          line(g,24,14,39,8,"#f5ffff",2);g.restore();
+        }
+      }else if(f.pilot===6){
+        for(const side of [-1,1]){
+          Art.poly(g,"#85ff9c",[6,side*3,15,side*12,8+sweep*28,side*7,18,side*4]);
+        }
+        line(g,7,0,24+sweep*24,0,"#dcffc7",3);
+      }else if(f.pilot===7){
+        for(let i=-1;i<=1;i++){
+          g.save();g.rotate(i*.45);const r=10+sweep*13;
+          g.strokeStyle="#bcacff";g.lineWidth=2;g.beginPath();g.moveTo(5,0);
+          g.lineTo(r*.56,-4);g.lineTo(r*.5,3);g.lineTo(r,0);g.stroke();g.restore();
+        }
+      }else{
+        const length=Math.hypot(f.tx-f.x,f.ty-f.y);
+        for(let i=0;i<3;i++){
+          const u=(1-sweep+i/3)%1;
+          g.strokeStyle=i===0?"#f8b7df":"#c95589";g.lineWidth=2;
+          g.beginPath();g.ellipse(length*u,0,3+5*u,5+9*u,-.3,0,Math.PI*2);g.stroke();
+        }
+      }
+    }else if(f.k==="damage"){
       const life=f.life/.46,y=-11*(1-life);
       g.globalAlpha=Math.min(1,life*3);g.textAlign="center";g.font="bold "+(f.heavy?14:11)+"px monospace";
       const label=(f.chain?"Chain ":"")+Math.round(f.amount);

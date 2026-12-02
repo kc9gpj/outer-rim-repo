@@ -183,8 +183,8 @@ function recipe(k){
     const matched=Galaxy.partners[k].find(p=>run.gear[p]);
     if(matched)return gear[k][3]+" · Paired with "+gear[matched][0];
     const available=Galaxy.partners[k].filter(p=>!run.banned.has(p));
-    if(!available.length)return gear[k][3]+" unavailable · all partners banished";
-    if(run.slotCount(false)>=Galaxy.slotLimit)return gear[k][3]+" unavailable · passive slots full";
+    if(run.masteredPassives)return gear[k][3]+" · All five passive slots mastered";
+    if(!available.length||run.slotCount(false)>=Galaxy.slotLimit)return gear[k][3]+" · Max all five passive slots to evolve";
     return gear[k][3]+" · Needs "+available.map(p=>gear[p][0]).join(" or ");
   }
   return Object.keys(Galaxy.partners).filter(w=>Galaxy.partners[w].includes(k)).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
@@ -257,7 +257,7 @@ function dialog(){
       choiceReadyAt=performance.now()+350;choiceRun=run;choiceLevel=run.level;
     }
     stick=null;
-    title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Match a rank IV weapon with its passive, then recover an elite supply chest to evolve it.";
+    title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Chests evolve rank IV weapons. Match a passive early, or max all five passive slots.";
     if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups this run. You still get to pick an upgrade."}
     buttons=loadout()+'<div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
     buttons+='<div class="choices">'+run.cards.map((k,i)=>{
@@ -272,7 +272,7 @@ function dialog(){
         }
       }
       const stat={choke:["Damage",24,11],cleave:["Damage",16,9],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",28,9],arc:["Damage",12,4],siphon:["Damage",11,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],lure:["Wave size bonus",0,run.fast?4:2],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",11,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",11,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
-      const preview=rank=>Number(((stat[1]+rank*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)).toFixed(1));
+      const preview=rank=>Number(((stat[1]+rank*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,rank)).toFixed(1));
       if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(lv+1)+".";
       const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+(lv+1):'New'):'Recovery';
       return '<button class="choice" data-card="'+i+'">'+powerIcon(k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||"Field bacta")+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
@@ -291,8 +291,8 @@ function dialog(){
       body+=" "+(run.boss?"Defeat "+worlds[world][2]+" to secure the sector.":next?"Next wave at "+missionTime(next.at)+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
-        const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
-        const state=rank===5?'Evolved':rank===4&&pair?'Ready · open an elite chest':'Rank '+rank+' / 4';
+        const pair=run.masteredPassives||Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
+        const state=rank===5?'Evolved':rank===4&&pair&&!run.banned.has(k)?'Ready · open an elite chest':'Rank '+rank+' / 4';
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
       }).join("")+'</details>';
     }
@@ -441,7 +441,13 @@ function draw(){
     g.textAlign="center";g.fillStyle="#fff0be";g.font="bold 12px monospace";g.fillText("Supply · "+Math.ceil((pod.until-run.t)/(run.fast?2:1))+"s",pod.x,pod.y-18);g.restore();
   }
   for(const trooper of run.squad||[])Art.hero(g,3,trooper.x,trooper.y,.78,true,trooper,reducedMotion);
-  if(run.ally)Art.hero(g,run.ally.pilot,run.ally.x,run.ally.y,1,true);
+  if(run.ally){
+    const ally=run.ally,strike=Math.max(0,(ally.attackUntil||0)-run.t)/.26;
+    const lean=reducedMotion?0:Math.sin(Math.PI*Math.min(1,strike));
+    g.save();g.translate(ally.x+Math.cos(ally.facing||0)*lean*5,ally.y);
+    g.rotate((ally.walkLeft?-1:1)*lean*.15);
+    Art.hero(g,ally.pilot,0,0,1,!(ally.pilot===4&&strike>0),ally,reducedMotion);g.restore();
+  }
   if(!reducedMotion)for(const f of run.fx)if(f.k==="fall"){
     const drift=(.22-f.life)*75;g.save();g.globalAlpha=f.life/.22;g.translate(Math.cos(f.a)*drift,Math.sin(f.a)*drift);
     Art.enemy(g,world,f.enemy);g.fillStyle=Galaxy.sectorGlows[world];for(let i=0;i<5;i++){const a=f.a+i*1.26;g.fillRect(f.x+Math.cos(a)*drift*2,f.y+Math.sin(a)*drift*2,3,3)}g.restore();
@@ -537,7 +543,7 @@ function draw(){
     for(let i=0;i<4;i++){g.rotate(Math.PI/2);g.beginPath();g.moveTo(-5,-r-3);g.lineTo(0,-r+2);g.lineTo(5,-r-3);g.stroke()}
     g.restore();
   }
-  for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[pilot].color);
+  for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color);
   for(const f of run.fx)if(f.k!=="damage"&&f.k!=="fall")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   for(const h of run.hazards){
     if(h.k==="bolt"&&h.wait>0){
