@@ -316,12 +316,22 @@ window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!run){opera
 }if(draftKey(e,k))return;if(testing&&run.mode==="play"&&["tab","[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="tab")swapPilot();else if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 window.addEventListener("blur",()=>{keys.clear();stick=null;if(run?.mode==="play")pause()});
-arena.onpointerdown=e=>{if(run?.mode!=="play"||showingChest()||stick)return;arena.setPointerCapture(e.pointerId);stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}};
-arena.onpointermove=e=>{if(stick?.id===e.pointerId){stick.dx=e.clientX-stick.x;stick.dy=e.clientY-stick.y}};
+function rotatedPhone(){return window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches}
+function arenaPoint(e){
+  const box=arena.getBoundingClientRect();
+  return rotatedPhone()?{x:e.clientY-box.top,y:box.right-e.clientX}:{x:e.clientX-box.left,y:e.clientY-box.top};
+}
+arena.onpointerdown=e=>{if(run?.mode!=="play"||showingChest()||stick)return;arena.setPointerCapture(e.pointerId);const point=arenaPoint(e);stick={id:e.pointerId,...point,dx:0,dy:0}};
+arena.onpointermove=e=>{if(stick?.id===e.pointerId){const point=arenaPoint(e);stick.dx=point.x-stick.x;stick.dy=point.y-stick.y}};
 arena.onpointerup=arena.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
 function cameraScale(){if(window.matchMedia("(pointer: coarse)").matches)return Math.max(.72,Math.min(1,arena.height/420));return Math.max(.4,Math.min(1.45,arena.width/570,arena.height/480))}
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(arena.width/s,arena.height/s)}}
-function resize(){if(run?.mode==="play"&&window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches)pause();arena.width=Math.round(window.visualViewport?.width||window.innerWidth);arena.height=Math.round(window.visualViewport?.height||window.innerHeight);syncViewport()}
+function resize(){
+  const width=Math.round(window.visualViewport?.width||window.innerWidth),height=Math.round(window.visualViewport?.height||window.innerHeight);
+  const rotated=rotatedPhone();
+  arena.width=rotated?height:width;arena.height=rotated?width:height;
+  stick=null;syncViewport();
+}
 window.addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
 function ground(g,W,H,ox,oy,s){

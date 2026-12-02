@@ -158,7 +158,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   button { touch-action: manipulation; }
   #operative-keys, footer { display: none; }
   .sector, .pilot { min-height: 44px; }
-  #game { height: 100dvh; }
+  #game { height: var(--play-height,100dvh); }
   .hud { padding: 5px 8px; gap: 3px 10px; }
   .hud .readout { margin-bottom: 2px; }
   .xp-track { height: 6px; }
@@ -177,12 +177,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   #game:has(#modal:not([hidden])) #touch-hint, #game:has(#lab:not([hidden])) #touch-hint { display: none; }
   .dialog .choice { min-height: 60px; }
 }
-@media (pointer: coarse) and (orientation: portrait) {
-  #rotate-phone { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 32px; background: #0b1520; text-align: center; }
-  #rotate-phone strong { font-size: 25px; }
-  #rotate-phone span { max-width: 280px; color: #b8cbd7; }
-}
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+@media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
   header { height: max(8px,env(safe-area-inset-top)); }
   main { width: auto; margin: 0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left)); }
   .splash { height: 78px; border-radius: 6px; }
@@ -221,14 +216,14 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   .drafttools { margin-top: 7px; padding-top: 7px; }
 }
 
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+@media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
   .pilot strong { overflow-wrap: anywhere; }
 }
 
 #phone-tabs { display:none; }
-@media (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+@media (pointer:coarse) and (max-height:600px), (pointer:coarse) and (max-width:600px) {
  header,.splash { display:none; }
- main { height:100dvh; padding-top:6px; display:flex; flex-direction:column; overflow:hidden; }
+ main { height:var(--play-height,100dvh); padding-top:6px; display:flex; flex-direction:column; overflow:hidden; }
  #phone-tabs { display:flex; gap:8px; padding-bottom:6px; flex:none; }
  #phone-tabs button { flex:1; min-height:44px; border:1px solid #596b7d; border-radius:6px; background:#142330; font-size:16px; font-weight:700; }
  #phone-tabs button[aria-pressed="true"] { color:#ffcf88; border-color:#ffcf88; background:#332c24; }
@@ -264,4 +259,13 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
  .vitals .readout { font-size:10px; }
  .hud #pause { min-height:36px; }
  #alert { top:62px; font-size:13px; }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  html { overflow: hidden; }
+  body { --play-height: 100dvw; position: fixed; top: 0; left: 100dvw; width: 100dvh; height: 100dvw; transform: rotate(90deg); transform-origin: 0 0; overflow: hidden; }
+  main { height: 100dvw; margin: 0 8px; }
+  #game { width: 100dvh; height: 100dvw; }
+  #modal .dialog { max-height: calc(100dvw - 24px); }
+  .hud { top: 6px; left: 8px; right: 8px; }
 }
