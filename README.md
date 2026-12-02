@@ -58,7 +58,9 @@ The Training Remote turns its red lens toward each target. Its evolution, Sentin
 
 ![Force Crush → Singularity](media/well.gif)
 
-![Force Projection → Vaapad Echo](media/echo.gif)
+Stormtrooper Squad adds one rifleman per rank. The evolved 501st Detachment fields five.
+
+![Stormtrooper Squad and the evolved 501st Detachment](media/echo.gif)
 
 ![Fault Sight → Fault Cascade](media/fault.gif)
 
