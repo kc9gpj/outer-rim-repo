@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),{pilots,worlds,gear,Run}=Galaxy;
 let testing=false,testPower="saber",testRank=1,kitKey="";
 const profile=Campaign.profile();
 let savedMission=Campaign.restore(),checkpointAt=0,finished=false;
-let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0;
+let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function tone(freq,dur=.07,delay=0){
   if(!sound||!audio)return;
@@ -528,7 +528,7 @@ function draw(){
     g.fillStyle="#151924dd";g.fillRect(cw*.25,ch-47,cw*.5,6);g.fillStyle="#ff947a";g.fillRect(cw*.25,ch-47,cw*.5*boss.hp/boss.maxHp,6);
     g.fillStyle="#ffe5da";g.textAlign="center";g.font="bold 13px monospace";g.fillText((boss.mini===undefined?worlds[world][2]:Galaxy.minibosses[world][boss.mini][0]).toUpperCase(),cw*.5,ch-53);
   }
-  if(stick){g.strokeStyle="#ffffff80";g.lineWidth=2;g.beginPath();g.arc(stick.x,stick.y,39,0,7);g.stroke();const d=Math.max(1,Math.hypot(stick.dx,stick.dy)/38);g.fillStyle="#ffffff68";g.beginPath();g.arc(stick.x+stick.dx/d,stick.y+stick.dy/d,13,0,7);g.fill()}
+
 }
 const powerIds=Object.keys(gear);
 for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" III";$("modifier").append(option)}
@@ -605,6 +605,14 @@ function frame(now){
     if(showingChest()){if(pressed(0)||pressed(1))closeChest()}
     else if(pressed(1)&&run?.mode==="choice"&&banishMode){banishMode=false;drawChoiceMenu()}
     else if((pressed(9)||pressed(1))&&run)pause();
+    else if(run?.mode==="choice"){
+      const list=[...$("modal").querySelectorAll("button:not(:disabled)")],index=list.indexOf(document.activeElement);
+      if(pressed(0)&&!choiceLocked())(index<0?list[0]:list[index])?.click();
+      else if(dir&&(dir!==previousPadDirection||now-padMoveAt>240)){
+        list[(index<0?(dir>0?0:list.length-1):(index+dir+list.length)%list.length)]?.focus();
+        padMoveAt=now;
+      }
+    }
     else if(testing&&run?.mode==="play"){
       if(pressed(4))swapPilot();
       else if(pressed(5))cycleRank();

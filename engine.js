@@ -278,7 +278,7 @@ const Galaxy = (() => {
       const [name,role]=minibosses[this.world][index];
       this.spawn(role,1);
       const e=this.enemies.at(-1);
-      e.mini=index;e.casts=0;e.r=21+index;e.maxHp=Math.round(e.maxHp*(1.85+index*.12));e.hp=e.maxHp;
+      e.speed*=1.15;e.mini=index;e.casts=0;e.r=21+index;e.maxHp=Math.round(e.maxHp*(2.78+index*.18));e.hp=e.maxHp;
       this.notice=(index===4?worlds[this.world][2]+" and "+name:name)+" inbound · "+(index===4?"Sector finale":"Defeat for an upgrade chest");this.messageUntil=this.t+5;
     }
     miniMove(e,dx,dy,d,dt){
@@ -297,7 +297,7 @@ const Galaxy = (() => {
         e.x+=dx/d*move;e.y+=dy/d*move;return;
       }
       const pattern=minibosses[this.world][e.mini][2+e.casts%2];
-      e.casts++;e.nextAttack=this.t+3.8;e.lock=Math.atan2(dy,dx);
+      e.casts++;e.nextAttack=this.t+2.9;e.lock=Math.atan2(dy,dx);
       const tint=sectorGlows[this.world],a=e.lock,c=Math.cos(a),s=Math.sin(a);
       const bolt=(angle,offset=0,delay=0,speed=230)=>{
         this.hazards.push({k:"bolt",x:e.x-s*offset,y:e.y+c*offset,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,age:0,limit:2.2,wait:.65+delay,cover:true,tint});
@@ -837,7 +837,7 @@ const Galaxy = (() => {
         }
         if(k==="bolt"||k==="caster")this.fx.push({k:"muzzle",weapon:k,x:this.x,y:this.y,a,r:18,life:.14});
       }
-      this.events.add(k);
+      if(k!=="thermal")this.events.add(k);
       this.timer[k]=({saber:.94,pulse:1.55,bolt:.64,throw:1.02,thermal:2.15,caster:1.25,remote:3.1,arc:1.65,cryo:1.75,siphon:.88}[k])*(1-lv*.06)*(1-(this.gear.cell||0)*.08)*(this.pilot===2?.85:this.pilot===5&&k==="thermal"?.8:1);
     }
     step(dt,mx=0,my=0){

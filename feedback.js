@@ -89,7 +89,7 @@ const CombatAudio=(()=>{
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
   const clips={},alias={cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",choke:"choke-eaw",crush:"crush-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
-    bolt:.5,enemyBolt:.4,blast:.75,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
+    bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
     saber:.5,throw:.5,caster:.5,parry:.5,choke:.55,deflect:.55,
     cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
     revive:.6,scrap:.4,break:.4,shatter:.45

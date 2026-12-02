@@ -324,3 +324,18 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 @media (pointer: coarse) and (orientation: portrait) {
   #game:has(.level-choice) #modal .dialog { max-height:calc(100dvw - 16px); }
 }
+
+.dialog button:focus { outline:2px solid #ffdc8f; outline-offset:2px; }
+@media (pointer: coarse) {
+  #touch-hint { display:none; }
+  .hud { background:#091522a6; border-color:#7791a16b; }
+}
+@media (pointer: coarse) and (max-height:600px), (pointer: coarse) and (max-width:600px) {
+  .hud { grid-template-rows:29px; padding-top:2px; padding-bottom:5px; }
+  .hud #pause { min-height:28px; height:28px; padding:1px 8px; }
+  .xpstrip .readout { top:-30px; }
+  .xp-track { height:2px; }
+  .hp-track { height:5px; }
+  .vitals .readout { font-size:9px; }
+  .hud .flight strong { font-size:14px; }
+}
