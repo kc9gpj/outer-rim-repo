@@ -269,3 +269,58 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   #modal .dialog { max-height: calc(100dvw - 24px); }
   .hud { top: 6px; left: 8px; right: 8px; }
 }
+
+@media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
+  #phone-tabs button { min-height:36px; font-size:14px; }
+  #pilots { gap:6px; }
+  .pilot { grid-template-columns:32px minmax(0,1fr); min-height:62px; padding:3px; gap:3px; }
+  .pilot canvas { width:32px; height:48px; }
+  .pilot strong { font-size:12px; overflow-wrap:normal; }
+  .pilot .role { font-size:9px; }
+  #trait { font-family:inherit; font-size:12px; line-height:1.35; margin-top:6px; }
+  #trait .powerGlyph { width:22px; height:22px; }
+  .hud.level-choice { display:none; }
+  #game:has(.level-choice) #modal { padding:8px; }
+  #modal { padding:8px; }
+  #modal .dialog { padding:10px 12px; max-height:100%; width:min(760px,100%); }
+  .dialog .overline { font-size:10px; }
+  .dialog h2 { font-size:19px; margin:2px 0 6px; }
+  .dialog.mode-choice > p, .dialog.mode-choice .draftmeta { display:none; }
+  .dialog.mode-choice { display:block; }
+  .dialog.mode-choice .loadout { max-width:300px; margin:4px 0 6px; padding:3px; }
+  .dialog.mode-choice .loadrow { grid-template-columns:52px repeat(5,30px); gap:3px; }
+  .dialog.mode-choice .loadslot { min-height:22px; padding:0; }
+  .dialog.mode-choice .powerGlyph { width:22px; height:22px; }
+  .dialog.mode-choice .loadlabel { font-size:9px; }
+  .dialog.mode-choice .loadlabel small { display:inline; font-size:8px; margin-left:3px; }
+  .dialog.mode-choice .choices { margin-top:4px; }
+  .dialog.mode-choice .choice { padding:6px; gap:6px; }
+  .dialog.mode-choice .choice .copy { font-size:12px; }
+  .dialog.mode-choice .choice .copy > small:first-child { font-size:9px; }
+  .dialog.mode-choice .choice small { font-size:11px; line-height:1.25; }
+  .dialog.mode-choice .choice .powerGlyph { width:22px; height:22px; }
+  .dialog.mode-choice .drafttools { margin-top:6px; padding-top:5px; gap:6px; }
+  .dialog.mode-choice .drafttools button { padding:5px 8px; min-height:40px; }
+  .dialog.mode-choice .drafttools b { font-size:12px; }
+  .dialog.mode-choice .drafttools small { font-size:10px; }
+  .dialog.mode-choice .drafttools small:last-child { display:none; }
+  .sector { min-height:80px; padding:5px; }
+  .sector canvas { width:28px; height:28px; }
+  #brief { font-size:12px; line-height:1.3; padding:6px 0; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #modal .dialog { max-height:calc(100dvw - 16px); }
+}
+@media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
+  .dialog.mode-choice { position:relative; }
+  .dialog.mode-choice .loadout { position:absolute; top:8px; right:12px; width:248px; margin:0; }
+  .dialog.mode-choice h2 { max-width:calc(100% - 260px); min-height:36px; margin-bottom:15px; }
+  .dialog.mode-choice .drafttools small:last-child { display:block; }
+  .dialog.mode-choice .drafttools button small:nth-child(2):not(:last-child) { display:none; }
+}
+@media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
+  #game:has(.level-choice) #modal .dialog { max-height:100%; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game:has(.level-choice) #modal .dialog { max-height:calc(100dvw - 16px); }
+}

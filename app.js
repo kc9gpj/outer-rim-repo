@@ -235,7 +235,7 @@ function dialog(){
     body=pilots[pilot].name+" survived "+timer(run.t)+", reached level "+run.level+" and defeated "+run.kills+" enemies."+(run.t>=Galaxy.duration&&world<4?" "+worlds[world+1][0]+" is open.":"");
     buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Mission briefing</button></div>';tone(mode==="won"?660:130,.2);
   }
-  modal.innerHTML='<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
+  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
   const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):modal.querySelector("button");
   focus?.focus({preventScroll:true});
 }
