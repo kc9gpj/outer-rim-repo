@@ -5,6 +5,52 @@ const Campaign=(()=>{
     try{localStorage.setItem(key,JSON.stringify(value));return true}
     catch{document.getElementById("save-status").textContent="Local saving unavailable in this browser.";return false}
   }
+  const upgrades={
+    power:{name:"Blaster calibration",effect:"+22% weapon damage",icon:"lens",base:180,max:5},
+    hull:{name:"Shield battery",effect:"+20 starting and maximum HP",icon:"core",base:120,max:5},
+    stride:{name:"Servo boots",effect:"+5% movement speed",icon:"boots",base:240,max:4},
+    pull:{name:"Tractor array",effect:"+16 pickup radius",icon:"magnet",base:150,max:4},
+    volley:{name:"Auxiliary barrel",effect:"+1 projectile per volley",icon:"splitter",base:2500,max:2}
+  };
+  const tradeoffs=["beacon","seal","lure","ration","badge","cipher"];
+  for(const [id,data] of Object.entries(Galaxy.gear)){
+    if(data.length===2)upgrades[id]={name:data[0],effect:data[1],icon:id,base:id==="splitter"?2500:id==="rescue"?1200:360,max:3,tradeoff:tradeoffs.includes(id)};
+  }
+  const legacyBase={power:18,hull:12,stride:24,pull:15,volley:250,splitter:250,rescue:120};
+  const bankKey="outerrim.quartermaster.v1";
+  function bank(){
+    const data=read(bankKey)||{},ranks={},spent={};
+    for(const [id,rank] of Object.entries(data.ranks||{})){
+      if(!upgrades[id]||!Number.isInteger(rank)||rank<=0)continue;
+      ranks[id]=Math.min(rank,upgrades[id].max);
+      const paid=data.spent?.[id];
+      spent[id]=Number.isFinite(paid)&&paid>=0?paid:(legacyBase[id]??36)*rank*(rank+1)/2;
+    }
+    const paid=data.paid&&typeof data.paid==="object"?data.paid:{};
+    return {credits:Number.isFinite(data.credits)&&data.credits>0?Math.floor(data.credits):0,ranks,spent,paid};
+  }
+  function settle(run){
+    const account=bank();
+    if(Object.hasOwn(account.paid,run.missionId))return true;
+    const amount=Math.max(0,Math.floor(run.credits));
+    account.credits+=amount;account.paid[run.missionId]=amount;
+    account.paid=Object.fromEntries(Object.entries(account.paid).slice(-20));
+    return write(bankKey,account);
+  }
+  function cost(id,rank){return upgrades[id].base*(rank+1)}
+  function buy(id){
+    const item=upgrades[id],account=bank(),rank=account.ranks[id]||0;
+    if(!item||rank>=item.max)return false;
+    const price=cost(id,rank);
+    if(account.credits<price)return false;
+    account.credits-=price;account.ranks[id]=rank+1;account.spent[id]=(account.spent[id]||0)+price;
+    return write(bankKey,account);
+  }
+  function refund(){
+    const account=bank();
+    for(const amount of Object.values(account.spent))account.credits+=amount;
+    account.ranks={};account.spent={};return write(bankKey,account);
+  }
   function profile(){
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
     const sector=ids([data.sector],0,4)[0]||0,recruits=ids(data.recruits,4,8);
@@ -29,6 +75,7 @@ const Campaign=(()=>{
       const data=read(missionKey),s=data?.state;
       if(data?.version!==1||!s||!Number.isInteger(s.pilot)||!Galaxy.pilots[s.pilot]||!Number.isInteger(s.world)||!Galaxy.worlds[s.world]||!["choice","play","paused"].includes(s.mode)||s.training)return null;
       const r=new Galaxy.Run(s.pilot,s.world);
+      r.missionId=s.missionId||"legacy-"+[s.pilot,s.world,s.t,s.serial].join("-");
       for(const [key,value] of Object.entries(r)){
         if(typeof value==="number"&&!["halfW","halfH","recycleAt"].includes(key)&&!Number.isFinite(s[key]))return null;
         if(Array.isArray(value)&&!["crates","fx"].includes(key)&&!Array.isArray(s[key]))return null;
@@ -57,5 +104,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
+  return {upgrades,bank,settle,cost,buy,refund,profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
 })();

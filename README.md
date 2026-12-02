@@ -2,7 +2,11 @@
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
-A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the boss. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and normal waves contain twice as many enemies. Ordinary enemies give half XP after the opening pickup. Minibosses arrive every 2½ minutes. Pauses and upgrade choices stop the mission clock.
+A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the two sector bosses. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and normal waves contain twice as many enemies. A standard enemy crystal gives 0.0625 XP in Normal and 0.03125 XP in Fast Mode. Intercept waves approach from ahead and favor the less crowded flank. From two minutes of mission time, some columns, fans, and walls split off a flanking group. Minibosses arrive every 2½ minutes. Pauses and upgrade choices stop the mission clock.
+
+## Galactic Credits
+
+Kills, supply pickups, and credit drops fund your mission. Rerolls spend from that balance. Victory, defeat, or replacing a saved mission banks the remaining whole credits. Open the Upgrade Shop from the mission briefing to buy permanent upgrades for all operatives, or refund them at full cost. Permanent passives start each mission at their purchased rank without using an upgrade slot. Resumed missions keep their original loadout.
 
 ## Operatives
 
@@ -22,7 +26,7 @@ A single-player survival game across five planets. Survive 25 minutes to unlock 
 
 ## Upgrade chests
 
-A miniboss arrives every five minutes. Its chest holds one, three, or five rewards. Bigger hauls launch more pod racers.
+Two minibosses arrive every five minutes of mission time. Each chest holds one, three, or five rewards. Bigger hauls launch more pod racers.
 
 ![Lasers and seven pod racers fly from a five-reward chest](media/chest-flyby.gif)
 
@@ -58,7 +62,7 @@ The Training Remote turns its red lens toward each target. Its evolution, Sentin
 
 ![Force Crush → Singularity](media/well.gif)
 
-Stormtrooper Squad adds one rifleman per rank. The evolved 501st Detachment fields five.
+Stormtrooper Squad adds one rifleman per rank. The evolved 501st Detachment forms a five-trooper firing line and unleashes a synchronized volley every three seconds. Each volley bolt can pierce four enemies.
 
 ![Stormtrooper Squad and the evolved 501st Detachment](media/echo.gif)
 
