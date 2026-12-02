@@ -45,6 +45,7 @@ $("phone-sector").onclick=()=>phoneSetup(true);
 let phoneFullscreenPending=false;
 async function phoneLandscape(){
   if(!window.matchMedia("(pointer: coarse)").matches||document.hidden||phoneFullscreenPending)return;
+  if(document.fullscreenElement||document.webkitFullscreenElement||run?.mode==="choice")return;
   phoneFullscreenPending=true;
   try{
     const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen;
@@ -52,7 +53,7 @@ async function phoneLandscape(){
       if(navigator.userActivation?.isActive===false)return;
       await request.call(root,{navigationUI:"hide"});
     }
-    if(!window.screen?.orientation?.type?.startsWith("landscape"))await window.screen?.orientation?.lock?.("landscape");
+
   }catch{}finally{phoneFullscreenPending=false;resize()}
 }
 function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||new Run(pilot,world);if(!restored)run.fast=!testing&&profile.fast;if(!testing&&!restored&&!profile.recruits.includes(world+4))run.beginRescue();checkpointAt=run.t;finished=false;screen="";carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
@@ -86,14 +87,14 @@ function hud(){
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
   const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
-  const vitalsKey=[health,run.maxHp,run.level,Math.floor(xp*100),goal,critical,recent,levelGlow,choosing,practiceXP,run.kills,Math.floor(run.credits),Math.round(run.pickupXP)].join("|");
+  const vitalsKey=[health,run.maxHp,run.level,Math.floor(xp*100),goal,critical,recent,levelGlow,choosing,practiceXP,run.kills,Math.floor(run.credits),Number(run.pickupXP.toFixed(1))].join("|");
   if(vitalsKey!==lastVitals){
     lastVitals=vitalsKey;
     $("hud").classList.toggle("level-choice",choosing);
     $("condition").textContent=run.kills+" KILLS · "+Math.floor(run.credits)+" CR";
     $("hp-count").textContent=health+" / "+run.maxHp;$("hp-state").textContent=critical?"LOW HP":"HEALTH";$("vitals").classList.toggle("critical",critical);
     $("lvl").textContent="LEVEL "+run.level;$("xp-count").textContent=practiceXP?Math.floor(xp)+" XP collected":Math.floor(xp)+" / "+goal+" XP";
-    $("xp-gain").textContent=levelGlow?"LEVEL UP":recent?"+"+Math.round(run.pickupXP)+" XP":"";
+    $("xp-gain").textContent=levelGlow?"LEVEL UP":recent?"+"+Number(run.pickupXP.toFixed(1))+" XP":"";
     $("xp-track").classList.toggle("charging",recent);$("xp-track").classList.toggle("full",choosing);
     $("health").style.width=100*run.hp/run.maxHp+"%";$("xp").style.width=Math.min(100,100*xp/(goal||1))+"%";
     for(const [id,value,max] of [["hp-track",health,run.maxHp],["xp-track",Math.min(goal,Math.floor(xp)),goal]]){
@@ -531,7 +532,7 @@ function draw(){
       g.strokeStyle="#0c1b27";g.lineWidth=3;
     }
     g.font="bold 11px monospace";
-    if(pickupAge<.7)reward("+"+Math.round(run.pickupXP)+" XP","#acffff",run.y-42-(reducedMotion?0:pickupAge*12),(.7-pickupAge)*5);
+    if(pickupAge<.7)reward("+"+Number(run.pickupXP.toFixed(1))+" XP","#acffff",run.y-42-(reducedMotion?0:pickupAge*12),(.7-pickupAge)*5);
     if(healAge<1)reward("+"+Math.ceil(run.healAmount)+" HP","#aeffba",run.y-61-(reducedMotion?0:healAge*12),(1-healAge)*4);
     g.restore();
   }

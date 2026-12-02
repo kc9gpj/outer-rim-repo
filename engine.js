@@ -688,9 +688,10 @@ const Galaxy = (() => {
           if(this.streak%10===0){this.surgeUntil=this.t+4;this.events.add("surge")}
         }
         this.kills++;this.earnCredits(e.rank?8:1,true);
-        if(this.gear.luck&&this.random()<this.gear.luck*.12)this.drops.push({x:e.x+5,y:e.y-3,v:1});
+        const crystalScale=this.fast && !e.rank ? 0.5 : 1;
+        if(this.gear.luck&&this.random()<this.gear.luck*.12)this.drops.push({x:e.x+5,y:e.y-3,v:crystalScale});
         const firstKill=!this.training&&this.kills===1&&this.level===1;
-        this.drops.push({x:e.x,y:e.y,v:e.rank?12:firstKill?5:e.role===1?2:1,pull:firstKill});
+        this.drops.push({x:e.x,y:e.y,v:e.rank?12:firstKill?5:(e.role===1?2:1)*crystalScale,pull:firstKill});
         if(this.hp<this.maxHp*.78&&this.t>=this.bactaAt&&(e.rank||this.kills%7===0)){
           this.drops.push({x:e.x-10,y:e.y+6,v:0,kind:"bacta"});this.bactaAt=this.t+10;
         }

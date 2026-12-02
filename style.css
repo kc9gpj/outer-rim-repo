@@ -274,8 +274,8 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 @media (pointer: coarse) and (max-height: 600px), (pointer: coarse) and (max-width: 600px) {
   #phone-tabs button { min-height:36px; font-size:14px; }
   #pilots { gap:6px; }
-  .pilot { grid-template-columns:32px minmax(0,1fr); min-height:62px; padding:3px; gap:3px; }
-  .pilot canvas { width:32px; height:48px; }
+  .pilot { grid-template-columns:44px minmax(0,1fr); min-height:62px; padding:3px; gap:3px; }
+  .pilot canvas { width:44px; height:48px; object-fit:cover; object-position:center; }
   .pilot strong { font-size:12px; overflow-wrap:normal; }
   .pilot .role { font-size:9px; }
   #trait { font-family:inherit; font-size:12px; line-height:1.35; margin-top:6px; }
