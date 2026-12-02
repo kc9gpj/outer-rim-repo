@@ -88,19 +88,27 @@ const CombatAudio=(()=>{
     voice(audio,"sine",pitch*1.006,pitch,length,volume,6000,delay);
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
-  const clips={},alias={cleave:"saber"},gains={
-    bolt:.5,blast:.75,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
-    saber:.5,throw:.5,caster:.5,parry:.5,choke:.55,
+  const clips={},alias={cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",choke:"choke-eaw",crush:"crush-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
+    bolt:.5,enemyBolt:.4,blast:.75,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
+    saber:.5,throw:.5,caster:.5,parry:.5,choke:.55,deflect:.55,
     cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
-    revive:.6,scrap:.4,break:.4
+    revive:.6,scrap:.4,break:.4,shatter:.45
   },hurtClips=[
-    {clip:"hurt1",rate:.82},{clip:"hurt2",rate:1},{clip:"hurt4",rate:1.25},
-    {clip:"hurt3",rate:.96},{clip:"hurt6",rate:1.12},{clip:"hurt6",rate:1},
-    {clip:"chewie",rate:.95},{clip:"hurt4",rate:.9},{clip:"vader",rate:.9}
+    {clips:["hurt-mace-1","hurt-mace-2","hurt-mace-3"],rate:.9},
+    {clips:["hurt-luke-1","hurt-luke-2","hurt-luke-3"],rate:1},
+    {clips:["hurt-yoda-1","hurt-yoda-2","hurt-yoda-3"],rate:1.22},
+    {clips:["hurt-trooper-1","hurt-trooper-2","hurt-trooper-3"],rate:1},
+    {clips:["hurt-ahsoka-1","hurt-ahsoka-2","hurt-ahsoka-3"],rate:1.1},
+    {clips:["hurt-leia-1","hurt-leia-2","hurt-leia-3"],rate:1.03},
+    {clips:["hurt-chewie-1","hurt-chewie-2","hurt-chewie-3"],rate:.95},
+    {clips:["hurt-plo-1","hurt-plo-2","hurt-plo-3"],rate:.86},
+    {clips:["hurt-vader-1","hurt-vader-2","hurt-vader-3"],rate:1}
   ];
+  const synthDefaults=new Set(["enemyBolt","deflect","shatter"]);
+  const unavailable=new Set();
   function pool(name){
     if(!clips[name]){
-      const size=["bolt","hit","saber","throw","arc","pulse"].includes(name)?5:3;
+      const size=["bolt","enemybolt","hit","saber","throw","arc","pulse","deflect"].includes(name.split("-")[0])?5:3;
       clips[name]=Array.from({length:size},()=>{
         const el=new Audio("audio/sfx/"+name+".mp3");
         el.preload="auto";return el;
@@ -108,32 +116,37 @@ const CombatAudio=(()=>{
     }
     return clips[name];
   }
-  function fire(name,volume,rate=1){
-    if(typeof Audio==="undefined")return false;
+  function fire(name,volume,rate=1,onFailure){
+    if(typeof Audio==="undefined"||unavailable.has(name))return false;
     const list=pool(name);
     let el=list.find(node=>node.paused||node.ended);
     if(!el)el=list[Math.floor(Math.random()*list.length)];
-    try{el.pause();el.currentTime=0;el.volume=volume;el.playbackRate=rate;el.play().catch(()=>{})}
+    try{el.pause();el.currentTime=0;el.volume=volume;el.playbackRate=rate;el.play().catch(error=>{
+        if(error.name==="NotSupportedError"||el.error){unavailable.add(name);onFailure?.()}
+      })}
     catch{return false}
     return true;
   }
-  function sample(id,run){
-    const name=alias[id]||id;
-    if(!gains[name])return false;
-    const rate=id==="meter"?1+.32*(pickupPitch(run)-scale[0])/(scale.at(-1)-scale[0]):1+(Math.random()-.5)*.05;
-    return fire(name,gains[name],rate);
-  }
   function play(audio,id,run){
     if(!audio)return;
-    const now=audio.currentTime,gap=id==="pickup"?.065:["meter","level","bacta","enemyBolt"].includes(id)?.12:id==="hit"?.085:.055;
+    const now=audio.currentTime,gap=id==="pickup"?.065:id==="enemyBolt"?.24:id==="scrap"?.18:["meter","level","bacta"].includes(id)?.12:id==="hit"?.085:.055;
     if(now-(last[id]??-5)<gap)return;
     last[id]=now;
     const pilot=run?.pilot??0,take=id==="hurt"?reactionTake(pilot):0;
-    if(id==="hurt"&&take===0){
-      const clip=hurtClips[pilot]||hurtClips[0];
-      if(fire(clip.clip,.55,clip.rate))return;
+    if(id==="hurt"){
+      const set=hurtClips[pilot]||hurtClips[0];
+      if(fire(set.clips[take],.55,set.rate,()=>synthesize(audio,id,run,pilot,take)))return;
     }
-    if(sample(id,run))return;
+    const name=alias[id]||id,volume=gains[name];
+    const rate=1+(Math.random()-.5)*.05;
+    const fallback=()=>{
+      if(volume&&!synthDefaults.has(name)&&fire(name,volume,rate,()=>synthesize(audio,id,run,pilot,take)))return;
+      synthesize(audio,id,run,pilot,take);
+    };
+    if(files[name]&&fire(files[name],volume,rate,fallback))return;
+    fallback();
+  }
+  function synthesize(audio,id,run,pilot,take){
     if(!bus){bus=audio.createDynamicsCompressor();bus.connect(audio.destination);noise=audio.createBuffer(1,audio.sampleRate*.5,audio.sampleRate);
       const samples=noise.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1}
     if(id==="pickup"||id==="meter"||id==="level"||id==="bacta"){
@@ -218,7 +231,7 @@ const CombatArt=(()=>{
       }
       g.fillStyle="#10152066";g.beginPath();g.ellipse(0,3,8*b.size,3*b.size,0,0,7);g.fill();g.translate(0,-lift);
     }
-    g.rotate(b.k==="throw"?t*17:b.k==="thermal"?t*6:b.k==="remote"?b.angle:Math.atan2(b.vy,b.vx));g.scale(b.size,b.size);
+    g.rotate(b.k==="throw"?t*17:b.k==="thermal"?t*6:b.k==="remote"?Math.sin(b.angle)*.21:Math.atan2(b.vy,b.vx));g.scale(b.size,b.size);
     if(b.k==="throw"){
       g.rotate(b.angle||0);g.lineCap="round";
       for(let i=0;i<3;i++){
@@ -228,14 +241,28 @@ const CombatArt=(()=>{
       blade(g,19,color);
     }
     else if(b.k==="remote"){
-      const shell=b.evolved?"#e3d4a0":"#abb8be";
-      Art.poly(g,"#435361",[-11,-3,-7,-8,5,-9,11,-3,10,5,3,9,-7,7]);
-      Art.poly(g,shell,[-9,-4,-4,-7,5,-7,9,-3,6,0,-8,0]);
-      line(g,-9,2,9,2,"#263546",3);line(g,1,2,6,2,"#8dffff",2);
-      for(let i=0;i<(b.evolved?3:2);i++){
-        g.rotate(b.evolved?2.094:Math.PI);Art.poly(g,shell,[-7,5,-12,13,-9,13,-4,7]);
-        line(g,-10,12,-13,16,"#69d8eeaa",2);
+      const gold=b.evolved,lit=b.aimUntil>t,signal=gold?"#68f3ff":"#ff7865";
+      if(gold){
+        for(const side of [-1,1]){
+          g.save();g.scale(1,side);
+          Art.poly(g,"#192936",[-10,2,-21,11,-20,16,-8,14,3,5]);
+          Art.poly(g,"#e6ae54",[-9,4,-18,11,-18,13,-9,11,1,5]);
+          line(g,-17,11,-12,9,"#a5fcff",1.8);g.restore();
+        }
       }
+      g.fillStyle="#19232b";g.beginPath();g.arc(0,0,12,0,7);g.fill();
+      g.fillStyle=gold?"#b18a47":"#87939a";g.beginPath();g.arc(0,-.4,10.9,0,7);g.fill();
+      g.fillStyle=gold?"#ffe0a1":"#eee9dc";g.beginPath();g.ellipse(-1.4,-2,9.3,8.8,-.35,0,7);g.fill();
+      g.strokeStyle=gold?"#81602f":"#878b86";g.lineWidth=1.1;g.beginPath();g.moveTo(-8,-6);g.quadraticCurveTo(-2,-2,7,-7);g.stroke();
+      g.beginPath();g.moveTo(-9,5);g.quadraticCurveTo(-2,9,6,7);g.stroke();
+      const aim=(b.aimAngle??0)-Math.sin(b.angle)*.21;
+      const lensX=5*Math.cos(aim),lensY=5*Math.sin(aim);
+      for(const [x,y,r] of [[-6,-3,2.9],[-1,7,2.2],[lensX,lensY,4.4]]){
+        g.fillStyle="#34424a";g.beginPath();g.arc(x,y,r,0,7);g.fill();
+        g.fillStyle="#101d26";g.beginPath();g.arc(x+.3,y,r*.67,0,7);g.fill();
+        g.fillStyle=r>4?signal:"#c8d8d4";g.fillRect(x-.7,y-.8,r>4?2.7:1.4,1.7);
+      }
+      if(lit){g.rotate(aim);line(g,6,0,14,0,signal,3);line(g,8,0,12,0,"#fff8db",1.2)}
     }else if(b.k==="thermal"){
       g.fillStyle="#687281";g.beginPath();g.arc(0,0,7,0,7);g.fill();
       line(g,-6,-3,5,-3,"#a6bdca",2);line(g,-6,2,6,2,"#273442",3);
@@ -298,6 +325,11 @@ const CombatArt=(()=>{
         g.beginPath();g.ellipse(0,0,r,r*.92,0,0,Math.PI*2);g.stroke();
       }
       for(let i=0;i<12;i++){g.rotate(Math.PI/6);Art.poly(g,"#b6eeff",[front-9,0,front+5,-1,front-5,3])}
+    }else if(f.k==="remoteZap"){
+      const tint=f.evolved?"#6cefff":"#ff886d";
+      g.globalAlpha=Math.min(1,f.life/.09);g.lineCap="round";
+      line(g,0,0,f.tx-f.x,f.ty-f.y,tint,3.8);
+      line(g,0,0,f.tx-f.x,f.ty-f.y,"#fff7e4",1.4);
     }else if(f.k==="arc"){
       const dx=f.tx-f.x,dy=f.ty-f.y,length=Math.hypot(dx,dy)||1,phase=Math.floor(age*5);
       g.globalAlpha=Math.min(1,p*2);g.lineJoin="bevel";

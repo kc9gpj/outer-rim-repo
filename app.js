@@ -17,13 +17,13 @@ function select(){
   [...$("sectors").children].forEach((b,i)=>{b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
   $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
   [...$("pilots").children].forEach((b,i)=>{b.disabled=i>=4&&!profile.recruits.includes(i);b.querySelector(".role").textContent=b.disabled?"Rescue on "+worlds[i-4][0]:pilots[i].role});
-  [...$("sectors").children].forEach((b,i)=>{b.disabled=i>profile.sector;b.querySelector(".sectorname").textContent=worlds[i][0]+(b.disabled?" · Survive 25:00 on "+worlds[i-1][0]:"")});
+  [...$("sectors").children].forEach((b,i)=>{b.disabled=i>profile.sector;b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?"25:00 on "+worlds[i-1][0]:"";b.title=b.disabled?"Unlock by surviving 25 minutes on "+worlds[i-1][0]:worlds[i][0]});
   $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" A miniboss carries an upgrade chest every 5 minutes. Survive 25:00"+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat the "+w[2]+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(profile.wins.includes(world)?" Sector cleared.":"");
   $("continue").hidden=!savedMission;
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+timer(savedMission.t);
 }
 pilots.forEach((p,i)=>{const b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{profile.pilot=pilot=i;Campaign.saveProfile(profile);select();tone(280)};$("pilots").append(b)});
-worlds.forEach((w,i)=>{const b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span>';b.firstChild.getContext("2d").drawImage(Art.orb(i),0,0,48,48);b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();tone(350)};$("sectors").append(b)});
+worlds.forEach((w,i)=>{const b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.firstChild.getContext("2d").drawImage(Art.orb(i),0,0,48,48);b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();tone(350)};$("sectors").append(b)});
 select();
 $("pilots").children[pilot].focus({preventScroll:true});
 if(sound&&profile.music)MenuMusic.start();
@@ -123,6 +123,35 @@ function pickCard(i){
 }
 function choiceLocked(){return run?.mode==="choice"&&performance.now()<choiceReadyAt}
 function showingChest(){return run?.chestReveals?.length>0&&run.mode!=="won"&&run.mode!=="lost"}
+function chestFlyby(tier){
+  const colors=["#79e8ff","#ffb769","#ff8197","#b5ff96","#c6a0ff"];
+  const beams=Array.from({length:10+tier*3},(_,i)=>{
+    const angle=-166+(i*137%150),delay=.4+(i%7)*.095+Math.floor(i/7)*.28;
+    return `<g transform="translate(220 128) rotate(${angle})"><g class="chest-laser" style="--delay:${delay}s" stroke-linecap="round"><path d="M0 0h34" stroke="${colors[i%5]}" stroke-width="5"/><path d="M7 0h25" stroke="white" stroke-width="1.5"/></g></g>`;
+  }).join("");
+  const lanes=[-155,-28,-105,-61,-171,-13,-128];
+  const racers=lanes.slice(0,tier+2).map((angle,i)=>
+    `<g transform="translate(220 128) rotate(${angle})"><g class="chest-racer" style="--delay:${.56+i*.14}s;color:${colors[i%5]}"><use href="#chest-pod"/></g></g>`
+  ).join("");
+  return `<svg class="chest-stage" viewBox="0 0 440 170" aria-hidden="true"><defs>
+    <radialGradient id="chest-light"><stop stop-color="var(--metal)" stop-opacity=".6"/><stop offset="1" stop-color="var(--metal)" stop-opacity="0"/></radialGradient>
+    <g id="chest-pod" stroke-linejoin="round">
+      <path d="M-15 0 5-7M-15 0 5 7" fill="none" stroke="#b8c5cd" stroke-width="1.5"/>
+      <path d="m6-6-3 4 5 2-5 3 4 3" fill="none" stroke="#9adbff" stroke-width="2"/>
+      <path d="m0-10-17 2 17 2m0 9-17 3 17 1" fill="#81e4ff"/>
+      <path d="m-2-12 14 1 8 4-8 2-14-1zm0 14 14 1 8 4-8 2-14-1z" fill="currentColor" stroke="#172331" stroke-width="1.4"/>
+      <path d="m1-10 11 1m-11 14 11 1" stroke="white" stroke-width="1.6"/>
+      <path d="m-23-2 6-3 9 4-3 4-11 1z" fill="currentColor" stroke="#172331"/><path d="m-18-2 4-1 3 2-6 1z" fill="#263b4d"/>
+    </g></defs>
+    <ellipse cx="220" cy="132" rx="112" ry="54" fill="url(#chest-light)" class="chest-aura"/>
+    <ellipse cx="220" cy="159" rx="52" ry="5" fill="#070e15"/>
+    <g class="vault-lid"><path d="m180 124 5-15h70l5 15-5 4h-70z" fill="#344955" stroke="var(--metal)" stroke-width="2"/><path d="M191 114h58" stroke="#94a6ae" stroke-width="2"/></g>
+    ${beams}${racers}
+    <path d="m180 126 8-5h64l8 5-5 29-6 4h-58l-7-5z" fill="#253541" stroke="var(--metal)" stroke-width="2"/>
+    <path d="M184 128h72" stroke="#fff0c4" stroke-width="3"/><path d="m193 131 2 22h8l-1-22m35 0-1 22h8l2-22" fill="var(--metal)"/>
+    <path d="M211 132h18v10l-9 5-9-5z" fill="#0d1d28"/><path d="M215 137h10" stroke="var(--metal)" stroke-width="3"/>
+  </svg>`;
+}
 function closeChest(){
   if(!showingChest())return;
   run.chestReveals.shift();screen="";syncCampaign(true);dialog();
@@ -141,7 +170,7 @@ function dialog(){
     const prizes=run.chestReveals[0];
     keys.clear();stick=null;carry=0;syncCampaign(true);
     tag="SUPPLY RECOVERY";title="Upgrade chest";body="";
-    buttons='<div class="chest-reveal" data-tier="'+prizes.length+'"><div class="chest-stage" aria-hidden="true"><div class="chest-rays"></div><div class="chest-box"><i></i><b></b></div></div><ul>'+prizes.map(({id,rank,credits},i)=>{
+    buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits},i)=>{
       const evolved=rank===5,label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" supply credits");
       return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
     }).join("")+'</ul><button class="primary" data-act="close-chest">Continue</button></div>';
@@ -256,12 +285,13 @@ function operativeKey(e,k){
   const available=cards.filter(card=>!card.disabled);
   let next=available[(available.indexOf(current)+direction+available.length)%available.length];
   if(["arrowup","w","arrowdown","s"].includes(k)){
-    const index=cards.indexOf(current),row=Math.floor(index/4),column=index%4;
-    const rows=[...new Set(available.map(card=>Math.floor(cards.indexOf(card)/4)))];
+    const columns=Number(window.getComputedStyle?.($("pilots")).getPropertyValue("--columns"))||4;
+    const index=cards.indexOf(current),row=Math.floor(index/columns),column=index%columns;
+    const rows=[...new Set(available.map(card=>Math.floor(cards.indexOf(card)/columns)))];
     if(rows.length>1){
       const target=rows[(rows.indexOf(row)+direction+rows.length)%rows.length];
-      const options=available.filter(card=>Math.floor(cards.indexOf(card)/4)===target);
-      const distance=card=>Math.abs(cards.indexOf(card)%4-column);
+      const options=available.filter(card=>Math.floor(cards.indexOf(card)/columns)===target);
+      const distance=card=>Math.abs(cards.indexOf(card)%columns-column);
       next=options.reduce((best,card)=>distance(card)<distance(best)?card:best);
     }
   }

@@ -707,7 +707,7 @@ const Galaxy = (() => {
       const targets=this.enemies.concat(this.crates);
       const lv=this.gear.fault;target.mark=0;
       const n=(28+lv*9)*this.might;
-      this.damage(target,n,Math.atan2(target.y-this.y,target.x-this.x),0,"fault");this.events.add("break");this.shake=3;
+      this.damage(target,n,Math.atan2(target.y-this.y,target.x-this.x),0,"fault");this.events.add("collapse");this.shake=3;
       this.fx.push({k:"fracture",x:target.x,y:target.y,r:(lv===5?150:lv>1?76:30)*this.size,life:.32});
       if(lv<2)return;
       for(const e of targets){
@@ -963,7 +963,10 @@ const Galaxy = (() => {
         }
         for(const e of targets){
           if(s.pierce<=0||e.hp<=0||s.hit.has(e.id)||Math.hypot(e.x-s.x,e.y-s.y)>=e.r+(s.k==="throw"?15:s.k==="remote"?14:7)*s.size)continue;
-          if(s.k==="remote")this.fx.push({k:"arc",x:s.x,y:s.y,tx:e.x,ty:e.y,r:1,life:.14});
+          if(s.k==="remote"){
+            s.aimAngle=Math.atan2(e.y-s.y,e.x-s.x);s.aimUntil=this.t+.14;
+            this.fx.push({k:"remoteZap",x:s.x,y:s.y,tx:e.x,ty:e.y,evolved:s.evolved,life:.14});
+          }
           s.hit.add(e.id);s.pierce--;this.damage(e,s.damage,s.k==="remote"?Math.atan2(e.y-s.y,e.x-s.x):Math.atan2(s.vy,s.vx),s.k==="caster"?23:0,s.k);
         }
       }

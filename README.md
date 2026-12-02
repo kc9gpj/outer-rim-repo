@@ -20,6 +20,12 @@ A single-player survival game across five planets. Survive 25 minutes to unlock 
 
 ![Patrols, timed minibosses and final boss on Mustafar](media/mustafar.png)
 
+## Upgrade chests
+
+A miniboss arrives every five minutes. Its chest holds one, three, or five rewards. Bigger hauls launch more pod racers.
+
+![Lasers and seven pod racers fly from a five-reward chest](media/chest-flyby.gif)
+
 ## Weapons and evolutions
 
 Each GIF shows rank I on the left and the evolution on the right. To evolve, bring a weapon to rank IV, equip a matching upgrade, and open a chest.
@@ -44,7 +50,9 @@ Each GIF shows rank I on the left and the evolution on the right. To evolve, bri
 
 ![Drain field → Life Drain](media/siphon.gif)
 
-![Training remote → Sentinel Wing](media/remote.gif)
+The Training Remote turns its red lens toward each target. Its evolution, Sentinel Wing, fires cyan bolts from gold, swept-wing drones.
+
+![Training Remote firing red stun bolts beside the evolved Sentinel Wing firing cyan bolts](media/remote.gif)
 
 ### Mace Windu
 

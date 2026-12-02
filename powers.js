@@ -18,7 +18,7 @@ const powerGlyphs={
  cryo:["#a8f2ff","M12 2v20M3 7l18 10M3 17L21 7m-12-3 3 3 3-3m-6 16 3-3 3 3"],
  thermal:["#ffb47e","M7 6h10l3 6-2 7-6 3-7-4-1-6zM8 6V3h8v3M5 12h14m-8-3h3"],
  caster:["#b2f47c","M4 3l6 5v8l-6 5m0-18 1 9-1 9m2-9h16m-5-3 5 3-5 3"],
- remote:["#aadbe9","M12 4a8 8 0 1 0 .1 0M4 10h16M7 16h4m4-3h2M2 4l3 3m14 11 3 3"],
+ remote:["#aadbe9","M12 3a9 9 0 1 0 .1 0M6 6q5 4 11 0M6 17q4 3 9 2M15 10a2.5 2.5 0 1 0 .1 0M7 11a1 1 0 1 0 .1 0"],
  emitter:["#a4e4ff","M9 9L3 3m0 5V3h5m7 12 6 6m-5 0h5v-5M9 15l-6 6m12-12 6-6"],
  accelerator:["#a4e4ff","M3 6l7 6-7 6m7-12 7 6-7 6m7-12 5 6-5 6"],
  stasis:["#abdfff","M5 3h14M5 21h14M7 4q0 5 5 8-5 3-5 8m10-16q0 5-5 8 5 3 5 8"],
