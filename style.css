@@ -339,3 +339,10 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   .vitals .readout { font-size:9px; }
   .hud .flight strong { font-size:14px; }
 }
+@media (pointer: coarse) and (max-height:600px), (pointer: coarse) and (max-width:600px) {
+  .hud { padding-bottom:12px; }
+  .xpstrip { bottom:3px; }
+  .xp-track { height:8px; border:1px solid #81cdd9; background:#142d3d; }
+  .xp-track i { background:linear-gradient(90deg,#18b4dc,#8dffff); min-height:6px; }
+  .xpstrip .readout { top:-30px; }
+}
