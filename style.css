@@ -224,3 +224,44 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .pilot strong { overflow-wrap: anywhere; }
 }
+
+#phone-tabs { display:none; }
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+ header,.splash { display:none; }
+ main { height:100dvh; padding-top:6px; display:flex; flex-direction:column; overflow:hidden; }
+ #phone-tabs { display:flex; gap:8px; padding-bottom:6px; flex:none; }
+ #phone-tabs button { flex:1; min-height:44px; border:1px solid #596b7d; border-radius:6px; background:#142330; font-size:16px; font-weight:700; }
+ #phone-tabs button[aria-pressed="true"] { color:#ffcf88; border-color:#ffcf88; background:#332c24; }
+ .briefing { display:block; min-height:0; overflow-y:auto; padding:4px 0 10px; }
+ .briefing > section:first-child { display:block; }
+ .briefing > .operation { display:none; }
+ #menu.choose-sector .briefing > section:first-child { display:none; }
+ #menu.choose-sector .briefing > .operation { display:block; }
+ .briefing h2 { display:none; }
+ #pilots { --columns:5; gap:8px; }
+ .pilot { display:grid; grid-template-columns:40px 1fr; align-items:center; padding:4px; min-height:76px; gap:3px; }
+ .pilot canvas { width:40px; height:60px; grid-row:1/3; }
+ .pilot strong { font-size:13px; line-height:1.2; padding:0; margin:0; overflow-wrap:anywhere; }
+ .pilot .role { display:block; font-size:10px; padding:0; margin:0; line-height:1.2; }
+ #trait { font-size:13px; line-height:1.4; margin-top:8px; }
+ #sectors { gap:8px; }
+ .sector { padding:8px; min-height:100px; }
+ .sector canvas { width:36px; height:36px; }
+ .sector .sectorname,.sector:disabled .sectorname { font-size:15px; }
+ .sector .unlock { font-size:11px; }
+ #brief { font-size:13px; line-height:1.4; padding:8px 0; }
+ .operation .primary,#test-launch { min-height:44px; font-size:15px; }
+ #save-status { font-size:11px; }
+ .hud { grid-template-columns:minmax(0,1fr) 120px 44px; grid-template-rows:38px; gap:0 8px; padding:3px 7px 7px; }
+ .xpstrip { position:absolute; left:7px; right:7px; bottom:2px; }
+ .xpstrip .readout { position:absolute; top:-39px; left:0; font-size:10px; }
+ .xpstrip .readout #xp-gain,.xpstrip .readout #xp-count { display:none; }
+ .xp-track { height:3px; }
+ .flight { padding-left:58px; gap:5px; flex-wrap:nowrap; }
+ .hud .flight strong { font-size:16px; }
+ .hud .flight .label,.flight #condition { display:none; }
+ .vitals { align-self:center; }
+ .vitals .readout { font-size:10px; }
+ .hud #pause { min-height:36px; }
+ #alert { top:62px; font-size:13px; }
+}

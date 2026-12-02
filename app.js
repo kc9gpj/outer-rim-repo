@@ -33,6 +33,13 @@ function showKeyboardFocus(){
 showKeyboardFocus();
 window.addEventListener("focus",showKeyboardFocus);
 window.addEventListener("blur",showKeyboardFocus);
+function phoneSetup(sector){
+  $("menu").classList.toggle("choose-sector",sector);
+  $("phone-operative").setAttribute("aria-pressed",!sector);
+  $("phone-sector").setAttribute("aria-pressed",sector);
+}
+$("phone-operative").onclick=()=>phoneSetup(false);
+$("phone-sector").onclick=()=>phoneSetup(true);
 function phoneLandscape(){
   if(!window.matchMedia("(pointer: coarse)").matches)return;
   const enter=document.documentElement.requestFullscreen?.();
@@ -312,7 +319,7 @@ window.addEventListener("blur",()=>{keys.clear();stick=null;if(run?.mode==="play
 arena.onpointerdown=e=>{if(run?.mode!=="play"||showingChest()||stick)return;arena.setPointerCapture(e.pointerId);stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}};
 arena.onpointermove=e=>{if(stick?.id===e.pointerId){stick.dx=e.clientX-stick.x;stick.dy=e.clientY-stick.y}};
 arena.onpointerup=arena.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
-function cameraScale(){return Math.max(.4,Math.min(1.45,arena.width/570,arena.height/480))}
+function cameraScale(){if(window.matchMedia("(pointer: coarse)").matches)return Math.max(.72,Math.min(1,arena.height/420));return Math.max(.4,Math.min(1.45,arena.width/570,arena.height/480))}
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(arena.width/s,arena.height/s)}}
 function resize(){if(run?.mode==="play"&&window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches)pause();arena.width=Math.round(window.visualViewport?.width||window.innerWidth);arena.height=Math.round(window.visualViewport?.height||window.innerHeight);syncViewport()}
 window.addEventListener("resize",resize);
