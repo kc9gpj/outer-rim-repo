@@ -837,7 +837,7 @@ const Galaxy = (() => {
         }
         if(k==="bolt"||k==="caster")this.fx.push({k:"muzzle",weapon:k,x:this.x,y:this.y,a,r:18,life:.14});
       }
-      if(k!=="thermal")this.events.add(k);
+      if(k!=="thermal"&&k!=="remote")this.events.add(k);
       this.timer[k]=({saber:.94,pulse:1.55,bolt:.64,throw:1.02,thermal:2.15,caster:1.25,remote:3.1,arc:1.65,cryo:1.75,siphon:.88}[k])*(1-lv*.06)*(1-(this.gear.cell||0)*.08)*(this.pilot===2?.85:this.pilot===5&&k==="thermal"?.8:1);
     }
     step(dt,mx=0,my=0){
