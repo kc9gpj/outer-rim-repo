@@ -1,0 +1,585 @@
+const $=id=>document.getElementById(id),{pilots,worlds,gear,Run}=Galaxy;
+let testing=false,testPower="saber",testRank=1,kitKey="";
+const profile=Campaign.profile();
+let savedMission=Campaign.restore(),checkpointAt=0,finished=false;
+let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0;
+const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
+function tone(freq,dur=.07,delay=0){
+  if(!sound||!audio)return;
+  const osc=audio.createOscillator(),gain=audio.createGain();
+  osc.type="triangle";osc.frequency.value=freq;const start=audio.currentTime+delay;gain.gain.setValueAtTime(.046,start);gain.gain.exponentialRampToValueAtTime(.001,start+dur);osc.connect(gain).connect(audio.destination);osc.start(start);osc.stop(start+dur);
+}
+function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}}
+function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();tone(390)}
+function select(){
+  const p=pilots[pilot],w=worlds[world];$("target").textContent=w[0].toUpperCase();Art.banner($("space"),world);
+  [...$("pilots").children].forEach((b,i)=>{b.tabIndex=i===pilot?0:-1;b.classList.toggle("on",i===pilot);b.setAttribute("aria-pressed",i===pilot)});
+  [...$("sectors").children].forEach((b,i)=>{b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
+  $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
+  [...$("pilots").children].forEach((b,i)=>{b.disabled=i>=4&&!profile.recruits.includes(i);b.querySelector(".role").textContent=b.disabled?"Rescue on "+worlds[i-4][0]:pilots[i].role});
+  [...$("sectors").children].forEach((b,i)=>{b.disabled=i>profile.sector;b.querySelector(".sectorname").textContent=worlds[i][0]+(b.disabled?" · Survive 25:00 on "+worlds[i-1][0]:"")});
+  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" A miniboss carries an upgrade chest every 5 minutes. Survive 25:00"+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat the "+w[2]+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(profile.wins.includes(world)?" Sector cleared.":"");
+  $("continue").hidden=!savedMission;
+  if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+timer(savedMission.t);
+}
+pilots.forEach((p,i)=>{const b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{profile.pilot=pilot=i;Campaign.saveProfile(profile);select();tone(280)};$("pilots").append(b)});
+worlds.forEach((w,i)=>{const b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span>';b.firstChild.getContext("2d").drawImage(Art.orb(i),0,0,48,48);b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();tone(350)};$("sectors").append(b)});
+select();
+$("pilots").children[pilot].focus({preventScroll:true});
+if(sound&&profile.music)MenuMusic.start();
+function showKeyboardFocus(){
+  $("keyboard-focus-hint").hidden=document.hasFocus?.()===true;
+}
+showKeyboardFocus();
+window.addEventListener("focus",showKeyboardFocus);
+window.addEventListener("blur",showKeyboardFocus);
+function start(restored=null){unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||new Run(pilot,world);if(!testing&&!restored&&!profile.recruits.includes(world+4))run.beginRescue();checkpointAt=run.t;finished=false;screen="";carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
+$("launch").onclick=()=>{if(!savedMission||window.confirm("Replace your saved mission with a new deployment?"))start()};
+$("continue").onclick=()=>{const mission=Campaign.restore();if(mission){pilot=mission.pilot;world=mission.world;start(mission)}};
+function syncCampaign(force=false){
+  if(!run||testing||finished)return;
+  let changed=false;
+  if(run.t>=Galaxy.duration&&profile.sector===world&&world+1<worlds.length){
+    profile.sector++;run.notice=worlds[world][2]+" and "+Galaxy.minibosses[world][4][0]+" inbound · "+worlds[world+1][0]+" unlocked";run.messageUntil=run.t+5;changed=true;
+  }
+  if(run.rescue?.state==="rescued"&&!profile.recruits.includes(run.rescue.pilot)){profile.recruits.push(run.rescue.pilot);changed=true}
+  if(run.mode==="won"&&!profile.wins.includes(world)){profile.wins.push(world);changed=true}
+  if(changed)Campaign.saveProfile(profile);
+  if(run.mode==="lost"||run.mode==="won"){finished=true;Campaign.clear();savedMission=null;return}
+  if(force||changed||run.t-checkpointAt>=5||run.mode==="choice"&&screen!=="choice"&&!showingChest()){
+    if(Campaign.checkpoint(run)){savedMission={pilot,world,t:run.t};checkpointAt=run.t}
+  }
+}
+window.addEventListener("pagehide",()=>{SectorMusic.stop();syncCampaign(true)});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){SectorMusic.pause();syncCampaign(true)}});
+function home(){SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();$("pilots").children[pilot].focus();if(sound&&profile.music)MenuMusic.start()}
+function pause(){if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused")run.mode="play";else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
+$("pause").onclick=pause;
+function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
+let lastVitals="";
+function hud(){
+  $("clock").textContent=testing?"Test Run":timer(run.t)+" / 25:00";
+  if(!testing)$("zone").textContent=worlds[world][0]+" / "+(run.boss?"Boss engagement":Galaxy.phases[run.phaseIndex].name);
+  const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
+  const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
+  const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
+  const vitalsKey=[health,run.maxHp,run.level,Math.floor(xp*100),goal,critical,recent,levelGlow,choosing,practiceXP,run.kills,Math.floor(run.credits),Math.round(run.pickupXP)].join("|");
+  if(vitalsKey!==lastVitals){
+    lastVitals=vitalsKey;
+    $("hud").classList.toggle("level-choice",choosing);
+    $("condition").textContent=run.kills+" KILLS · "+Math.floor(run.credits)+" CR";
+    $("hp-count").textContent=health+" / "+run.maxHp;$("hp-state").textContent=critical?"LOW HP":"HEALTH";$("vitals").classList.toggle("critical",critical);
+    $("lvl").textContent="LEVEL "+run.level;$("xp-count").textContent=practiceXP?Math.floor(xp)+" XP collected":Math.floor(xp)+" / "+goal+" XP";
+    $("xp-gain").textContent=levelGlow?"LEVEL UP":recent?"+"+Math.round(run.pickupXP)+" XP":"";
+    $("xp-track").classList.toggle("charging",recent);$("xp-track").classList.toggle("full",choosing);
+    $("health").style.width=100*run.hp/run.maxHp+"%";$("xp").style.width=Math.min(100,100*xp/(goal||1))+"%";
+    for(const [id,value,max] of [["hp-track",health,run.maxHp],["xp-track",Math.min(goal,Math.floor(xp)),goal]]){
+      const track=$(id);track.setAttribute("aria-valuemin","0");track.setAttribute("aria-valuemax",max);track.setAttribute("aria-valuenow",value);
+    }
+  }
+  const signature=Object.entries(run.gear).join("|");
+  if(signature!==kitKey){
+    kitKey=signature;
+    $("kit").innerHTML=loadout();
+  }
+
+  const phase=Galaxy.phases[run.phaseIndex];
+  $("alert").textContent=testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":run.t-phase.at<4?phase.name:"";
+}
+let choiceReadyAt=0,choiceRun=null,choiceLevel=0,banishMode=false;
+function loadout(){
+  const entries=Object.entries(run.gear);
+  return '<div class="loadout" role="group" aria-label="Current loadout">'+[true,false].map(weapon=>{
+    const items=entries.filter(([id])=>Boolean(Galaxy.partners[id])===weapon);
+    const label=weapon?"Weapons":"Upgrades";
+    const slots=Array.from({length:Galaxy.slotLimit},(_,i)=>{
+      if(!items[i])return '<span class="loadslot vacant" role="img" aria-label="Empty '+(weapon?'weapon':'upgrade')+' slot">·</span>';
+      const [id,rank]=items[i],evolved=weapon&&rank===5,name=gear[id][evolved?3:0];
+      const detail=name+' · '+(evolved?'Evolved':'Rank '+rank);
+      return '<span class="loadslot filled" role="img" aria-label="'+detail+'" title="'+detail+'">'+powerIcon(id,evolved)+'<b class="loadrank">'+(evolved?'★':rank)+'</b><span class="loadname">'+name+'</span></span>';
+    }).join("");
+    return '<div class="loadrow" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+items.length+' / '+Galaxy.slotLimit+'</small></span>'+slots+'</div>';
+  }).join("")+'</div>';
+}
+function recipe(k){
+  if(Galaxy.partners[k]){
+    const matched=Galaxy.partners[k].find(p=>run.gear[p]);
+    if(matched)return gear[k][3]+" · Paired with "+gear[matched][0];
+    const available=Galaxy.partners[k].filter(p=>!run.banned.has(p));
+    if(!available.length)return gear[k][3]+" unavailable · all partners banished";
+    if(run.slotCount(false)>=Galaxy.slotLimit)return gear[k][3]+" unavailable · passive slots full";
+    return gear[k][3]+" · Needs "+available.map(p=>gear[p][0]).join(" or ");
+  }
+  return Object.keys(Galaxy.partners).filter(w=>Galaxy.partners[w].includes(k)).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
+}
+function drawChoiceMenu(){
+  screen="";dialog();hud();syncCampaign(true);
+}
+function pickCard(i){
+  if(choiceLocked()||!run.cards[i])return;
+  if(banishMode){run.draftAction("banish",run.cards[i]);choiceReadyAt=performance.now()+350;banishMode=false}
+  else run.choose(i);
+  drawChoiceMenu();
+}
+function choiceLocked(){return run?.mode==="choice"&&performance.now()<choiceReadyAt}
+function showingChest(){return run?.chestReveals?.length>0&&run.mode!=="won"&&run.mode!=="lost"}
+function closeChest(){
+  if(!showingChest())return;
+  run.chestReveals.shift();screen="";syncCampaign(true);dialog();
+}
+function dialog(){
+  if(!run)return;const mode=showingChest()?"chest":run.mode;if(screen===mode)return;screen=mode;
+  const modal=$("modal");modal.hidden=mode==="play";
+  if(testing){
+    $("lab").hidden=mode!=="play";
+    for(const control of $("lab").querySelectorAll("button,select"))control.disabled=mode!=="play";
+  }
+  if(mode!=="choice")banishMode=false;
+  if(mode==="play")return;
+  let title,body,tag,buttons="";
+  if(mode==="chest"){
+    const prizes=run.chestReveals[0];
+    keys.clear();stick=null;carry=0;syncCampaign(true);
+    tag="SUPPLY RECOVERY";title="Upgrade chest";body="";
+    buttons='<div class="chest-reveal" data-tier="'+prizes.length+'"><div class="chest-stage" aria-hidden="true"><div class="chest-rays"></div><div class="chest-box"><i></i><b></b></div></div><ul>'+prizes.map(({id,rank,credits},i)=>{
+      const evolved=rank===5,label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" supply credits");
+      return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
+    }).join("")+'</ul><button class="primary" data-act="close-chest">Continue</button></div>';
+    const notes=[392,494,587,784,988,1175];
+    notes.slice(0,prizes.length>=5?6:prizes.length>=3?5:4).forEach((pitch,i)=>tone(pitch,.16,.08+i*.11));
+  }else if(mode==="choice"){
+    if(choiceRun!==run||choiceLevel!==run.level){
+      choiceReadyAt=performance.now()+350;choiceRun=run;choiceLevel=run.level;
+    }
+    stick=null;
+    title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Match a rank IV weapon with its passive, then recover an elite supply chest to evolve it.";
+    if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups this run. You still get to pick an upgrade."}
+    buttons=loadout()+'<div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
+    buttons+='<div class="choices">'+run.cards.map((k,i)=>{
+      const data=gear[k],lv=run.gear[k]||0,weapon=Boolean(Galaxy.partners[k]);
+      let detail=Galaxy.ranks[k]?.[lv-1]||data?.[1]||"Restore 40 health.";
+      if(k==="luck"){
+        const next=run.nextMiniboss();
+        if(next===null)detail+=" All miniboss chests have been rolled.";
+        else{
+          const percent=rank=>Math.round(run.chestOdds(next,rank).threeOrMore*100)+"%";
+          detail+=" Next miniboss: "+percent(lv)+" → "+percent(lv+1)+" chance of 3+ rewards.";
+        }
+      }
+      const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+(lv+1):'New'):'Recovery';
+      return '<button class="choice" data-card="'+i+'">'+powerIcon(k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||"Field bacta")+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
+    }).join("")+'</div>';
+    if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
+    else if(!run.signatureDraft){
+      buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||run.credits<run.redrawCost?'disabled':'')+'><b>Re-roll</b><small>New cards · '+run.redrawCost+' CR</small><small>'+Math.floor(run.credits)+' CR available</small></button>'+
+        '<button data-act="banish-mode" '+(!run.banishes||!run.cards.some(k=>gear[k])?'disabled':'')+'><b>Banish</b><small>Remove a card this run</small><small>'+run.banishes+' use left</small></button>'+
+        '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button></div>';
+    }
+  }else if(mode==="paused"){
+    title="Mission paused";tag="TACTICAL SIMULATOR";body="Move with WASD, arrow keys, the left stick, or drag anywhere on the battlefield. Weapons fire automatically. Break striped containers for supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you."][world];
+    buttons='<div class="actions"><button class="primary" data-act="resume">Resume mission</button><button class="secondary" data-act="audio">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music">Music '+(profile.music?"on":"off")+'</button><button class="secondary" data-act="home">Return to briefing</button></div>';
+    if(!testing){
+      const next=Galaxy.phases[run.phaseIndex+1];
+      body+=" "+(run.boss?"Defeat "+worlds[world][2]+" to secure the sector.":next?"Next wave at "+timer(next.at)+" · "+next.name+".":"Final boss at 25:00.");
+      const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
+      buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
+        const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
+        const state=rank===5?'Evolved':rank===4&&pair?'Ready · open an elite chest':'Rank '+rank+' / 4';
+        return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
+      }).join("")+'</details>';
+    }
+  }else{
+    syncCampaign(true);
+    title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
+    body=pilots[pilot].name+" survived "+timer(run.t)+", reached level "+run.level+" and defeated "+run.kills+" enemies."+(run.t>=Galaxy.duration&&world<4?" "+worlds[world+1][0]+" is open.":"");
+    buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Mission briefing</button></div>';tone(mode==="won"?660:130,.2);
+  }
+  modal.innerHTML='<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
+  const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):modal.querySelector("button");
+  focus?.focus({preventScroll:true});
+}
+$("modal").onclick=e=>{
+  const b=e.target.closest("button");if(b?.dataset.act==="close-chest"){closeChest();return}
+  if(!b||b.disabled||!run||choiceLocked()||(run.mode==="choice"&&e.detail>1))return;
+  const action=b.dataset.act;
+  if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
+  else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
+  else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}
+  else if(action==="music"){profile.music=!profile.music;if(!profile.music)MenuMusic.stop();Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="music"]')?.focus()}
+  else if(action==="audio"){toggleSound();screen="";dialog()}
+  else if(action==="resume")pause();
+  else if(action==="restart")start();
+  else home();
+};
+function draftKey(e,k){
+  if(run.mode!=="choice")return false;
+  if(!["arrowup","arrowdown","tab","enter","1","2","3","escape"].includes(k))return false;
+  e.preventDefault();
+  const list=[...$("modal").querySelectorAll("button:not(:disabled)")],index=list.indexOf(document.activeElement);
+  if(k==="arrowup"||k==="arrowdown"||k==="tab"){
+    if(e.repeat&&choiceLocked())return true;
+    const backwards=k==="arrowup"||(k==="tab"&&e.shiftKey);
+    const next=index<0?(backwards?list.length-1:0):(index+(backwards?-1:1)+list.length)%list.length;
+    list[next]?.focus();return true;
+  }
+  if(e.repeat||choiceLocked())return true;
+  if(k==="enter"){if(index<0)list[0]?.focus();else list[index].click()}
+  else if(k==="escape"){if(banishMode){banishMode=false;drawChoiceMenu()}}
+  else pickCard(Number(k)-1);
+  return true;
+}
+function operativeKey(e,k){
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  const cards=[...$("pilots").children],active=document.activeElement;
+  const sectors=[...$("sectors").children],inSector=sectors.includes(active);
+  const inRoster=cards.includes(active)||!active||active===document.body;
+  const current=cards.includes(active)?active:cards[pilot];
+  if(k==="enter"||k===" "){
+    if(!inRoster&&!inSector&&active.tagName!=="BUTTON")return;
+    e.preventDefault();
+    if(e.repeat)return;
+    if(inRoster){current.click();sectors[world].focus()}
+    else if(inSector){active.click();$("launch").focus()}
+    else active.click();
+    return;
+  }
+  if(k==="escape"&&!inRoster){e.preventDefault();cards[pilot].focus();return}
+  const direction={arrowleft:-1,a:-1,arrowright:1,d:1,arrowup:-1,w:-1,arrowdown:1,s:1}[k];
+  if(!direction)return;
+  e.preventDefault();
+  if(inSector){
+    const available=sectors.filter(card=>!card.disabled);
+    const next=available[(available.indexOf(active)+direction+available.length)%available.length];
+    if(next!==active)next.click();
+    next.focus();return;
+  }
+  const available=cards.filter(card=>!card.disabled);
+  let next=available[(available.indexOf(current)+direction+available.length)%available.length];
+  if(["arrowup","w","arrowdown","s"].includes(k)){
+    const index=cards.indexOf(current),row=Math.floor(index/4),column=index%4;
+    const rows=[...new Set(available.map(card=>Math.floor(cards.indexOf(card)/4)))];
+    if(rows.length>1){
+      const target=rows[(rows.indexOf(row)+direction+rows.length)%rows.length];
+      const options=available.filter(card=>Math.floor(cards.indexOf(card)/4)===target);
+      const distance=card=>Math.abs(cards.indexOf(card)%4-column);
+      next=options.reduce((best,card)=>distance(card)<distance(best)?card:best);
+    }
+  }
+  if(next!==cards[pilot])next.click();
+  next.focus();
+}
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!run){operativeKey(e,k);return}if(showingChest()){
+  if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
+  return;
+}if(draftKey(e,k))return;if(testing&&run.mode==="play"&&["tab","[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="tab")swapPilot();else if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
+window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener("blur",()=>{keys.clear();stick=null;if(run?.mode==="play")pause()});
+arena.onpointerdown=e=>{if(run?.mode!=="play"||stick)return;arena.setPointerCapture(e.pointerId);stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}};
+arena.onpointermove=e=>{if(stick?.id===e.pointerId){stick.dx=e.clientX-stick.x;stick.dy=e.clientY-stick.y}};
+arena.onpointerup=arena.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
+function cameraScale(){return Math.max(.61,Math.min(1.45,arena.width/570,arena.height/480))}
+function syncViewport(){if(run){const s=cameraScale();run.setViewport(arena.width/s,arena.height/s)}}
+function resize(){arena.width=window.innerWidth;arena.height=window.innerHeight;syncViewport()}
+window.addEventListener("resize",resize);
+function ground(g,W,H,ox,oy,s){
+  g.fillStyle="#"+worlds[world][4];g.fillRect(ox,oy,W,H);
+  const tile=84,x0=Math.floor(ox/tile),y0=Math.floor(oy/tile);
+  for(let j=y0;j<=(oy+H)/tile;j++)for(let i=x0;i<=(ox+W)/tile;i++){
+    const h=Art.hash(i,j),x=(i+h*.8)*tile,y=(j+Art.hash(j+1,i)*.85)*tile;
+    g.fillStyle="#"+worlds[world][3]+"25";g.fillRect(x,y,4+h*7,2);
+    if(h<.45)continue;
+    if(world===2){Art.poly(g,"#597051",[x-7,y-4,x-2,y-1,x,y-8,x+2,y-1,x+7,y-4,x+2,y+2,x-2,y+2])}
+    else if(world===4){Art.poly(g,"#823d35",[x-18,y+9,x-3,y,x+7,y+2,x+16,y-4,x+11,y+3,x+3,y+6]);g.fillStyle="#e38b55";g.fillRect(x-3,y+2,8,1)}
+    else {const tint=["#78604a","#66808c","","#775242"][world];Art.poly(g,tint,[x-9,y+2,x-5,y-4,x+3,y-6,x+8,y+1,x+5,y+3]);g.fillStyle="#121a2155";g.fillRect(x-9,y+3,17,2)}
+  }
+}
+const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hitPortrait=document.createElement("canvas");
+hitPortrait.width=192;hitPortrait.height=192;
+function draw(){
+  const g=ctx,cw=arena.width,ch=arena.height,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
+  g.setTransform(s,0,0,s,-ox*s,-oy*s);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false);TerrainArt.draw(g,run,ox,oy,W,H);
+  const camp=run.rescue;
+  if(camp&&camp.state!=="rescued"){
+    const free=camp.state==="clear";
+    g.save();g.strokeStyle=free?"#85ffce":"#f6b973";g.lineWidth=3;g.beginPath();g.arc(camp.x,camp.y,33,0,Math.PI*2);g.stroke();
+    Art.hero(g,camp.pilot,camp.x,camp.y,1.1,false);g.textAlign="center";g.fillStyle="#fff";g.font="bold 12px monospace";
+    g.fillText(free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&e.hp>0).length,camp.x,camp.y-36);g.restore();
+  }
+  for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion);
+  if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
+  let nearestChest=null,chestDistance=Infinity;
+  for(const d of run.drops){
+    if(d.v<0){
+      const dist=(d.x-run.x)**2+(d.y-run.y)**2;
+      if(dist<chestDistance){chestDistance=dist;nearestChest=d}
+    }
+    if(d.x<ox-20||d.x>ox+W+20||d.y<oy-24||d.y>oy+H+24)continue;
+    if(d.v<0){
+      g.fillStyle="#ffe09726";g.beginPath();g.ellipse(d.x,d.y+4,15,6,0,0,7);g.fill();
+      const top=d.y-16-(reducedMotion?0:Math.sin(run.t*3)*2);
+      Art.poly(g,"#ffe3a5",[d.x,top-4,d.x+4,top,d.x,top+4,d.x-4,top]);
+      g.fillStyle=d.rewards===5?"#ba78de":d.rewards===3?"#498ba7":"#b17a42";g.fillRect(d.x-9,d.y-6,18,13);g.fillStyle="#ffe7a2";g.fillRect(d.x-9,d.y-2,18,3);g.fillRect(d.x-2,d.y-4,4,9)}
+    else if(d.kind==="bacta"){
+      const y=d.y-(reducedMotion?0:Math.sin(run.t*4)*2);
+      g.fillStyle="#15342f";g.fillRect(d.x-8,y-7,16,14);g.strokeStyle="#91ffba";g.lineWidth=2;g.strokeRect(d.x-8,y-7,16,14);
+      g.fillStyle="#d8ffe5";g.fillRect(d.x-2,y-5,4,10);g.fillRect(d.x-5,y-2,10,4);
+    }else if(d.kind&&d.kind!=="xp"){TerrainArt.pickup(g,d)}else{
+      const bright=d.v>2?"#dc9fff":d.v>1?"#8fd9ff":"#57f4ee";
+      const r=d.v>2?9:d.v>1?7:6,y=d.y+(reducedMotion?0:Math.sin(run.t*4+d.x*.13)*1.5);
+      if(d.pull&&!reducedMotion){const a=Math.atan2(d.y-run.y,d.x-run.x),len=Math.min(18,(d.speed||135)*.04);g.strokeStyle=bright+"90";g.lineWidth=3;g.beginPath();g.moveTo(d.x,y);g.lineTo(d.x+Math.cos(a)*len,y+Math.sin(a)*len);g.stroke()}
+      Art.poly(g,"#14293a",[d.x,y-r-2,d.x+r*.8+1,y-1,d.x,y+r+2,d.x-r*.8-1,y-1]);
+      Art.poly(g,bright,[d.x,y-r,d.x+r*.8,y-1,d.x,y+r,d.x-r*.8,y-1]);
+      Art.poly(g,"#efffff",[d.x,y-r,d.x-1,y+1,d.x-r*.66,y-1]);
+    }
+  }
+  for(const e of run.enemies)if(e.x>ox-40&&e.x<ox+W+40&&e.y>oy-40&&e.y<oy+H+40){
+    if(e.windup>0&&!(e.frozen>run.t)){
+      g.save();g.translate(e.x,e.y);g.rotate(e.aim);
+      const length=e.mini!==undefined?370*.72:e.speed*3.2*.55;
+      g.strokeStyle="#ffbd78";g.globalAlpha=.65;g.setLineDash([6,4]);g.lineWidth=2;
+      g.beginPath();g.moveTo(e.r,0);g.lineTo(length,0);g.stroke();
+      Art.poly(g,"#ffcf85",[length+3,0,length-6,-4,length-6,4]);g.restore();
+    }
+    if(e.action){
+      g.save();g.translate(e.x,e.y);g.rotate(e.lock);g.lineWidth=2;
+      if(e.action==="shield"||e.action==="unfold"){
+        const arc=e.action==="shield"?1.23:Math.min(1.23,e.clock*1.9);
+        g.strokeStyle="#8aeaff";g.fillStyle="#68cfff38";g.beginPath();g.arc(0,0,e.r+7,-arc,arc);g.stroke();g.fill();
+      }else if(e.action==="exposed"){
+        g.rotate(-e.lock);g.fillStyle="#ffe99f";g.font="bold 11px monospace";g.textAlign="center";g.fillText("EXPOSED",0,-e.r-10);
+      }else if(e.action!=="charge"){
+        g.strokeStyle="#ffbd88";g.setLineDash([8,6]);const rush=e.action==="acklay"||e.action==="scoutRush";
+        if(e.action==="walker")g.rotate(-.25*Math.max(0,1-e.clock/1.1));
+        const lanes=e.action==="broadside"?[-28,0,28]:[0];
+        for(const lane of lanes){g.beginPath();g.moveTo(e.r,lane);g.lineTo(rush?275:420,lane);g.stroke()}
+        if(rush){g.rotate(-e.lock);g.fillStyle="#ffcd92";g.beginPath();g.moveTo(-7,-e.r-7);g.lineTo(0,-e.r-16);g.lineTo(7,-e.r-7);g.fill()}
+      }
+      g.restore();
+    }
+    const recoil=!reducedMotion&&e.hit>0?Math.sin(Math.PI*Math.min(1,e.hit/.16))*(e.rank===2?2:4):0;
+    if(recoil){g.save();g.translate(Math.cos(e.hitAngle||0)*recoil,Math.sin(e.hitAngle||0)*recoil)}
+    if(e.gripUntil>run.t){
+      const lift=reducedMotion?4:7+2*Math.sin(run.t*9);
+      g.save();g.translate(0,-lift);Art.enemy(g,world,e);g.restore();
+      g.strokeStyle="#ff617a";g.lineWidth=2;g.beginPath();g.ellipse(e.x,e.y-lift-4,e.r*.75,3,0,0,7);g.stroke();
+    }else if(!reducedMotion&&e.action==="acklay"){
+      g.save();g.translate(e.x,e.y+e.r);g.scale(1,1+.16*Math.min(1,e.clock/.65));g.translate(-e.x,-e.y-e.r);Art.enemy(g,world,e);g.restore();
+    }else if(!reducedMotion&&world===3&&e.role===2&&e.rank!==2&&!e.action&&!(e.frozen>run.t)){
+      g.save();g.translate(e.x,e.y);g.rotate(run.t*7);g.scale(.83,.83);g.translate(-e.x,-e.y);Art.enemy(g,world,e);g.restore();
+    }else Art.enemy(g,world,e);
+    if(recoil)g.restore();
+    if(e.mini!==undefined){
+      g.save();g.font="bold 11px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#11151c";g.fillStyle=Galaxy.sectorGlows[world];
+      const name=Galaxy.minibosses[world][e.mini][0];g.strokeText(name,e.x,e.y-54);g.fillText(name,e.x,e.y-54);g.restore();
+    }
+    if(e.frozen>run.t){
+      g.save();g.translate(e.x,e.y);g.scale(e.r/12,e.r/12);
+      Art.poly(g,"#acefff50",[-13,4,-8,-12,0,-17,10,-10,14,3,6,11,-7,12]);
+      Art.poly(g,"#daffffaa",[-8,-12,0,-17,-4,-4,-12,3]);
+      Art.poly(g,"#6fcde7aa",[6,11,10,-10,14,3]);g.restore();
+    }
+  }
+  for(const e of run.enemies)if(e.mark>run.t){
+    const r=e.r+7;g.save();g.translate(e.x,e.y);g.strokeStyle="#ffe37a";g.lineWidth=2;
+    for(let i=0;i<4;i++){g.rotate(Math.PI/2);g.beginPath();g.moveTo(-5,-r-3);g.lineTo(0,-r+2);g.lineTo(5,-r-3);g.stroke()}
+    g.restore();
+  }
+  for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[pilot].color);
+  for(const f of run.fx)if(f.k!=="damage")CombatArt.effect(g,f,pilots[pilot].color);
+  for(const h of run.hazards){
+    if(h.k==="bolt"&&h.wait>0){
+      g.save();g.strokeStyle=h.tint;g.globalAlpha=.45;g.lineWidth=1.3;g.setLineDash([5,6]);g.beginPath();g.moveTo(h.x,h.y);g.lineTo(h.x+h.vx*1.4,h.y+h.vy*1.4);g.stroke();g.restore();
+    }else if(h.k==="bolt"){
+      g.strokeStyle="#2c111b";g.lineWidth=6;g.beginPath();g.moveTo(h.x-h.vx*.06,h.y-h.vy*.06);g.lineTo(h.x,h.y);g.stroke();g.strokeStyle=h.tint||"#ff8d78";g.lineWidth=3;g.stroke();
+    }else{
+      g.strokeStyle=h.tint||"#ff9964";g.fillStyle=h.tint?h.tint+(h.age<1.05?"29":"a8"):h.age<1.05?"#ef885a28":"#ff7835ae";g.lineWidth=2;g.beginPath();g.arc(h.x,h.y,h.r,0,Math.PI*2);g.fill();g.stroke();
+      g.beginPath();g.arc(h.x,h.y,h.r*Math.min(1,h.age/1.05),0,Math.PI*2);g.stroke();
+      if(h.ice&&h.age>=1.05){
+        const lift=h.r*Math.min(1,(h.age-1.05)*10);
+        g.fillStyle="#daf9ff";g.beginPath();
+        for(const x of [-.4,0,.4]){
+          g.moveTo(h.x+(x-.16)*h.r,h.y+5);g.lineTo(h.x+x*h.r*1.35,h.y-lift*(1-Math.abs(x)));
+          g.lineTo(h.x+(x+.16)*h.r,h.y+5);g.closePath();
+        }
+        g.fill();
+      }
+    }
+  }
+  if(run.guardUntil>run.t&&run.guardCharges){
+    g.save();g.strokeStyle="#ff9b8f";g.lineWidth=2;g.setLineDash([8,4]);g.beginPath();g.ellipse(run.x,run.y,20,23,0,0,7);g.stroke();
+    if(run.guardCharges>1){g.beginPath();g.ellipse(run.x,run.y,25,28,0,0,7);g.stroke()}g.restore();
+  }
+  g.fillStyle="#101323bd";g.strokeStyle=pilots[pilot].color+"cd";g.lineWidth=1.5;
+  g.beginPath();g.ellipse(run.x,run.y+11,16,6,0,0,Math.PI*2);g.fill();g.stroke();
+  g.save();
+  if(run.inv>0)g.globalAlpha=reducedMotion?.82:.6+.4*Math.abs(Math.cos(run.inv*13));
+  const armed=!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||f.k==="muzzle");
+  if(run.inv>0&&run.hurtGlow>.16){
+    const h=hitPortrait.getContext("2d");
+    h.save();h.clearRect(0,0,192,192);h.setTransform(2,0,0,2,96,112);
+    Art.hero(h,pilot,0,0,1.12,armed,run,reducedMotion);
+    h.globalCompositeOperation="source-atop";h.fillStyle="#fff4dbad";h.fillRect(-48,-56,96,96);h.restore();
+    g.drawImage(hitPortrait,run.x-48,run.y-56,96,96);
+  }else Art.hero(g,pilot,run.x,run.y,1.12,armed,run,reducedMotion);
+  g.restore();
+  g.fillStyle="#0b1723";g.fillRect(run.x-18,run.y+20,36,6);
+  g.fillStyle=run.hp/run.maxHp<=.3?"#ff7864":"#77f5a5";g.fillRect(run.x-17,run.y+21,34*run.hp/run.maxHp,4);
+  for(const f of run.fx)if(f.k==="damage")CombatArt.effect(g,f,pilots[pilot].color);
+  const pickupAge=run.t-run.lastPickup,healAge=run.t-run.lastHeal;
+  if(pickupAge<.7||healAge<1){
+    g.save();g.textAlign="center";g.font="bold 14px monospace";g.lineWidth=3;g.strokeStyle="#0c1b27";
+    function reward(text,color,y,alpha){
+      g.globalAlpha=Math.min(1,alpha);g.fillStyle=color;g.strokeText(text,run.x,y);g.fillText(text,run.x,y);
+    }
+    if(pickupAge<.25&&!reducedMotion){
+      const p=pickupAge/.25;g.globalAlpha=(1-p)*.8;g.strokeStyle="#9bffed";g.lineWidth=1.5;
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3+run.pickupCount*.4,r=19+p*9;
+        g.beginPath();g.moveTo(run.x+Math.cos(a)*r,run.y+Math.sin(a)*r);g.lineTo(run.x+Math.cos(a)*(r+4),run.y+Math.sin(a)*(r+4));g.stroke();
+      }
+      g.strokeStyle="#0c1b27";g.lineWidth=3;
+    }
+    g.font="bold 11px monospace";
+    if(pickupAge<.7)reward("+"+Math.round(run.pickupXP)+" XP","#acffff",run.y-42-(reducedMotion?0:pickupAge*12),(.7-pickupAge)*5);
+    if(healAge<1)reward("+"+Math.ceil(run.healAmount)+" HP","#aeffba",run.y-61-(reducedMotion?0:healAge*12),(1-healAge)*4);
+    g.restore();
+  }
+  g.setTransform(1,0,0,1,0,0);
+  if(run.hurtGlow>0){
+    const rim=g.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
+    rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgba(220,57,53,"+(run.hurtGlow*1.6)+")");g.fillStyle=rim;g.fillRect(0,0,cw,ch);
+  }
+  let lastMarkerLabel;
+  function marker(target,label,color,inset){
+    const dx=(target.x-run.x)*s,dy=(target.y-run.y)*s;
+    const edge=Math.min((cw/2-42)/Math.max(1,Math.abs(dx)),Math.max(24,ch/2-115)/Math.max(1,Math.abs(dy)));
+    if(edge>=1)return;
+    const length=Math.hypot(dx,dy),x=cw/2+dx*edge-inset*dx/length,y=ch/2+dy*edge-inset*dy/length;
+    g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));Art.poly(g,color,[12,0,-8,-8,-4,0,-8,8]);g.restore();
+    g.save();g.font="bold 12px monospace";g.textAlign="center";g.fillStyle=color;g.lineWidth=3;g.strokeStyle="#192027";
+    const text=label+" · "+Math.round(length/s),margin=Math.min(cw/2,g.measureText(text).width/2+4),tx=Math.max(margin,Math.min(cw-margin,x));
+    let ty=y+20;
+    if(lastMarkerLabel&&Math.abs(tx-lastMarkerLabel.x)<120&&Math.abs(ty-lastMarkerLabel.y)<17)ty=lastMarkerLabel.y-19;
+    g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
+  }
+  if(camp&&camp.state!=="rescued")marker(camp,pilots[camp.pilot].name,"#8fffe1",0);
+  if(nearestChest)marker(nearestChest,"Chest","#ffcc70",32);
+  const boss=run.enemies.find(e=>e.rank===2)||run.enemies.find(e=>e.mini!==undefined);
+  if(boss){
+    const bx=(boss.x-ox)*s,by=(boss.y-oy)*s;
+    if(bx<30||bx>cw-30||by<95||by>ch-50){
+      const x=Math.max(29,Math.min(cw-29,bx)),y=Math.max(100,Math.min(ch-52,by));
+      g.save();g.translate(x,y);g.rotate(Math.atan2(by-ch/2,bx-cw/2));Art.poly(g,"#ff9d88",[12,0,-7,-7,-4,0,-7,7]);g.restore();
+    }
+    g.fillStyle="#151924dd";g.fillRect(cw*.25,ch-47,cw*.5,6);g.fillStyle="#ff947a";g.fillRect(cw*.25,ch-47,cw*.5*boss.hp/boss.maxHp,6);
+    g.fillStyle="#ffe5da";g.textAlign="center";g.font="bold 13px monospace";g.fillText((boss.mini===undefined?worlds[world][2]:Galaxy.minibosses[world][boss.mini][0]).toUpperCase(),cw*.5,ch-53);
+  }
+  if(stick){g.strokeStyle="#ffffff80";g.lineWidth=2;g.beginPath();g.arc(stick.x,stick.y,39,0,7);g.stroke();const d=Math.max(1,Math.hypot(stick.dx,stick.dy)/38);g.fillStyle="#ffffff68";g.beginPath();g.arc(stick.x+stick.dx/d,stick.y+stick.dy/d,13,0,7);g.fill()}
+}
+const powerIds=Object.keys(gear);
+for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" III";$("modifier").append(option)}
+$("supplies").onclick=()=>{
+ if(!testing||run.mode!=="play")return;
+ if(!run.previewXP)run.xp=0;
+ run.previewXP=true;run.hp=Math.min(run.hp,run.maxHp*.7);
+ run.drops.push({kind:"bacta",v:0,x:run.x+32,y:run.y+14});
+ const reach=(73+(run.gear.magnet||0)*32)*(pilot===1?1.45:1);
+ for(let i=0;i<8;i++){
+   const a=i*.78,r=reach+i*15;
+   run.drops.push({x:run.x+Math.cos(a)*r,y:run.y+Math.sin(a)*r,v:1,pull:true,wake:run.t+i*.13});
+ }
+};
+$("impact").onclick=()=>{
+ if(!testing||run.mode!=="play")return;
+ run.inv=0;run.hp=Math.max(run.hp,run.maxHp*.5);
+ run.hurt(18,run.facing+Math.PI,true,true);
+ hud();draw();
+};
+$("modifier").onchange=()=>{if(testing)demo()};
+function demo(){
+ $("drill-throw").hidden=true;
+ const active=gear[testPower].length===4;
+ run=new Run(pilot,world);syncViewport();run.training=true;run.nextElite=Infinity;run.spawnAt=Infinity;run.gear={};run.t=1;run.x=0;run.y=0;run.facing=0;
+ if(testPower==="fault")run.gear.saber=1;
+ else if(!active)run.gear[pilots[pilot].weapon]=1;
+ const modifier=$("modifier").value;
+ if(active&&modifier)run.gear[modifier]=3;
+ $("modlabel").hidden=!active;
+ if(active)run.gear[testPower]=testRank;
+ else for(let rank=0;rank<testRank;rank++)run.upgrade(testPower);
+ if(["siphon","bacta"].includes(testPower))run.hp=run.maxHp*.5;
+ 
+ for(let j=0;j<8;j++){run.spawn(j%3);const e=run.enemies.at(-1);e.x=32+(j%4)*25;e.y=(j<4?-1:1)*(14+7*(j%3));e.hp=e.maxHp=j===0?165:65}
+ if(["magnet","archive","ration","cipher"].includes(testPower))for(let j=0;j<12;j++){const a=j*Math.PI/6,r=80+32*(j%4);run.drops.push({x:Math.cos(a)*r,y:Math.sin(a)*r,v:1})}
+ if(active)run.fire(testPower,testRank);
+ run.spawnAt=3.5;
+ $("zone").textContent="TRAINING / "+worlds[world][0];
+ $("swap").textContent=pilots[pilot].name+" ›";$("spec").innerHTML=powerIcon(testPower,testRank===5)+" "+(testRank===5?gear[testPower][3]:gear[testPower][0]);
+ $("grade").textContent=testRank===5?"Evolved":"Rank "+testRank+" ›";
+ $("max-rank").textContent=testRank===(active?5:3)?"Base":active?"Evolve":"Max";
+ $("labdesc").textContent=(testRank>1?Galaxy.ranks[testPower]?.[testRank-2]:null)||gear[testPower][1];
+ for(const btn of $("rack").children)btn.setAttribute("aria-pressed",String(btn.dataset.power===testPower));
+ screen="";carry=0;kitKey="";hud();dialog();draw();
+}
+$("deflect-drill").onclick=()=>{
+ if(!testing||run.mode!=="play")return;
+ pilot=1;world=1;testPower="throw";testRank=1;demo();
+ run.deflectDrill=true;run.enemies=[];run.shots=[];run.fx=[];run.gear={};run.spawnAt=Infinity;
+ run.y=92;
+ for(let i=-1;i<=1;i++){
+   run.spawn(0);const e=run.enemies.at(-1);
+   Object.assign(e,{x:170,y:92+i*30,speed:0,hp:600,maxHp:600,nextAttack:run.t+1+(i+1)*1.3});
+ }
+ $("drill-throw").hidden=false;$("zone").textContent="TRAINING / FIRING LINE";
+ $("labdesc").textContent="Move toward an incoming bolt to reflect it. Try Throw saber to see the exposed window. Select Luke’s firing line to reset.";
+ draw();
+};
+$("drill-throw").onclick=()=>{if(testing&&run.deflectDrill&&run.mode==="play"&&!run.saberAway)run.fire("throw",1)};
+function swapPilot(){pilot=(pilot+1)%pilots.length;testPower=pilots[pilot].weapon;testRank=1;demo()}
+function cyclePower(delta){testPower=powerIds[(powerIds.indexOf(testPower)+delta+powerIds.length)%powerIds.length];testRank=1;demo()}
+function cycleRank(){const cap=gear[testPower].length===4?5:3;testRank=testRank%cap+1;demo()}
+$("test-launch").onclick=()=>{testing=true;testPower=pilots[pilot].weapon;testRank=1;start();demo()};
+$("max-rank").onclick=()=>{const cap=gear[testPower].length===4?5:3;testRank=testRank===cap?1:cap;demo()};
+$("swap").onclick=swapPilot;$("grade").onclick=cycleRank;$("replay").onclick=demo;$("leave").onclick=home;
+for(const id of powerIds){const b=document.createElement("button");b.title=gear[id][0];b.setAttribute("aria-label",gear[id][0]);b.dataset.power=id;b.innerHTML=powerIcon(id);b.onclick=()=>{testPower=id;testRank=1;demo()};$("rack").append(b)}
+function frame(now){
+  const dt=Math.min(.12,(now-previous)/1000||0);previous=now;
+  let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+  if(pad){
+    const held=Array.from(pad.buttons,b=>b.pressed),pressed=i=>held[i]&&!previousPadButtons[i];
+    const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
+    if(showingChest()){if(pressed(0)||pressed(1))closeChest()}
+    else if(pressed(1)&&run?.mode==="choice"&&banishMode){banishMode=false;drawChoiceMenu()}
+    else if((pressed(9)||pressed(1))&&run)pause();
+    else if(testing&&run?.mode==="play"){
+      if(pressed(4))swapPilot();
+      else if(pressed(5))cycleRank();
+      else if(pressed(14))cyclePower(-1);
+      else if(pressed(15))cyclePower(1);
+      else if(pressed(0))demo();
+    }else if(!run||run.mode!=="play"){
+      const scope=run?$("modal"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),summary")].filter(el=>!el.hidden),idx=list.indexOf(document.activeElement);
+      if(pressed(0))(idx<0?list[0]:list[idx])?.click();
+      else if(dir&&dir!==previousPadDirection)list[(idx+dir+list.length)%list.length]?.focus();
+    }
+    previousPadButtons=held;previousPadDirection=dir;
+  }else{previousPadButtons=[];previousPadDirection=0}
+  if(run){
+    if(run.mode==="play"&&!showingChest()){
+      let mx=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),my=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));
+      if(stick){mx+=stick.dx/35;my+=stick.dy/35}
+      if(pad){mx+=Math.abs(pad.axes[0]||0)>.15?pad.axes[0]:0;my+=Math.abs(pad.axes[1]||0)>.15?pad.axes[1]:0}
+      carry+=dt;while(carry>=1/60&&run.mode==="play"&&!showingChest()){run.step(1/60,mx,my);carry-=1/60}
+    }else carry=0;
+    SectorMusic.update(audio,sound&&profile.music&&!testing&&!document.hidden&&run.mode==="play"&&!showingChest()?run.world:null,run.t);
+    if(sound&&audio)for(const event of run.events){
+      if((event==="pickup"||event==="meter")&&run.events.has("level"))continue;
+      CombatAudio.play(audio,event,run);
+    }
+    syncCampaign();run.events.clear();
+    draw();hud();dialog();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

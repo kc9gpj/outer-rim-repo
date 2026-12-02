@@ -1,0 +1,105 @@
+const SectorMusic=(()=>{
+  const tracks=["tatooine-ep1","hoth-full","endor-full","geonosis-full","mustafar-full"];
+  const players=[];
+  const level=.4;
+  let current=-1,lastTry=0;
+
+  function ensure(index){
+    if(!players[index]){
+      const el=new Audio("audio/music/"+tracks[index]+".mp3");
+      el.loop=true;el.preload="auto";el.volume=0;
+      players[index]=el;
+    }
+    return players[index];
+  }
+  function fade(el,to,ms,done){
+    clearInterval(el.fadeTimer);
+    const from=el.volume,start=performance.now();
+    el.fadeTimer=setInterval(()=>{
+      const p=Math.min(1,(performance.now()-start)/ms);
+      el.volume=Math.max(0,Math.min(1,from+(to-from)*p));
+      if(p>=1){clearInterval(el.fadeTimer);el.fadeTimer=0;if(done)done()}
+    },30);
+  }
+  function stop(){
+    for(const el of players)if(el){clearInterval(el.fadeTimer);el.fadeTimer=0;el.pause();el.currentTime=0;el.volume=0}
+    current=-1;
+  }
+  function pause(){
+    for(const el of players)if(el){clearInterval(el.fadeTimer);el.fadeTimer=0;el.pause()}
+    lastTry=0;
+  }
+  function update(audio,world,elapsed){
+    if(typeof Audio==="undefined")return;
+    if(world==null){if(current>=0)pause();return}
+    if(current!==world){
+      const previous=current>=0?players[current]:null;
+      current=world;
+      const next=ensure(world);
+      next.volume=0;
+      next.play().catch(()=>{});
+      fade(next,level,900);
+      if(previous)fade(previous,0,650,()=>{previous.pause();previous.currentTime=0});
+      return;
+    }
+    const el=players[current];
+    if(el.paused){
+      const now=performance.now();
+      if(now-lastTry>1200){lastTry=now;el.play().catch(()=>{});fade(el,level,500)}
+    }
+  }
+  return {update,stop,pause};
+})();
+const MenuMusic=(()=>{
+  const level=.34;
+  let el=null,wanted=false,armed=false;
+  function ensure(){
+    if(typeof Audio==="undefined")return null;
+    if(!el){el=new Audio("audio/music/menu-theme.mp3");el.loop=true;el.preload="auto";el.volume=0}
+    return el;
+  }
+  function fade(to,ms,done){
+    clearInterval(el.fadeTimer);
+    const from=el.volume,start=performance.now();
+    el.fadeTimer=setInterval(()=>{
+      const p=Math.min(1,(performance.now()-start)/ms);
+      el.volume=Math.max(0,Math.min(1,from+(to-from)*p));
+      if(p>=1){clearInterval(el.fadeTimer);el.fadeTimer=0;if(done)done()}
+    },30);
+  }
+  function arm(){
+    if(armed)return;armed=true;
+    const go=()=>{
+      armed=false;
+      document.removeEventListener("pointerdown",go);
+      document.removeEventListener("keydown",go);
+      attempt();
+    };
+    document.addEventListener("pointerdown",go);
+    document.addEventListener("keydown",go);
+  }
+  function attempt(){
+    if(!wanted)return;
+    const player=ensure();
+    if(!player)return;
+    player.play().then(()=>fade(level,1100)).catch(arm);
+  }
+  function start(){
+    if(wanted)return;
+    wanted=true;
+    attempt();
+  }
+  function stop(){
+    wanted=false;
+    if(!el)return;
+    clearInterval(el.fadeTimer);
+    el.fadeTimer=0;
+    if(el.paused){el.volume=0;return}
+    fade(0,500,()=>{el.pause();el.currentTime=0});
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){if(el)el.pause()}
+    else if(wanted)attempt();
+  });
+  return {start,stop};
+})();
