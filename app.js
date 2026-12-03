@@ -23,12 +23,13 @@ function shop(){
       button.id="buy-"+id;
       button.className="stock-item"+(item.tradeoff?" tradeoff":"");
       button.innerHTML=powerIcon(item.icon)+'<span class="stock-copy"><strong>'+item.name+(item.tradeoff?' <em class="stock-tag">Tradeoff</em>':'')+'</strong><small>'+item.effect+'</small></span><span class="stock-pips" aria-hidden="true">'+'<i></i>'.repeat(item.max)+'</span><b class="stock-price"></b>';
-      button.onclick=()=>{if(Campaign.buy(id)){tone(660);shop()}else tone(150)};
+      button.onclick=()=>{if(Campaign.buy(id)){tone(660);shop();if(button.disabled)$("shop-back").focus({preventScroll:true})}};
       $(Galaxy.gear[id]?"stock-passives":"stock-core").append(button);
     }
     const rank=account.ranks[id]||0,maxed=rank>=item.max,cost=maxed?0:Campaign.cost(id,rank),short=cost-account.credits;
     refund+=account.spent[id]||0;
-    button.setAttribute("aria-disabled",maxed||short>0);
+    button.disabled=maxed||short>0;
+    button.setAttribute("aria-disabled",button.disabled);
     button.classList.toggle("owned",rank>0);
     button.classList.toggle("maxed",maxed);
     button.querySelectorAll(".stock-pips i").forEach((pip,i)=>pip.classList.toggle("on",i<rank));
@@ -56,7 +57,7 @@ function closeShop(){
 $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
-const rosterOrder=[0,1,9,2,3,4,5,6,7,8,10,11];
+const rosterOrder=[0,1,9,4,5,2,6,3,7,11,8,10];
 function select(){
   shop();
   $("fast-mode").checked=profile.fast;
@@ -66,7 +67,7 @@ function select(){
   $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);b.disabled=!!hint;b.querySelector(".role").textContent=hint||pilots[i].role});
   [...$("sectors").children].forEach((b,i)=>{b.disabled=i>profile.sector;b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?(profile.fast?"12:30":"25:00")+" on "+worlds[i-1][0]:"";b.title=b.disabled?"Unlock by surviving "+(profile.fast?"12½":"25")+" minutes on "+worlds[i-1][0]:worlds[i][0]});
-  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss pairs bring chests at "+(profile.fast?"2:30, 5:00, 7:30, 10:00 and 12:30":"5, 10, 15, 20 and 25 minutes")+". Survive "+(profile.fast?"12:30":"25:00")+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat both sector bosses"+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(world===3&&!profile.recruits.includes(11)?" Grievous has a separate rescue signal to the northeast.":"")+(profile.wins.includes(world)?" Sector cleared.":"");
+  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss chests every "+(profile.fast?"2½":"5")+" minutes. Survive "+(profile.fast?"12:30":"25:00")+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat the remaining bosses. "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(world===3&&!profile.recruits.includes(11)?" Grievous has a separate rescue signal to the northeast.":"")+(profile.wins.includes(world)?" Sector cleared.":"");
   $("continue").hidden=!savedMission;
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+timer(savedMission.t/(savedMission.fast?2:1))+(savedMission.fast?" · FAST":"");
 }
@@ -130,7 +131,7 @@ function syncCampaign(force=false){
 }
 window.addEventListener("pagehide",()=>{SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();$("pilots").children[rosterOrder.indexOf(pilot)].focus();if(sound&&profile.music)MenuMusic.start()}
+function home(){SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();phoneSetup(false);$("pilots").children[rosterOrder.indexOf(pilot)].focus({preventScroll:true});if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused")run.mode="play";else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(t){return timer(t/(run.fast?2:1))}
@@ -244,7 +245,7 @@ function closeChest(){
 }
 function dialog(){
   if(!run)return;const mode=showingChest()?"chest":run.mode;if(screen===mode)return;screen=mode;
-  const modal=$("modal");modal.hidden=mode==="play";
+  const modal=$("modal");modal.hidden=mode==="play";$("hud").inert=!modal.hidden;
   if(testing){
     $("lab").hidden=mode!=="play";
     for(const control of $("lab").querySelectorAll("button,select"))control.disabled=mode!=="play";
@@ -335,7 +336,7 @@ $("modal").onclick=e=>{
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
   else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}
   else if(action==="music"){profile.music=!profile.music;if(!profile.music)MenuMusic.stop();Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="music"]')?.focus()}
-  else if(action==="audio"){toggleSound();screen="";dialog()}
+  else if(action==="audio"){toggleSound();screen="";dialog();$("modal").querySelector('[data-act="audio"]')?.focus()}
   else if(action==="resume")pause();
   else if(action==="restart")start();
   else if(action==="shop"){home();openShop()}
@@ -343,12 +344,12 @@ $("modal").onclick=e=>{
 };
 function draftKey(e,k){
   if(run.mode!=="choice")return false;
-  if(!["arrowup","arrowdown","tab","enter","1","2","3","escape"].includes(k))return false;
+  if(!["arrowup","arrowdown","arrowleft","arrowright","tab","enter","1","2","3","escape"].includes(k))return false;
   e.preventDefault();
   const list=[...$("modal").querySelectorAll("button:not(:disabled)")],index=list.indexOf(document.activeElement);
-  if(k==="arrowup"||k==="arrowdown"||k==="tab"){
+  if(k.startsWith("arrow")||k==="tab"){
     if(e.repeat&&choiceLocked())return true;
-    const backwards=k==="arrowup"||(k==="tab"&&e.shiftKey);
+    const backwards=k==="arrowup"||k==="arrowleft"||(k==="tab"&&e.shiftKey);
     const next=index<0?(backwards?list.length-1:0):(index+(backwards?-1:1)+list.length)%list.length;
     list[next]?.focus();return true;
   }
@@ -368,14 +369,14 @@ function operativeKey(e,k){
     if(!inRoster&&!inSector&&active.tagName!=="BUTTON")return;
     e.preventDefault();
     if(e.repeat)return;
-    if(inRoster){current.click();sectors[world].focus()}
+    if(inRoster){current.click();phoneSetup(true);sectors[world].focus()}
     else if(inSector){active.click();$("launch").focus()}
     else active.click();
     return;
   }
-  if(k==="escape"&&!inRoster){e.preventDefault();cards[rosterOrder.indexOf(pilot)].focus();return}
+  if(k==="escape"&&!inRoster){e.preventDefault();phoneSetup(false);cards[rosterOrder.indexOf(pilot)].focus();return}
   const direction={arrowleft:-1,a:-1,arrowright:1,d:1,arrowup:-1,w:-1,arrowdown:1,s:1}[k];
-  if(!direction)return;
+  if(!direction||(!inSector&&!inRoster))return;
   e.preventDefault();
   if(inSector){
     const available=sectors.filter(card=>!card.disabled);
@@ -402,7 +403,9 @@ function operativeKey(e,k){
 window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("shop").hidden){shopKey(e,k);return}if(!run){operativeKey(e,k);return}if(showingChest()){
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
-}if(draftKey(e,k))return;if(testing&&run.mode==="play"&&["tab","[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="tab")swapPilot();else if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
+}if(draftKey(e,k))return;
+if(run.mode==="play"&&e.target.closest?.("button,select")&&(k===" "||k==="enter"||e.target.tagName==="SELECT"&&["arrowdown","arrowup","arrowleft","arrowright","escape"].includes(k)))return;
+if(testing&&run.mode==="play"&&["[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 window.addEventListener("blur",()=>{keys.clear();stick=null;if(run?.mode==="play")pause()});
 function rotatedPhone(){return window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches}
@@ -697,15 +700,17 @@ function draw(){
 }
 const powerIds=Object.keys(gear);
 for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" IV";$("modifier").append(option)}
-for(const [kind,name] of Object.entries(Galaxy.rareSupplies)){
-  const button=document.createElement("button");
-  button.type="button";button.textContent=name;
-  button.onclick=()=>{
-    if(!testing||run?.mode!=="play")return;
-    run.drops.push({kind,v:0,x:run.x+42,y:run.y+12});
-  };
-  $("rare-pickups").append(button);
+for(const [kind,name] of Object.entries(Galaxy.rareSupplies))$("rare-pickups").add(new Option(name,kind));
+$("rare-pickups").onchange=()=>{
+  const kind=$("rare-pickups").value;
+  if(testing&&run?.mode==="play"&&kind)run.drops.push({kind,v:0,x:run.x+42,y:run.y+12});
+  $("rare-pickups").value="";
+};
+function switchLabView(){
+  const drills=$("lab-view").value==="drills";
+  $("lab-drills").hidden=!drills;$("lab-loadout").hidden=drills;
 }
+$("lab-view").onchange=switchLabView;
 $("supplies").onclick=()=>{
  if(!testing||run.mode!=="play")return;
  if(!run.previewXP)run.xp=0;
@@ -741,11 +746,15 @@ function demo(){
  if(active)run.fire(testPower,testRank);
  run.spawnAt=3.5;
  $("zone").textContent="TRAINING / "+worlds[world][0];
- $("swap").textContent=pilots[pilot].name+" ›";$("spec").innerHTML=powerIcon(testPower,testRank===7)+" "+(testRank===7?gear[testPower][3]:gear[testPower][0]);
- $("grade").textContent=testRank===7?"Evolved":"Rank "+testRank+" ›";
+ $("swap").value=String(pilot);
+ for(const option of $("rack").options)option.textContent=gear[option.value][0];
+ $("rack").value=testPower;
+ $("grade").replaceChildren();
+ for(let rank=1;rank<=(active?7:4);rank++)$("grade").add(new Option(rank===7?"Evolved":"Rank "+rank,rank));
+ $("grade").value=String(testRank);
+ $("rack").selectedOptions[0].textContent=testRank===7?gear[testPower][3]:gear[testPower][0];
  $("max-rank").textContent=testRank===(active?7:4)?"Base":active?"Evolve":"Max";
- $("labdesc").textContent=(testRank>1?Galaxy.ranks[testPower]?.[testRank-2]:null)||gear[testPower][1];
- for(const btn of $("rack").children)btn.setAttribute("aria-pressed",String(btn.dataset.power===testPower));
+ $("rack").title=(testRank>1?Galaxy.ranks[testPower]?.[testRank-2]:null)||gear[testPower][1];
  screen="";carry=0;kitKey="";hud();dialog();draw();
 }
 $("deflect-drill").onclick=()=>{
@@ -758,24 +767,33 @@ $("deflect-drill").onclick=()=>{
    Object.assign(e,{x:170,y:92+i*30,speed:0,hp:600,maxHp:600,nextAttack:run.t+1+(i+1)*1.3});
  }
  $("drill-throw").hidden=false;$("zone").textContent="TRAINING / FIRING LINE";
- $("labdesc").textContent="Move toward an incoming bolt to reflect it. Try Throw saber to see the exposed window. Select Luke’s firing line to reset.";
+ run.notice="Move into a bolt to reflect it";run.messageUntil=run.t+4;
  draw();
 };
 $("drill-throw").onclick=()=>{if(testing&&run.deflectDrill&&run.mode==="play"&&!run.saberAway)run.fire("throw",1)};
 function swapPilot(){pilot=rosterOrder[(rosterOrder.indexOf(pilot)+1)%rosterOrder.length];testPower=pilots[pilot].weapon;testRank=1;demo()}
 function cyclePower(delta){testPower=powerIds[(powerIds.indexOf(testPower)+delta+powerIds.length)%powerIds.length];testRank=1;demo()}
 function cycleRank(){const cap=gear[testPower].length===4?7:4;testRank=testRank%cap+1;demo()}
-$("test-launch").onclick=()=>{testing=true;testPower=pilots[pilot].weapon;testRank=1;start();demo()};
+$("test-launch").onclick=()=>{testing=true;$("lab-view").value="loadout";switchLabView();testPower=pilots[pilot].weapon;testRank=1;start();demo()};
 $("max-rank").onclick=()=>{const cap=gear[testPower].length===4?7:4;testRank=testRank===cap?1:cap;demo()};
-$("swap").onclick=swapPilot;$("grade").onclick=cycleRank;$("replay").onclick=demo;$("leave").onclick=home;
-for(const id of powerIds){const b=document.createElement("button");b.title=gear[id][0];b.setAttribute("aria-label",gear[id][0]);b.dataset.power=id;b.innerHTML=powerIcon(id);b.onclick=()=>{testPower=id;testRank=1;demo()};$("rack").append(b)}
+for(const id of rosterOrder)$("swap").add(new Option(pilots[id].name,id));
+$("swap").onchange=()=>{pilot=Number($("swap").value);testPower=pilots[pilot].weapon;testRank=1;demo()};
+$("grade").onchange=()=>{testRank=Number($("grade").value);demo()};$("replay").onclick=demo;$("leave").onclick=home;
+for(const [name,active] of [["Weapons",true],["Passives",false]]){
+  const group=document.createElement("optgroup");group.label=name;
+  for(const id of powerIds)if((gear[id].length===4)===active)group.append(new Option(gear[id][0],id));
+  $("rack").append(group);
+}
+$("rack").onchange=()=>{testPower=$("rack").value;testRank=1;demo()};
 function frame(now){
   const dt=Math.min(.12,(now-previous)/1000||0);previous=now;
   let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
   if(pad){
     const held=Array.from(pad.buttons,b=>b.pressed),pressed=i=>held[i]&&!previousPadButtons[i];
     const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
-    if(!$("shop").hidden&&pressed(1))closeShop();
+    const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
+    if(labFocus&&pressed(1))document.activeElement.blur();
+    else if(!$("shop").hidden&&pressed(1))closeShop();
     else if(showingChest()){if(pressed(0)||pressed(1))closeChest()}
     else if(pressed(1)&&run?.mode==="choice"&&banishMode){banishMode=false;drawChoiceMenu()}
     else if((pressed(9)||pressed(1))&&run)pause();
@@ -788,13 +806,23 @@ function frame(now){
       }
     }
     else if(testing&&run?.mode==="play"){
-      if(pressed(4))swapPilot();
+      if(labFocus){
+        const controls=[...$("lab").querySelectorAll("button,select")].filter(el=>el.offsetWidth&&!el.disabled);
+        const active=document.activeElement;
+        if(pressed(14)||pressed(15))controls[(controls.indexOf(active)+(pressed(14)?-1:1)+controls.length)%controls.length]?.focus();
+        else if(active.id==="rare-pickups"&&pressed(0))active.dispatchEvent(new Event("change"));
+        else if(active.tagName==="SELECT"&&(pressed(12)||pressed(13)||pressed(0))){
+          active.selectedIndex=(active.selectedIndex+(pressed(12)?-1:1)+active.options.length)%active.options.length;
+          if(active.id!=="rare-pickups")active.dispatchEvent(new Event("change"));
+        }else if(pressed(0))active.click();
+      }else if(pressed(13))$("lab-view").focus();
+      else if(pressed(4))swapPilot();
       else if(pressed(5))cycleRank();
       else if(pressed(14))cyclePower(-1);
       else if(pressed(15))cyclePower(1);
       else if(pressed(0))demo();
     }else if(!run||run.mode!=="play"){
-      const scope=run?$("modal"):$("shop").hidden?$("menu"):$("shop"),list=[...scope.querySelectorAll("button:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
+      const scope=run?$("modal"):$("shop").hidden?$("menu"):$("shop"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
       if(pressed(0))(idx<0?list[0]:list[idx])?.click();
       else if(dir&&dir!==previousPadDirection)list[(idx+dir+list.length)%list.length]?.focus();
     }
@@ -804,7 +832,7 @@ function frame(now){
     if(run.mode==="play"&&!showingChest()){
       let mx=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),my=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));
       if(stick){mx+=stick.dx/35;my+=stick.dy/35}
-      if(pad){
+      if(pad&&!(testing&&$("lab").contains(document.activeElement))){
         const [lx=0,ly=0,rx=0,ry=0]=pad.axes;
         const useRight=Math.max(Math.abs(rx),Math.abs(ry))>Math.max(Math.abs(lx),Math.abs(ly));
         const x=useRight?rx:lx,y=useRight?ry:ly;

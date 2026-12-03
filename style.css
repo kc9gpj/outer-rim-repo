@@ -356,9 +356,6 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 @media(prefers-reduced-motion:no-preference){#kit .upgraded{animation:kitpulse .6s ease-out}}
 
 @media(pointer:coarse) and (max-height:600px),(pointer:coarse) and (max-width:600px){
-  #lab{top:52px;bottom:4px;left:auto;right:4px;transform:none;width:50%;max-width:none;max-height:none;overflow:auto;touch-action:pan-y}
-  #lab .labtop button,#lab #modifier{min-height:30px;padding:3px 6px;font-size:11px}
-  #lab .labtop{gap:3px}
   .chest-reveal{gap:4px 8px}
   .chest-reveal .chest-stage{max-height:105px}
 }
@@ -435,4 +432,31 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 @media (pointer:coarse) {
   #menu footer .control-hint { display:none; }
   #menu footer { flex:none; margin-top:auto; padding:2px 0 max(3px,env(safe-area-inset-bottom)); line-height:1.2; }
+}
+
+#lab {
+  top:auto; bottom:max(4px,env(safe-area-inset-bottom)); left:max(6px,env(safe-area-inset-left)); right:max(6px,env(safe-area-inset-right));
+  width:fit-content; max-width:calc(100% - 16px); max-height:none; margin-inline:auto; transform:none;
+  display:flex; align-items:center; gap:5px; padding:4px; overflow:hidden; background:#101b25ed;
+}
+#lab .lab-controls { display:flex; align-items:center; gap:4px; min-width:0; overflow-x:auto; scrollbar-width:thin; touch-action:pan-x; }
+#lab button,#lab select {
+  flex:none; min-height:34px; margin:0; padding:3px 8px; border:1px solid #4b6070; border-radius:4px;
+  color:#e1ebef; background:#21303c; font:600 12px/1.2 system-ui,sans-serif;
+}
+#lab select { max-width:15ch; }
+#lab #lab-view { background:#30302a; border-color:#997d54; color:#ffdc9f; }
+#lab #rack { max-width:19ch; }
+#lab #modlabel { margin:0; }
+#lab button:hover,#lab select:hover { border-color:#c3a67f; }
+#lab :focus-visible { outline-offset:-3px; }
+#game:has(#lab:not([hidden])) #minimap { bottom:calc(52px + env(safe-area-inset-bottom)); }
+@media (pointer:coarse){
+  #lab { width:auto; }
+  #lab .lab-controls { flex:1; }
+  #lab select { max-width:13ch; }
+  #lab #rack { max-width:17ch; }
+  #lab #grade { max-width:10ch; }
+  #lab button,#lab select { padding-inline:5px; }
+  #lab button,#lab select { min-height:36px; }
 }
