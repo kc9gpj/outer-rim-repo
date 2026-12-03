@@ -216,7 +216,7 @@ test("each sector has two one-time field upgrades at rescue distance", () => {
   }
 });
 
-test("every Force Push rank increases damage and Kit shares the evolved damage cap", () => {
+test("Kit keeps his Force Push damage bonus through evolution and fires wider, faster waves", () => {
   const { forcePushDamage } = require("../engine.js");
   assert.ok(forcePushDamage(9, 1) > forcePushDamage(0, 1));
   for (const pilot of [0, 9]) {
@@ -224,7 +224,20 @@ test("every Force Push rank increases damage and Kit shares the evolved damage c
       assert.ok(forcePushDamage(pilot, rank) > forcePushDamage(pilot, rank - 1));
     }
   }
-  assert.equal(forcePushDamage(9, 7), forcePushDamage(0, 7));
+  assert.ok(forcePushDamage(9, 7) > forcePushDamage(0, 7));
+  const waves = [0, 9].map(pilot => {
+    const run = new Run(pilot);
+    run.gear = { fault: 1 };
+    run.spawn(0);
+    Object.assign(run.enemies[0], { x: 70, y: 0, hp: 1000 });
+    run.spawn(0);
+    Object.assign(run.enemies[1], { x: 70, y: 44, hp: 1000 });
+    run.fire("fault", 1);
+    return { cooldown: run.timer.fault, flankHp: run.enemies[1].hp };
+  });
+  assert.ok(waves[1].cooldown < waves[0].cooldown);
+  assert.equal(waves[0].flankHp, 1000);
+  assert.ok(waves[1].flankHp < 1000);
 });
 
 test("Sidious channels ramping pulses and the evolution splits across separate targets", () => {
@@ -790,5 +803,26 @@ test("underleveled duelists take harder telegraphed hits from Vader and Maul",()
       run.advanceEnemy(boss,30,0,30,.016);
       assert.equal(run.maxHp-run.hp,Math.round(base*(1+Math.max(0,ready-level)/(ready-1))));
     }
+  }
+});
+
+test("resuming a boss duel restores the sector's collision radius, including older Maul saves", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const storage = new Map();
+  const campaign = vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"), "utf8") + ";Campaign", {
+    Galaxy: require("../engine.js"),
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) }
+  });
+  for (const [world, radius] of [[5, 42], [6, 20]]) {
+    const run = new Run(0, world);
+    run.t = 1500;
+    if (world === 6) run.x = 1710;
+    run.step(1 / 60);
+    const boss = run.enemies.find(e => e.rank === 2);
+    assert.equal(boss.r, radius);
+    boss.r = 42;
+    assert.ok(campaign.checkpoint(run));
+    assert.equal(campaign.restore().enemies.find(e => e.rank === 2).r, radius);
   }
 });

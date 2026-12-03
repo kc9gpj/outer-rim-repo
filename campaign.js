@@ -136,7 +136,7 @@ const Campaign=(()=>{
       for(const f of r.fields)if(f.k==="seismic"&&f.max===1){
         f.life+=Galaxy.seismicBlastAt-.45;f.max=Galaxy.seismicBlastAt+.55;
       }
-      for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=42;
+      for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=r.finalBossRadius;
       r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));
       if(r.mode==="choice"&&!r.cards.length)r.roll(false);
       r.cells.clear();

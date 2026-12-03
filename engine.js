@@ -9,7 +9,7 @@ const Galaxy = (() => {
     {name:"Chewbacca",role:"Wookiee Warrior",color:"#b9ed84",weapon:"caster",hp:160,speed:154,detail:"Bowcaster quarrels deal 25% more damage."},
     {name:"Plo Koon",role:"Jedi General",color:"#9bd1ff",weapon:"arc",hp:110,speed:180,detail:"Ion chain jumps to two additional targets."},
     {name:"Darth Vader",role:"Sith Lord",color:"#ff7169",weapon:"choke",hp:185,speed:137,detail:"Heavy armor reduces incoming damage by 10%. At level 2, strengthen it or choose another Sith discipline. Drain field deals 30% more damage."},
-    {name:"Kit Fisto",role:"Nautolan Jedi",color:"#9cff98",weapon:"fault",hp:105,speed:183,detail:"Force Push reaches 20% farther while moving, up to the area limit."},
+    {name:"Kit Fisto",role:"Nautolan Jedi",color:"#9cff98",weapon:"fault",hp:105,speed:183,detail:"Force Push hits harder, fires faster and clears a wider lane. Move to extend its reach."},
     {name:"Darth Sidious",clearSector:5,role:"Sith Emperor",color:"#75aeff",weapon:"lightning",hp:95,speed:176,detail:"Channel blue lightning into a foe. Keep it in front of you to build damage with each pulse."},
     {name:"General Grievous",rescueSector:3,role:"Separatist General",color:"#9dedbb",weapon:"rotors",hp:125,speed:175,detail:"Spin two captured lightsabers through the front line. The four-arm evolution covers your back."},
     {name:"Anakin Skywalker",clearSector:4,role:"Fallen Jedi",color:"#78bfff",weapon:"sundering",hp:110,speed:187,detail:"Steer both blades with movement. Overlap the red and blue cuts straight ahead for a double hit."},
@@ -207,7 +207,7 @@ const Galaxy = (() => {
   function dividedBladeDamage(rank){return (24+combatTier(rank)*5)*rankPower(rank)+Math.max(0,4-rank)*3}
   function forcePushDamage(pilot,rank){
     const base=(22+combatTier(rank)*6)*rankPower(rank);
-    return pilot===9?Math.max(base,84+4*rank):base;
+    return pilot===9?base+95+6*rank:base;
   }
   function startingBladeBonus(pilot,weapon,rank){
     return pilot===1&&weapon==="throw"?Math.max(0,4-rank)*8:0;
@@ -512,7 +512,8 @@ const Galaxy = (() => {
           return pos}
       }
     }
-    spawn(role,rank=0,bearing=this.random()*tau,radius=rank===2?42:rank===1?18:role===1?13:10){
+    get finalBossRadius(){return this.world===6?20:42}
+    spawn(role,rank=0,bearing=this.random()*tau,radius=rank===2?this.finalBossRadius:rank===1?18:role===1?13:10){
       const pos=this.entryPoint(bearing,rank?490:500+this.random()*80,radius);
       const w=this.world===6?1:this.world,minutes=Math.min(25,this.t/60);
       const hp=rank===2?8500+700*w:rank===1?135+22*w+minutes*22:10+role*4+w*1.6+minutes*2+Math.max(0,minutes-12)**1.5*1.45;
@@ -1349,7 +1350,7 @@ const Galaxy = (() => {
     }
     cast(k,lv){
       if(k==="fault"){
-        const reach=Math.min(this.areaLimit,this.areaRadius(140+lv*20)*(this.pilot===9&&this.walking?1.2:1)),width=22+lv*2;
+        const reach=Math.min(this.areaLimit,this.areaRadius(140+lv*20)*(this.pilot===9&&this.walking?1.2:1)),width=(this.pilot===9?34:22)+lv*2;
         const hit=new Set();
         const lanes=lv===5?[0,-.52,.52]:[0];
         const targets=this.enemies.concat(this.crates);
@@ -1375,7 +1376,8 @@ const Galaxy = (() => {
         this.fields.push({k,x:target.x,y:target.y,r:this.areaRadius([0,85,115,150,185,230][lv]),life,max:life,lv});
       }
       this.events.add(k);
-      this.timer[k]=(k==="well"?7.1:3.6-lv*.1)*(1-(this.gear.cell||0)*.08);
+      const cooldown=k==="well"?7.1:(k==="fault"&&this.pilot===9?2.4:3.6)-lv*.1;
+      this.timer[k]=cooldown*(1-(this.gear.cell||0)*.08);
     }
     updateStrike(f,targets){
       const age=f.max-f.life,lanes=bomberLanes[f.k],vertical=f.k==="tiebomber";
@@ -1834,7 +1836,7 @@ const Galaxy = (() => {
       if(this.world===6&&!this.training&&this.t>=duration&&!this.boss){
         if(previousTime<duration){this.notice="Generator open · follow the beacon east to duel Maul";this.messageUntil=this.t+8}
         if(Math.hypot(this.x-1920,this.y)<=225){
-          this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=132;maul.r=20;maul.hp=maul.maxHp=35500*this.threat*(this.fast?1.15:1);this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
+          this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=132;maul.hp=maul.maxHp=35500*this.threat*(this.fast?1.15:1);this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
         }
       }
       if(this.world!==6&&!this.training&&this.t>=duration&&!this.boss){for(let i=0;i<(this.world===5?1:2);i++)this.spawn(2,2);this.boss=true;this.notice=worlds[this.world][2]+" inbound";this.messageUntil=this.t+5}
