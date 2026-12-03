@@ -1,4 +1,6 @@
 const Campaign=(()=>{
+  const host=globalThis.location?.hostname||"";
+  const localBuild=globalThis.location?.protocol==="file:"||["localhost","[::1]","nas","nas-tailscale","100.101.114.119"].includes(host)||host.endsWith(".localhost")||host.endsWith(".local")||/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
   const profileKey="outerrim.campaign.v1",missionKey="outerrim.mission.v1";
   function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
   function write(key,value){
@@ -63,19 +65,27 @@ const Campaign=(()=>{
     for(const amount of Object.values(account.spent))account.credits+=amount;
     account.ranks={};account.spent={};return write(bankKey,account);
   }
-  function unlockHint(id,{wins,recruits}){
+  function unlockHint(id,{wins,recruits,legacySidious}){
+    if(localBuild)return "";
+    if(id===10&&legacySidious)return "";
     const sector=Galaxy.pilots[id].clearSector;
     if(sector!==undefined)return wins.includes(sector)?"":"Clear "+Galaxy.worlds[sector][0];
     if(id===11&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[Galaxy.pilots[id].rescueSector][0];
+    if(id===8&&!recruits.includes(8))return "Defeat on Mustafar";
     if(id>=4&&id<=8&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[id-4][0];
     return "";
   }
+  function sectorUnlocked(id,{sector,wins}){
+    return !!Galaxy.worlds[id]&&(localBuild||(id===6?wins.includes(0):id<=sector));
+  }
   function profile(){
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
-    const sector=ids([data.sector],0,4)[0]||0,recruits=ids(data.recruits,4,11).filter(id=>id<=8||id===11);
-    const wins=ids(data.wins,0,4);
+    const recruits=ids(data.recruits,4,11).filter(id=>id<=8||id===11);
+    const wins=ids(data.wins,0,Galaxy.worlds.length-1);
     for(let i=0;i<Galaxy.worlds.length;i++)if(!wins.includes(i)&&read("outerrim.held."+i)===1)wins.push(i);
-    return {sector,recruits,wins,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits}))[0]||0,world:ids([data.world],0,sector)[0]||0,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};
+    const legacySidious=data.legacySidious===true||(data.legacySidious===undefined&&wins.includes(4));
+    const sector=wins.includes(4)?5:ids([data.sector],0,4)[0]||0;
+    return {sector,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins})?data.world:0,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};
   }
   function saveProfile(p){
     const prev=profile();p.sector=Math.max(p.sector,prev.sector);
@@ -132,9 +142,9 @@ const Campaign=(()=>{
       r.cells.clear();
       for(const [col,row,hp] of crateDamage)r.cell(col,row).crate.hp=hp;
       r.region="";r.updateRegion();
-      if(r.mode==="play")r.mode="paused";
+      if(r.mode==="paused")r.mode="play";
       return r;
     }catch{return null}
   }
-  return {playTime,savePlayTime,unlockHint,upgrades,bank,settle,cost,buy,refund,profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
+  return {playTime,savePlayTime,unlockHint,sectorUnlocked,upgrades,bank,settle,cost,buy,refund,profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
 })();

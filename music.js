@@ -1,5 +1,5 @@
 const SectorMusic=(()=>{
-  const tracks=["tatooine-ep1","hoth-full","endor-full","geonosis-full","mustafar-full"];
+  const tracks=["tatooine-ep1","hoth-full","endor-full","geonosis-full","mustafar-full","death-star-detention","naboo-invasion","theed-duel-of-the-fates"];
   const players=[];
   const level=.4;
   let current=-1,lastTry=0;
@@ -29,7 +29,8 @@ const SectorMusic=(()=>{
     for(const el of players)if(el){clearInterval(el.fadeTimer);el.fadeTimer=0;el.pause()}
     lastTry=0;
   }
-  function update(audio,world,elapsed){
+  function update(audio,world,dueling=false){
+    if(world===6&&dueling)world=7;
     if(typeof Audio==="undefined")return;
     if(world==null){if(current>=0)pause();return}
     if(current!==world){
@@ -51,7 +52,7 @@ const SectorMusic=(()=>{
   return {update,stop,pause,setMuted(value){for(const el of players)if(el)el.muted=value}};
 })();
 const MenuMusic=(()=>{
-  const level=.34;
+  const level=.20;
   let el=null,wanted=false,armed=false;
   function ensure(){
     if(typeof Audio==="undefined")return null;

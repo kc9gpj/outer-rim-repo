@@ -14,7 +14,14 @@ const Art=(()=>{
       const light=Math.max(.055,(-a*.58-b*.43+z*.34+.24)),rim=Math.pow(1-z,4),i=(y*192+x)*4;
       for(let k=0;k<3;k++)img.data[i+k]=Math.min(255,color[k]*tex*(light*1.22+.06)+rim*color[k]*.42+(n2-.5)*11);
       img.data[i+3]=255;
-    }g.putImageData(img,0,0);orbCache.set(world,c);return c;
+    }g.putImageData(img,0,0);
+    if(world===5){
+      g.save();g.beginPath();g.arc(96,96,91,0,7);g.clip();
+      g.fillStyle="#1b2637";g.fillRect(0,95,192,4);
+      for(let i=0;i<130;i++){g.fillStyle=i%4?"#56657580":"#a1b0b680";g.fillRect(hash(i,2)*192,Math.floor(hash(i,7)*46)*4,4+hash(i,4)*14,1)}
+      g.fillStyle="#374652";g.beginPath();g.ellipse(122,58,22,18,-.4,0,7);g.fill();g.strokeStyle="#97a5ac";g.stroke();
+      g.beginPath();g.moveTo(103,60);g.lineTo(122,65);g.lineTo(139,47);g.stroke();g.restore();
+    }orbCache.set(world,c);return c;
   }
   function poly(g,color,coords){g.fillStyle=color;g.beginPath();g.moveTo(coords[0],coords[1]);for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);g.closePath();g.fill()}
   function hero(g,id,x,y,s=1,armed=true,motion=null,reduce=false){

@@ -6,12 +6,15 @@ const Splatter=(()=>{
     oil:["#192432","#374451","#9ba8b0","#ffae52","#556778"],
     slag:["#48252a","#973c26","#ff9c46","#ce6235","#573d3e"]
   };
-  const patterns={twins:"cut",seismic:"burst",superlaser:"cut",ywing:"burst",saber:"cut",throw:"cut",cleave:"cut",thermal:"burst",pulse:"burst",gauntlet:"burst",fault:"burst",echo:"burst",cryo:"ice",arc:"arc",well:"crush",choke:"crush",siphon:"crush"};
+  const patterns={sundering:"cut",twins:"cut",seismic:"burst",superlaser:"cut",ywing:"burst",saber:"cut",throw:"cut",cleave:"cut",thermal:"burst",pulse:"burst",gauntlet:"burst",fault:"burst",echo:"burst",cryo:"ice",arc:"arc",well:"crush",choke:"crush",siphon:"crush"};
   function ellipse(g,x,y,rx,ry,angle,color){
     g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,angle,0,tau);g.fill();
   }
   function material(world,e){
-    if(e.rank===2)return ["oil","oil","blood","ichor","blood"][world];
+    if(e.walker)return "oil";
+    if(e.boar)return "blood";
+    if(world===6)return e.rank===2||e.role===0?"blood":"oil";
+    if(e.rank===2)return ["oil","oil","blood","ichor","blood","oil"][world];
     if([4,4,6,6,4][world]&(1<<e.role))return "oil";
     if(world===3)return "ichor";
     return world===4&&e.role===0?"slag":"blood";
@@ -52,7 +55,7 @@ const Splatter=(()=>{
       const lift=(40+Art.hash(i+6,seed)*83)*(pattern==="crush"?1.45:1);
       parts.push({dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,lift,r:(1.5+Art.hash(seed,i+7)*2.1)*Math.sqrt(size),a,spin:(noise-.5)*13});
     }
-    const body=dead?Art.enemyBody(run.world,e.role,e.rank===2,e.phase+e.x*.035,false):null;
+    const body=dead?Art.enemyBody(run.world,e.role,e.rank===2,e.phase+e.x*.035,false,e.mini,e.walker||(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":null)):null;
     list.push({body,bodyScale:dead?Art.enemyScale(e):1,facing:e.facingLeft?-1:1,x:e.x,y:e.y,t:run.t,dead,kind,pattern,angle,size,seed,parts});
     if(list.length>160)list.shift();
     if(dead)run.events.add(kind==="oil"?"scrap":"splat");

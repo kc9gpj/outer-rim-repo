@@ -53,7 +53,7 @@
 .pilot strong { white-space: normal; line-height: 1.22; font-size: .89rem; }
 .pilot .role { margin-top: 4px; font-size: .7rem; line-height: 1.35; }
 #operative-keys { margin: -4px 0 12px; line-height: 1.5; }
-#sectors { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+#sectors { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
 .sector { align-content: start; padding: 9px 4px; gap: 5px; }
 .sector .sectorname, .sector:disabled .sectorname { font-family: inherit; font-size: .8rem; font-weight: 700; line-height: 1.25; }
 .sector .unlock { font-size: .71rem; line-height: 1.25; color: #a6b6c4; }
@@ -196,7 +196,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   .pilot strong { font-size: 11px; padding: 0 4px; margin-top: 3px; }
   .pilot .role { display: none; }
   #trait { font-size: 11px; margin-top: 7px; }
-  #sectors { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
+  #sectors { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
   .sector { padding: 5px 2px; }
   .sector canvas { width: 22px; height: 22px; }
   .sector .sectorname, .sector:disabled .sectorname { font-size: 11px; }
