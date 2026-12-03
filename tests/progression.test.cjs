@@ -1,0 +1,90 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Run, pilots } = require("../engine.js");
+
+test("a purchased passive grants all its ranks on draft and then enables evolution", () => {
+  const run = new Run(3);
+  run.equip({ core: 3 });
+  run.gear.bolt = 6;
+  run.t = 480;
+
+  run.chest(false, true);
+  assert.equal(run.gear.bolt, 6);
+  assert.equal(run.slotCount(false), 0);
+  run.upgrade("core");
+  assert.equal(run.gear.core, 4);
+  assert.equal(run.maxHp, pilots[3].hp + 72);
+  assert.equal(run.slotCount(false), 1);
+  assert.equal(run.chest(false, true), "bolt");
+  assert.equal(run.gear.bolt, 7);
+});
+
+test("the signature choice excludes the other two techniques from later drafts", () => {
+  for (const pilot of [0, 8]) {
+    const run = new Run(pilot);
+    run.level = 2;
+    run.roll();
+    const [chosen, ...others] = run.cards;
+    run.choose(0);
+    assert.ok(run.draftPool().includes(chosen));
+    assert.ok(others.every(k => !run.draftPool().includes(k)));
+  }
+});
+
+test("a completed loadout can refresh a timed weapon boost without stacking it", () => {
+  const run = new Run();
+  run.gear = { saber: 7, bolt: 7, throw: 7, thermal: 7, pulse: 7, core: 4, cell: 4, lens: 4, boots: 4, bacta: 4 };
+  const base = run.might;
+  for (const time of [1270, 1280]) {
+    run.t = time;
+    run.roll(false);
+    assert.deepEqual(run.cards, ["overcharge", "stun", "credits"]);
+    run.choose(0);
+    assert.equal(run.might, base * 1.2);
+  }
+  run.t = 1300;
+  assert.equal(run.might, base);
+});
+
+test("the final miniboss pair arrives two mission minutes before the sector bosses", () => {
+  const run = new Run();
+  run.t = 1379.99;
+  run.step(.02);
+  assert.equal(run.enemies.filter(e => e.mini === 4).length, 2);
+  run.enemies = [];
+  run.t = 1499.99;
+  run.step(.02);
+  assert.equal(run.enemies.filter(e => e.rank === 2).length, 2);
+  assert.equal(run.enemies.filter(e => e.mini !== undefined).length, 0);
+});
+
+test("heavy damage gets through armor and pauses passive regeneration", () => {
+  const run = new Run(3);
+  run.equip({ hull: 5 });
+  run.gear.plating = 4;
+  run.gear.bacta = 4;
+  run.hurt(12, 0, true);
+  const afterHit = run.hp;
+  assert.ok(run.maxHp - afterHit >= run.maxHp * .13 - 1e-8);
+  run.step(.1);
+  assert.equal(run.hp, afterHit);
+  run.t = 3;
+  run.step(.1);
+  assert.ok(run.hp > afterHit);
+});
+
+test("overlapping detonators from the same volley have diminishing damage", () => {
+  const run = new Run();
+  run.training = true;
+  run.gear = {};
+  run.spawnAt = Infinity;
+  run.spawn(0);
+  const target = run.enemies[0];
+  Object.assign(target, { x: 65, y: 0, speed: 0, hp: 1000 });
+  for (const blastGroup of [0, 0, 1]) {
+    run.shots.push({ k: "thermal", blastGroup, x: 65, y: 0, life: .001, max: .001,
+      speed: 1, vx: 0, vy: 0, blast: 50, travel: 0, damage: 100, pierce: 1, hit: new Set() });
+  }
+  run.step(.02);
+  assert.equal(target.hp, 755);
+});

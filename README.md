@@ -2,13 +2,13 @@
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
-A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the two sector bosses. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and normal waves contain twice as many enemies. A standard enemy crystal gives 0.0625 XP in Normal and 0.03125 XP in Fast Mode. Intercept waves approach from ahead and favor the less crowded flank. From two minutes of mission time, some columns, fans, and walls split off a flanking group. Minibosses arrive every 2½ minutes. Pauses and upgrade choices stop the mission clock.
+A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the two sector bosses. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and regular waves are about 25% larger. A standard enemy crystal gives 0.0625 XP in Normal and 0.05625 XP in Fast Mode. Intercept waves approach from ahead and favor the less crowded flank. From two minutes of mission time, some columns, fans, and walls split off a flanking group. Late waves mark two ground strikes along your route. Moving sideways clears their warning circles. Pauses and upgrade choices stop the mission clock.
 
-Levels continue after all available ranks are filled. At that point, level-ups restore health or award credits at full health. Chests prioritize rank IV weapons with matching passives. Once all five mission passive slots reach rank III, chests can evolve any remaining unbanished rank IV weapon.
+Levels continue after all available ranks are filled. Completed builds can choose a 20-second weapon overcharge, an ion stun, or a supply reward (credits at full health and field bacta when injured). Weapons have six ranks and mission passives have four. From 8:00 Normal or 4:00 Fast, elite and miniboss chests evolve rank VI weapons with a matching passive. With five passive slots filled, return to the sector landmark and defeat its guards for one missing partner in a bonus slot.
 
 ## Galactic Credits
 
-Kills, supply pickups, and credit drops fund your mission. Rerolls spend from that balance. Victory, defeat, or replacing a saved mission banks the remaining whole credits. Open the Upgrade Shop from the mission briefing to buy permanent upgrades for all operatives, or refund them at full cost. Permanent passives start each mission at their purchased rank without using an upgrade slot. Resumed missions keep their original loadout.
+Kills, supply pickups, credit drops and a 30-second survival payout fund your mission. Rerolls spend from that balance. Victory, defeat, or replacing a saved mission banks the remaining whole credits. Open the Upgrade Shop from the mission briefing to buy permanent upgrades for all operatives, or refund them at full cost. Each purchased passive rank adds one rank when you first pick that passive during a mission, up to rank IV. It uses a passive slot and enables matching evolutions. Resumed missions keep their original loadout.
 
 ## Operatives
 
@@ -28,13 +28,13 @@ Kills, supply pickups, and credit drops fund your mission. Rerolls spend from th
 
 ## Upgrade chests
 
-Two minibosses arrive every five minutes of mission time. Each chest holds one, three, or five rewards. Bigger hauls launch more pod racers.
+Miniboss pairs arrive at 5, 10, 15, 20 and 23 minutes in Normal, or 2:30, 5:00, 7:30, 10:00 and 11:30 in Fast. Each chest holds one, three, or five rewards. Bigger hauls launch more pod racers.
 
 ![Lasers and seven pod racers fly from a five-reward chest](media/chest-flyby.gif)
 
 ## Weapons and evolutions
 
-Each GIF shows rank I on the left and the evolution on the right. Bring a weapon to rank IV and open a chest with a matching upgrade equipped or all five mission passive slots maxed.
+Each GIF shows rank I on the left and the evolution on the right. Bring a weapon to rank VI and open an elite or miniboss chest from 8:00 Normal or 4:00 Fast with a matching passive equipped.
 
 ### Field weapons
 
@@ -64,7 +64,7 @@ The Training Remote turns its red lens toward each target. Its evolution, Sentin
 
 ![Force Crush → Singularity](media/well.gif)
 
-Stormtrooper Squad adds one rifleman per rank. The evolved 501st Detachment forms a five-trooper firing line and unleashes a synchronized volley every three seconds. Each volley bolt can pierce four enemies.
+Stormtrooper Squad adds one rifleman per rank. The evolved 501st Detachment forms a seven-trooper firing line and unleashes a synchronized volley every three seconds. Each volley bolt can pierce four enemies.
 
 ![Stormtrooper Squad and the evolved 501st Detachment](media/echo.gif)
 

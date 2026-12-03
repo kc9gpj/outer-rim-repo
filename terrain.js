@@ -80,7 +80,7 @@ const TerrainArt=(()=>{
     g.fillStyle=site.claimed?"#756c5d":"#e7be72";g.fillRect(-8,0,16,10);
     g.fillStyle="#544536";g.fillRect(-8,3,16,2);
     g.font="bold 11px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#1d2024";
-    const label=site.claimed?"Salvaged":info.name;
+    const label=site.partnerGuarded&&!site.partner?"Guarded partner":site.claimed?"Salvaged":info.name;
     g.strokeText(label,0,-40);g.fillStyle=site.claimed?"#bec2bd":"#ffdc8e";g.fillText(label,0,-40);
     if(site.progress>0&&!site.claimed&&info.hold){g.fillStyle="#242a31";g.fillRect(-14,14,28,3);g.fillStyle=accent;g.fillRect(-14,14,28*site.progress/info.hold,3)}
     g.restore();

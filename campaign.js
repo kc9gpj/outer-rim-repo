@@ -6,8 +6,8 @@ const Campaign=(()=>{
     catch{document.getElementById("save-status").textContent="Local saving unavailable in this browser.";return false}
   }
   const upgrades={
-    power:{name:"Blaster calibration",effect:"+22% weapon damage",icon:"lens",base:180,max:5},
-    hull:{name:"Shield battery",effect:"+20 starting and maximum HP",icon:"core",base:120,max:5},
+    power:{name:"Blaster calibration",effect:"+12% weapon damage",icon:"lens",base:180,max:5},
+    hull:{name:"Shield battery",effect:"+12 starting and maximum HP",icon:"core",base:120,max:5},
     stride:{name:"Servo boots",effect:"+5% movement speed",icon:"boots",base:240,max:4},
     pull:{name:"Tractor array",effect:"+16 pickup radius",icon:"magnet",base:150,max:4},
     volley:{name:"Auxiliary barrel",effect:"+1 projectile per volley",icon:"splitter",base:2500,max:2}
@@ -92,6 +92,16 @@ const Campaign=(()=>{
       if(!Galaxy.phases[s.phaseIndex]||!s.gear||!s.timer||!Array.isArray(s.banned)||!Array.isArray(s.crateDamage)||Object.keys(s.gear).some(k=>!Galaxy.gear[k]))return null;
       const {crateDamage,banned,shots,...state}=s;
       for(const [key,value] of Object.entries(state))if(!(key in Object.prototype)&&!["cells","crates","events","random","region","fx","training"].includes(key))r[key]=value;
+      if(!s.draftedPassives){
+        r.legacyPassiveRanks={};
+        for(const [id,rank] of Object.entries(r.gear))if(s.perks?.[id]&&!Galaxy.partners[id])r.legacyPassiveRanks[id]=rank;
+        r.signature=r.signatureCards?.find(k=>r.gear[k]);
+      }
+      if(!s.extendedRanks){
+        const migrate=rank=>[0,1,3,4,6,7][rank];
+        for(const k of Object.keys(r.gear))if(Galaxy.partners[k])r.gear[k]=migrate(r.gear[k]);
+        for(const prizes of r.chestReveals||[])for(const prize of prizes)if(Galaxy.partners[prize.id])prize.rank=migrate(prize.rank);
+      }
       if(!s.enemyHealthDoubled)for(const e of r.enemies){e.hp*=2;e.maxHp*=2}
       r.fields=r.fields.filter(f=>f.k!=="echo");
       for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=42;

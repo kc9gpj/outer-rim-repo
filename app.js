@@ -65,7 +65,7 @@ function select(){
   $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
   [...$("pilots").children].forEach((b,i)=>{b.disabled=i>=4&&!profile.recruits.includes(i);b.querySelector(".role").textContent=b.disabled?"Rescue on "+worlds[i-4][0]:pilots[i].role});
   [...$("sectors").children].forEach((b,i)=>{b.disabled=i>profile.sector;b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?(profile.fast?"12:30":"25:00")+" on "+worlds[i-1][0]:"";b.title=b.disabled?"Unlock by surviving "+(profile.fast?"12½":"25")+" minutes on "+worlds[i-1][0]:worlds[i][0]});
-  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Two minibosses arrive with upgrade chests every "+(profile.fast?"2:30":"5 minutes")+". Survive "+(profile.fast?"12:30":"25:00")+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat both sector bosses"+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(profile.wins.includes(world)?" Sector cleared.":"");
+  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss pairs bring chests at "+(profile.fast?"2:30, 5:00, 7:30, 10:00 and 11:30":"5, 10, 15, 20 and 23 minutes")+". Survive "+(profile.fast?"12:30":"25:00")+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat both sector bosses"+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(profile.wins.includes(world)?" Sector cleared.":"");
   $("continue").hidden=!savedMission;
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+timer(savedMission.t/(savedMission.fast?2:1))+(savedMission.fast?" · FAST":"");
 }
@@ -167,15 +167,15 @@ let choiceReadyAt=0,choiceRun=null,choiceLevel=0,banishMode=false;
 function loadout(){
   const entries=Object.entries(run.gear);
   return '<div class="loadout" role="group" aria-label="Current loadout">'+[true,false].map(weapon=>{
-    const items=entries.filter(([id])=>Boolean(Galaxy.partners[id])===weapon&&!run.perks?.[id]);
+    const items=entries.filter(([id])=>Boolean(Galaxy.partners[id])===weapon&&run.fieldRank(id)>0);
     const label=weapon?"Weapons":"Upgrades";
-    const slots=Array.from({length:Galaxy.slotLimit},(_,i)=>{
+    const slots=Array.from({length:Math.max(items.length,Galaxy.slotLimit)},(_,i)=>{
       if(!items[i])return '<span class="loadslot vacant" role="img" aria-label="Empty '+(weapon?'weapon':'upgrade')+' slot">·</span>';
-      const [id,rank]=items[i],evolved=weapon&&rank===5,name=gear[id][evolved?3:0];
+      const [id,rank]=items[i],evolved=weapon&&rank===7,name=gear[id][evolved?3:0];
       const detail=name+' · '+(evolved?'Evolved':'Rank '+rank);
       return '<span class="loadslot filled '+(run.lastUpgrade===id?"upgraded":"")+'" role="img" aria-label="'+detail+'" title="'+detail+'">'+powerIcon(id,evolved)+'<b class="loadrank">'+(evolved?'★':rank)+'</b><span class="loadname">'+name+'</span></span>';
     }).join("");
-    return '<div class="loadrow" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+items.length+' / '+Galaxy.slotLimit+'</small></span>'+slots+'</div>';
+    return '<div class="loadrow" style="--slots:'+Math.max(items.length,Galaxy.slotLimit)+'" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+run.slotCount(weapon)+' / '+Galaxy.slotLimit+(!weapon&&run.landmark.partner?' + bonus':'')+'</small></span>'+slots+'</div>';
   }).join("")+'</div>';
 }
 function recipe(k){
@@ -183,11 +183,18 @@ function recipe(k){
     const matched=Galaxy.partners[k].find(p=>run.gear[p]);
     if(matched)return gear[k][3]+" · Paired with "+gear[matched][0];
     const available=Galaxy.partners[k].filter(p=>!run.banned.has(p));
-    if(run.masteredPassives)return gear[k][3]+" · All five passive slots mastered";
-    if(!available.length||run.slotCount(false)>=Galaxy.slotLimit)return gear[k][3]+" · Max all five passive slots to evolve";
+    if(!available.length)return gear[k][3]+" · All partners banished";
+    if(run.slotCount(false)>=Galaxy.slotLimit)return gear[k][3]+" · Missing "+available.map(p=>gear[p][0]).join(" or ")+(run.landmark.partner?"":" · Guarded partner at "+Galaxy.landmarks[world].name);
     return gear[k][3]+" · Needs "+available.map(p=>gear[p][0]).join(" or ");
   }
-  return Object.keys(Galaxy.partners).filter(w=>Galaxy.partners[w].includes(k)).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
+  const links=Object.keys(Galaxy.partners).filter(w=>Galaxy.partners[w].includes(k));
+  const held=links.filter(w=>run.gear[w]&&run.gear[w]<7);
+  let warning="";
+  if(!run.fieldRank(k)&&run.slotCount(false)===Galaxy.slotLimit-1){
+    const stranded=Object.keys(run.gear).filter(w=>Galaxy.partners[w]&&run.gear[w]<7&&!run.banned.has(w)&&!links.includes(w)&&!Galaxy.partners[w].some(p=>run.gear[p]));
+    warning="Final passive slot"+(stranded.length?" · Leaves unpaired: "+stranded.map(w=>gear[w][0]).join(", "):"")+" · ";
+  }
+  return warning+(held.length?held:links).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
 }
 function drawChoiceMenu(){
   screen="";dialog();hud();syncCampaign(true);
@@ -246,9 +253,9 @@ function dialog(){
   if(mode==="chest"){
     const prizes=run.chestReveals[0];
     keys.clear();stick=null;carry=0;syncCampaign(true);
-    tag="SUPPLY RECOVERY";title="Upgrade chest";body="";
+    tag="SUPPLY RECOVERY";title=prizes[0]?.bonusPartner?"Evolution partner recovered":"Upgrade chest";body=prizes[0]?.bonusPartner?"Equipped in a bonus passive slot.":"";
     buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits},i)=>{
-      const evolved=rank===5,label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" supply credits");
+      const evolved=rank===7,label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" supply credits");
       return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
     }).join("")+'</ul><button class="primary" data-act="close-chest">Continue</button></div>';
     if(sound)CombatAudio.play(audio,"r2d2-chest",run);
@@ -257,28 +264,30 @@ function dialog(){
       choiceReadyAt=performance.now()+350;choiceRun=run;choiceLevel=run.level;
     }
     stick=null;
-    title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Chests evolve rank IV weapons. Match a passive early, or max all five passive slots.";
-    if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups this run. You still get to pick an upgrade."}
+    title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Pair a rank VI weapon with a listed passive. Elite chests can evolve it from "+missionTime(480)+".";
+    if(run.cards.includes("overcharge")){title="Mission support";body="Choose a field supply for the final fight."}
+    if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups and prevent its evolution this run. You still get to pick an upgrade."}
     buttons=loadout()+'<div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
     buttons+='<div class="choices">'+run.cards.map((k,i)=>{
       const data=gear[k],lv=run.gear[k]||0,weapon=Boolean(Galaxy.partners[k]);
-      let detail=Galaxy.ranks[k]?.[lv-1]||data?.[1]||"Restore 40 health.";
+      const support={stun:["Ion charge","Stun nearby enemies for 3 seconds. Sector bosses recover after half a second.","arc"],heal:["Field bacta","Restore 40 health.","bacta"],credits:["Salvage credits","Earn 25 mission credits before bonuses.","luck"],overcharge:["Weapon overcharge","Gain 20% weapon damage for 20 mission seconds. Refreshes on use.","lens"]}[k];
+      let detail=Galaxy.ranks[k]?.[lv-1]||data?.[1]||support?.[1];
       if(k==="luck"){
         const next=run.nextMiniboss();
         if(next===null)detail+=" All miniboss chests have been rolled.";
         else{
           const percent=rank=>Math.round(run.chestOdds(next,rank).threeOrMore*100)+"%";
-          detail+=" Next miniboss: "+percent(lv)+" → "+percent(lv+1)+" chance of 3+ rewards.";
+          detail+=" Next miniboss: "+percent(lv)+" → "+percent(run.nextRank(k))+" chance of 3+ rewards.";
         }
       }
-      const stat={choke:["Damage",24,11],cleave:["Damage",16,9],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",28,9],arc:["Damage",12,4],siphon:["Damage",11,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],lure:["Wave size bonus",0,run.fast?4:2],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",11,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",11,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
-      const preview=rank=>Number(((stat[1]+rank*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,rank)).toFixed(1));
-      if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(lv+1)+".";
-      const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+(lv+1):'New'):'Recovery';
-      return '<button class="choice" data-card="'+i+'">'+powerIcon(k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||"Field bacta")+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
+      const stat={choke:["Damage",36,14],cleave:["Damage",22,10],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",28,9],arc:["Damage",17,4],siphon:["Damage",16,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",20,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",16,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
+      const preview=rank=>Number(((stat[1]+(weapon&&k!=="echo"?Galaxy.combatTier(rank):rank)*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,Galaxy.combatTier(rank))).toFixed(1));
+      if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(run.nextRank(k))+".";
+      const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Field supply';
+      return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
     }).join("")+'</div>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
-    else if(!run.signatureDraft){
+    else if(!run.signatureDraft&&!run.cards.includes("overcharge")){
       buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||run.credits<run.redrawCost?'disabled':'')+'><b>Re-roll</b><small>New cards · '+run.redrawCost+' CR</small><small>'+Math.floor(run.credits)+' CR available</small></button>'+
         '<button data-act="banish-mode" '+(!run.banishes||!run.cards.some(k=>gear[k])?'disabled':'')+'><b>Banish</b><small>Remove a card this run</small><small>'+run.banishes+' use left</small></button>'+
         '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button></div>';
@@ -291,8 +300,8 @@ function dialog(){
       body+=" "+(run.boss?"Defeat "+worlds[world][2]+" to secure the sector.":next?"Next wave at "+missionTime(next.at)+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
-        const pair=run.masteredPassives||Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
-        const state=rank===5?'Evolved':rank===4&&pair&&!run.banned.has(k)?'Ready · open an elite chest':'Rank '+rank+' / 4';
+        const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
+        const state=rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.t>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
       }).join("")+'</details>';
     }
@@ -642,7 +651,7 @@ function draw(){
 
 }
 const powerIds=Object.keys(gear);
-for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" III";$("modifier").append(option)}
+for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" IV";$("modifier").append(option)}
 $("supplies").onclick=()=>{
  if(!testing||run.mode!=="play")return;
  if(!run.previewXP)run.xp=0;
@@ -668,7 +677,7 @@ function demo(){
  if(testPower==="fault")run.gear.saber=1;
  else if(!active)run.gear[pilots[pilot].weapon]=1;
  const modifier=$("modifier").value;
- if(active&&modifier)run.gear[modifier]=3;
+ if(active&&modifier)run.gear[modifier]=4;
  $("modlabel").hidden=!active;
  if(active)run.gear[testPower]=testRank;
  else for(let rank=0;rank<testRank;rank++)run.upgrade(testPower);
@@ -679,9 +688,9 @@ function demo(){
  if(active)run.fire(testPower,testRank);
  run.spawnAt=3.5;
  $("zone").textContent="TRAINING / "+worlds[world][0];
- $("swap").textContent=pilots[pilot].name+" ›";$("spec").innerHTML=powerIcon(testPower,testRank===5)+" "+(testRank===5?gear[testPower][3]:gear[testPower][0]);
- $("grade").textContent=testRank===5?"Evolved":"Rank "+testRank+" ›";
- $("max-rank").textContent=testRank===(active?5:3)?"Base":active?"Evolve":"Max";
+ $("swap").textContent=pilots[pilot].name+" ›";$("spec").innerHTML=powerIcon(testPower,testRank===7)+" "+(testRank===7?gear[testPower][3]:gear[testPower][0]);
+ $("grade").textContent=testRank===7?"Evolved":"Rank "+testRank+" ›";
+ $("max-rank").textContent=testRank===(active?7:4)?"Base":active?"Evolve":"Max";
  $("labdesc").textContent=(testRank>1?Galaxy.ranks[testPower]?.[testRank-2]:null)||gear[testPower][1];
  for(const btn of $("rack").children)btn.setAttribute("aria-pressed",String(btn.dataset.power===testPower));
  screen="";carry=0;kitKey="";hud();dialog();draw();
@@ -702,9 +711,9 @@ $("deflect-drill").onclick=()=>{
 $("drill-throw").onclick=()=>{if(testing&&run.deflectDrill&&run.mode==="play"&&!run.saberAway)run.fire("throw",1)};
 function swapPilot(){pilot=(pilot+1)%pilots.length;testPower=pilots[pilot].weapon;testRank=1;demo()}
 function cyclePower(delta){testPower=powerIds[(powerIds.indexOf(testPower)+delta+powerIds.length)%powerIds.length];testRank=1;demo()}
-function cycleRank(){const cap=gear[testPower].length===4?5:3;testRank=testRank%cap+1;demo()}
+function cycleRank(){const cap=gear[testPower].length===4?7:4;testRank=testRank%cap+1;demo()}
 $("test-launch").onclick=()=>{testing=true;testPower=pilots[pilot].weapon;testRank=1;start();demo()};
-$("max-rank").onclick=()=>{const cap=gear[testPower].length===4?5:3;testRank=testRank===cap?1:cap;demo()};
+$("max-rank").onclick=()=>{const cap=gear[testPower].length===4?7:4;testRank=testRank===cap?1:cap;demo()};
 $("swap").onclick=swapPilot;$("grade").onclick=cycleRank;$("replay").onclick=demo;$("leave").onclick=home;
 for(const id of powerIds){const b=document.createElement("button");b.title=gear[id][0];b.setAttribute("aria-label",gear[id][0]);b.dataset.power=id;b.innerHTML=powerIcon(id);b.onclick=()=>{testPower=id;testRank=1;demo()};$("rack").append(b)}
 function frame(now){
