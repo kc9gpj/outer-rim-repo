@@ -106,8 +106,9 @@ function enemyBody(w,role,boss,phase,flash){
   }
   bodyFrames.set(key,canvas);return canvas;
 }
+function enemyScale(e){return e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):e.rank===2?2.1*e.r/28:e.rank===1?1.45:1}
 function enemy(g,w,e){
-const r=e.rank||0,sc=e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):r===2?2.1*e.r/28:r===1?1.45:1,ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],p=(e.phase||0)+e.x*.035,f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
+const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],p=(e.phase||0)+e.x*.035,f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
 g.save();g.translate(e.x,e.y);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
 g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>.075),-40,-40,80,64);
@@ -125,5 +126,5 @@ g.restore();
 if(r){const top=r===2?-31:-22;g.strokeStyle=r===2?"#ff7c73":"#f8cd7c";g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.ellipse(0,3,r===2?16:15,10,0,0,TAU);g.stroke();g.setLineDash([]);g.fillStyle="#351c29";g.fillRect(-13,top,26,2);g.fillStyle="#ff937b";g.fillRect(-13,top,26*e.hp/e.maxHp,2)}
 g.restore();
 }
-Art.hero=hero;Art.enemy=enemy;Art.portrait=portrait;
+Art.enemyBody=enemyBody;Art.enemyScale=enemyScale;Art.hero=hero;Art.enemy=enemy;Art.portrait=portrait;
 })();

@@ -3,6 +3,7 @@ const powerGlyphs={
  cleave:["#ff727b","M3 20l5-5m-2-2 5 5M9 14 19 3l2 1-9 12zM4 8l4 1m7 10 4 1"],
  gauntlet:["#ffb18e","M4 5l8-3 8 3v6q0 7-8 11-8-4-8-11zM8 13V8h2v4-6h3v6-5h2v6l2-2v3l-4 4h-3z"],
  saber:["#d398ff","M5 20l3-3m0-2L18 3l3 2L10 17z"],
+ twins:["#caf7ff","M3 3l15 14m-2 1 3-3m-1 2 3 3M21 3 6 17m-1-2 3 3m-2-1-3 3"],
  throw:["#8df6af","M4 9c1-5 13-8 16-1M18 4l2 4-4 1M6 18l11-9m-12 11 2-2"],
  pulse:["#88ddff","M3 15q9-14 18 0M6 17q6-10 12 0M9 19q3-5 6 0"],
  bolt:["#ff9984","M3 10h14v5H8l-2 5H3l2-6H3zM17 11h5m-9-3h4"],

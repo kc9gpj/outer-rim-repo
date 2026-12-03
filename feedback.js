@@ -91,7 +91,7 @@ const CombatAudio=(()=>{
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
   const clips={},alias={cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",choke:"choke-eaw",crush:"crush-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
-    "r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
+    seismic:.7,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
     saber:.5,throw:.5,caster:.5,parry:.5,choke:.55,deflect:.55,
     cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
     revive:.6,scrap:.4,break:.4,shatter:.45
@@ -106,7 +106,8 @@ const CombatAudio=(()=>{
     {clips:["hurt-plo-1","hurt-plo-2","hurt-plo-3"],rate:.86},
     {clips:["hurt-vader-1","hurt-vader-2","hurt-vader-3"],rate:1}
   ];
-  const enemyTakes={womprat:2,beast:3,raider:2,droid:3,trooper:3,wampa:3,acolyte:3},lastEnemyTake={};
+  const enemyTakes={womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
+  const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
   const synthDefaults=new Set(["enemyBolt","deflect","shatter"]);
   const unavailable=new Set();
   function pool(name){
@@ -130,8 +131,18 @@ const CombatAudio=(()=>{
     catch{return false}
     return true;
   }
+  const quotes={boots:"podracing",rescue:"hello",roar:"fun",evolve:"power",minibossDefeated:"ground",revive:"odds"};
   function play(audio,id,run){
     if(!audio)return;
+    const quoteOnly=id.startsWith("quote:");
+    const quote=quoteOnly?id.slice(6):quotes[id];
+    if(quote&&run&&!run.training&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)&&Math.random()<(quote==="wilhelm"?.005:.18)){
+      if(fire("quote-"+quote,.64)){
+        (run.heardQuotes??=[]).push(quote);
+        run.nextQuoteAt=run.t+120*(run.fast?2:1);
+      }
+    }
+    if(quoteOnly||id==="boots"||id==="minibossDefeated")return;
     if(id.startsWith("enemy-")){
       const now=audio.currentTime;
       if(now-(last.enemyHit??-5)<2)return;
@@ -157,7 +168,13 @@ const CombatAudio=(()=>{
       if(volume&&!synthDefaults.has(name)&&fire(name,volume,rate,()=>synthesize(audio,id,run,pilot,take)))return;
       synthesize(audio,id,run,pilot,take);
     };
-    if(files[name]&&fire(files[name],volume,rate,fallback))return;
+    let clip=files[name];
+    if(variants[name]){
+      const list=variants[name],previous=lastVariant[name];
+      const index=previous===undefined?Math.floor(Math.random()*list.length):(previous+1+Math.floor(Math.random()*(list.length-1)))%list.length;
+      lastVariant[name]=index;clip=list[index];
+    }
+    if(clip&&fire(clip,volume,rate,fallback))return;
     fallback();
   }
   function synthesize(audio,id,run,pilot,take){
@@ -205,10 +222,38 @@ const CombatArt=(()=>{
     g.lineCap="round";line(g,5,0,length,0,color+"45",10);line(g,5,0,length,0,color,5);line(g,5,0,length,0,"#fffcff",2);
     line(g,-6,0,5,0,"#293342",5);line(g,-5,-1,3,-1,"#c9d3db",2);line(g,3,-2,3,2,"#6c7885",2);
   }
-  function field(g,f,t,reduce){
+  function field(g,f,t,reduce,halfHeight){
     const phase=reduce?0:t,remaining=Math.max(0,f.life/f.max);
     g.save();g.translate(f.x,f.y);
-    if(f.k==="well"){
+    if(f.k==="seismic"){
+      const age=f.max-f.life;
+      if(age<.45){g.fillStyle="#80d5ff";g.fillRect(-8,-4,16,8);line(g,-10,0,10,0,"#fff",2)}
+      else{
+        const progress=Math.min(1,(age-.45)/.55),radius=reduce?340:12+328*Math.sqrt(progress);
+        g.globalAlpha=1-progress;g.strokeStyle="#84cbff";g.lineWidth=7;
+        g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.stroke();
+        line(g,-radius,0,radius,0,"#e2ffff",3);
+      }
+    }else if(f.k==="superlaser"){
+      const h=halfHeight||300;
+      line(g,0,-h,0,h,"#41ff613b",52);
+      line(g,0,-h,0,h,"#46fa77",reduce?18:20+4*Math.sin(phase*8));
+      line(g,0,-h,0,h,"#ddffd7",6);
+    }else if(f.k==="ywing"){
+      const x=f.r*((f.max-f.life-.6)*(.4/.48)-.6);
+      for(const lane of [-1,1]){
+        g.save();g.translate(x+16,lane*46-16);
+        for(const side of [-1,1]){
+          line(g,-19,side*9,4,side*9,"#b4c1ba",5);
+          line(g,-20,side*9,-26,side*9,"#ffb469",3);
+          line(g,-4,0,-8,side*9,"#8d9293",3);
+        }
+        Art.poly(g,"#e8d5a1",[-9,-3,7,-4,14,0,7,4,-9,3]);
+        g.fillStyle="#6c9dad";g.fillRect(4,-2,5,4);
+        const fall=((f.max-f.life)/.48)%1;
+        g.fillStyle="#ffd285";g.fillRect(-8-fall*10,4+fall*10,4,5);g.restore();
+      }
+    }else if(f.k==="well"){
       const radius=f.r,arms=f.lv===5?5:3;
       const gradient=g.createRadialGradient(0,0,0,0,0,radius);
       gradient.addColorStop(0,"#1c0f31e0");gradient.addColorStop(.25,"#7344a867");gradient.addColorStop(1,"#6c46c015");
@@ -347,7 +392,7 @@ const CombatArt=(()=>{
     }
   }
   const impacts={
-    saber:["cut"],throw:["cut"],cleave:["cut","#ff496b"],caster:["tracer","#a6ff76"],
+    twins:["cut","#bfefff"],saber:["cut"],throw:["cut"],cleave:["cut","#ff496b"],caster:["tracer","#a6ff76"],
     bolt:["tracer","#ff975b"],echo:["tracer","#90cfff"],remote:["electric","#7ceaff"],
     arc:["electric","#ce9aff"],cryo:["shards","#a9f6ff"],fault:["shards","#ffe18b"],
     thermal:["wave","#ffa261"],pulse:["wave","#89deff"],gauntlet:["wave","#ff797d"],
@@ -453,6 +498,16 @@ const CombatArt=(()=>{
         if(!reduce)line(g,radius*Math.cos(age),radius*Math.sin(age),radius*.48,0,"#b381ff",2*p);
       }
       flare(g,0,0,Math.min(45,f.r*.4)*(.3+Math.sin(Math.PI*age)),true);
+    }else if(f.k==="twins"){
+      g.rotate(f.a);g.globalAlpha=p;
+      const tip=f.r*(reduce?1:Math.min(1,.45+age*2));
+      for(const direction of (f.evolved?[1,-1]:[1])){
+        for(const side of [-1,1]){
+          const start=-side*f.crossing*.38,end=side*(tip-f.crossing)*.38;
+          line(g,0,start,direction*tip,end,"#8de4ff99",8);
+          line(g,0,start,direction*tip,end,"#f4ffff",2.5);
+        }
+      }
     }else if(f.k==="saber"){
       const swing=1-(1-age)**3,tip=f.a-f.arc+2*f.arc*swing;
       const tail=Math.max(f.a-f.arc,tip-(f.evolved?2.25:1.45));

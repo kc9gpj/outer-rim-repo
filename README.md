@@ -2,9 +2,11 @@
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
-A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then take on the two sector bosses. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and regular waves are twice as large. A standard enemy crystal gives 0.0625 XP in Normal and 0.03125 XP in Fast Mode. Intercept waves approach from ahead and favor the less crowded flank. From two minutes of mission time, some columns, fans, and walls split off a flanking group. Pauses and upgrade choices stop the mission clock.
+A single-player survival game across five planets. Survive 25 minutes to unlock the next sector, then defeat both sector bosses and every surviving miniboss to secure it. Choose Fast Mode before deploying for a 12½-minute mission: the simulation runs at twice the speed and regular waves are twice as large. A standard enemy crystal gives 0.0625 XP in Normal and 0.03125 XP in Fast Mode. Intercept waves approach from ahead and favor the less crowded flank. From two minutes of mission time, some columns, fans, and walls split off a flanking group. Pauses and upgrade choices stop the mission clock.
 
 Levels continue after all available ranks are filled. Completed builds can choose a 20-second weapon overcharge, an ion stun, or a supply reward (credits at full health and field bacta when injured). Weapons have six ranks and mission passives have four. From 8:00 Normal or 4:00 Fast, elite and miniboss chests evolve rank VI weapons with a matching passive. With five passive slots filled, return to the sector landmark and defeat its guards for one missing partner in a bonus slot.
+
+Striped containers have a 3% chance to drop rare support. Eligible elites and minibosses have a 9% chance. A seismic charge releases a delayed shockwave around the pickup point. Two Y-wings bomb parallel lanes across the field. The Death Star superlaser burns a narrow strip down the center of your screen for three mission seconds.
 
 ## Galactic Credits
 

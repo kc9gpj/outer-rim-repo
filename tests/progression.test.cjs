@@ -85,3 +85,38 @@ test("overlapping detonators from the same volley have diminishing damage", () =
   run.step(.02);
   assert.equal(target.hp, 755);
 });
+
+test("sector victory requires every surviving boss and miniboss in either kill order", () => {
+  for (const miniLast of [true, false]) {
+    const run = new Run();
+    run.t = 1499.99;
+    run.step(.02);
+    const bosses = run.enemies.filter(e => e.rank === 2 || e.mini !== undefined);
+    bosses.sort((a, b) => (Number(a.rank === 2) - Number(b.rank === 2)) * (miniLast ? -1 : 1));
+    for (const enemy of bosses) {
+      assert.equal(run.mode, "play");
+      run.damage(enemy, enemy.hp + 1);
+    }
+    assert.equal(run.mode, "won");
+  }
+});
+
+test("rare support hits inside its footprint and expires without harming the player", () => {
+  for (const kind of ["seismic", "ywing", "superlaser"]) {
+    const run = new Run();
+    run.setViewport(800, 420);
+    run.spawn(0);
+    run.spawn(0);
+    const [inside, outside] = run.enemies;
+    Object.assign(inside, { x: 0, y: 0, hp: 5000, maxHp: 5000 });
+    Object.assign(outside, { x: 410, y: 250, hp: 5000, maxHp: 5000 });
+    const hp = run.hp;
+    run.takeSupply(kind);
+    for (let i = 0; i < 185; i++) run.updateFields(1 / 60);
+    assert.ok(inside.hp < 5000);
+    assert.equal(outside.hp, 5000);
+    assert.equal(run.hp, hp);
+    assert.equal(run.fields.length, 0);
+    assert.ok(run.events.has(kind));
+  }
+});

@@ -6,13 +6,13 @@ const Splatter=(()=>{
     oil:["#192432","#374451","#9ba8b0","#ffae52","#556778"],
     slag:["#48252a","#973c26","#ff9c46","#ce6235","#573d3e"]
   };
-  const patterns={saber:"cut",throw:"cut",cleave:"cut",thermal:"burst",pulse:"burst",gauntlet:"burst",fault:"burst",echo:"burst",cryo:"ice",arc:"arc",well:"crush",choke:"crush",siphon:"crush"};
+  const patterns={twins:"cut",seismic:"burst",superlaser:"cut",ywing:"burst",saber:"cut",throw:"cut",cleave:"cut",thermal:"burst",pulse:"burst",gauntlet:"burst",fault:"burst",echo:"burst",cryo:"ice",arc:"arc",well:"crush",choke:"crush",siphon:"crush"};
   function ellipse(g,x,y,rx,ry,angle,color){
     g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,angle,0,tau);g.fill();
   }
   function material(world,e){
     if(e.rank===2)return ["oil","oil","blood","ichor","blood"][world];
-    if([4,4,0,6,4][world]&(1<<e.role))return "oil";
+    if([4,4,4,6,4][world]&(1<<e.role))return "oil";
     if(world===3)return "ichor";
     return world===4&&e.role===0?"slag":"blood";
   }
@@ -23,12 +23,16 @@ const Splatter=(()=>{
     const g=canvas.getContext("2d"),colors=palettes[kind];
     const narrow=pattern==="cut"||pattern==="jet",compact=pattern==="crush";
     g.translate(54,48);
-    ellipse(g,0,0,compact?16:narrow?12:9,narrow?3:7,0,colors[0]);
-    for(let i=0;i<20;i++){
-      const a=Art.hash(variant,i)*tau,d=4+Art.hash(i+1,variant)*(compact?15:37);
-      const x=pattern==="jet"?Math.abs(Math.cos(a))*d:Math.cos(a)*d;
-      const y=Math.sin(a)*d*(narrow?.28:.8);
-      ellipse(g,x,y,1.6+Art.hash(i,variant)*(pattern==="cut"?8:3.6),1+Art.hash(variant+4,i)*1.8,narrow?0:a,i%3?colors[0]:colors[1]);
+    const stain=g.createRadialGradient(0,0,1,0,0,17);
+    stain.addColorStop(0,colors[0]+"b8");stain.addColorStop(1,colors[0]+"00");
+    g.save();g.scale(narrow?1.2:.85,narrow?.3:.6);ellipse(g,0,0,17,17,0,stain);g.restore();
+    for(let i=0;i<15;i++){
+      const rand=Art.hash(i+1,variant),a=narrow?(Art.hash(variant,i)-.5)*.95:Art.hash(variant,i)*tau;
+      const d=4+rand*(compact?12:38),x=Math.cos(a)*d,y=Math.sin(a)*d*.74;
+      const r=2.7-rand*1.9;
+      g.save();g.translate(x,y);g.rotate(a);
+      g.fillStyle=i%4?colors[0]:colors[1];g.beginPath();g.moveTo(-r*(narrow?4:2),0);
+      g.quadraticCurveTo(r,-r*1.5,r*1.35,0);g.quadraticCurveTo(r,r,-r*(narrow?4:2),0);g.fill();g.restore();
     }
     marks.set(key,canvas);return canvas;
   }
@@ -48,11 +52,30 @@ const Splatter=(()=>{
       const lift=(40+Art.hash(i+6,seed)*83)*(pattern==="crush"?1.45:1);
       parts.push({dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,lift,r:(1.5+Art.hash(seed,i+7)*2.1)*Math.sqrt(size),a,spin:(noise-.5)*13});
     }
-    list.push({x:e.x,y:e.y,t:run.t,dead,kind,pattern,angle,size,seed,parts});
+    const body=dead?Art.enemyBody(run.world,e.role,e.rank===2,e.phase+e.x*.035,false):null;
+    list.push({body,bodyScale:dead?Art.enemyScale(e):1,facing:e.facingLeft?-1:1,x:e.x,y:e.y,t:run.t,dead,kind,pattern,angle,size,seed,parts});
     if(list.length>160)list.shift();
     if(dead)run.events.add(kind==="oil"?"scrap":"splat");
   }
-  function draw(g,run,x,y,w,h,air){
+  function remains(g,b,age,still){
+    const progress=still?1:Math.min(1,age/.42),ease=1-(1-progress)**2;
+    const shattered=b.pattern==="burst"||b.pattern==="ice"||b.kind==="oil";
+    const bands=shattered?[0,69,80,128]:b.pattern==="cut"?[0,72,128]:[0,128];
+    const direction=Math.cos(b.angle)>=0?1:-1;
+    g.save();g.translate(b.x,b.y);g.scale(b.bodyScale,b.bodyScale);
+    g.globalAlpha=Math.min(.92,Math.max(0,(4-age)/1.4));
+    for(let i=0;i<bands.length-1;i++){
+      const top=bands[i],height=bands[i+1]-top,offset=i-(bands.length-2)/2;
+      const spread=shattered?17:11,travel=ease*(6+Math.abs(offset)*spread);
+      const dx=Math.cos(b.angle)*travel+offset*spread*ease,dy=Math.sin(b.angle)*travel*.45;
+      const pivot=Math.min(5,Math.max(-13,(top+height*.5)/2-40));
+      g.save();g.translate(dx,dy+pivot*(1-ease)-Math.sin(progress*Math.PI)*(6+Math.abs(offset)*6));
+      g.rotate(ease*(direction*1.23+offset*.85));g.scale(b.facing,1-.28*ease);
+      g.drawImage(b.body,0,top,160,height,-40,top/2-40-pivot,80,height/2);g.restore();
+    }
+    g.restore();
+  }
+  function draw(g,run,x,y,w,h,air,still=false){
     const list=byRun.get(run);if(!list)return;
     while(list.length&&run.t-list[0].t>14)list.shift();
     g.save();
@@ -64,6 +87,7 @@ const Splatter=(()=>{
         const size=b.size*(.62+.38*Math.min(1,age*3));
         g.save();g.translate(b.x,b.y);g.rotate(b.angle);g.globalAlpha=Math.min(.88,(14-age)*.3);
         g.drawImage(decal(b.kind,b.pattern,b.seed),-54*size,-48*size,112*size,96*size);g.restore();
+        if(b.body&&age<4)remains(g,b,age,still);
       }
       for(let i=0;i<b.parts.length;i++){
         const p=b.parts[i],landing=p.lift/165,t=Math.min(age+.035,landing),landed=t===landing;
@@ -77,9 +101,9 @@ const Splatter=(()=>{
         }else if(b.pattern==="arc"&&i%2&&air){
           g.strokeStyle="#d1edff";g.lineWidth=1.2;g.beginPath();g.moveTo(px,py);g.lineTo(px-r,py+r);g.lineTo(px+r,py+3*r);g.stroke();
         }else{
-          const chunk=b.dead&&i%5===0,streak=b.pattern==="jet"||b.pattern==="cut";
-          ellipse(g,px,py,r*(chunk?1.8:streak?2.1:1),r*(chunk?.95:.65),landed?p.a:angle,colors[landed?1:2+i%3]);
-          if(chunk)ellipse(g,px,py,r*.8,r*.38,angle,colors[0]);
+          const streak=b.pattern==="jet"||b.pattern==="cut";
+          const flightAngle=Math.atan2(p.dy-p.lift+330*t,p.dx);
+          ellipse(g,px,py,r*(streak?1.7:1),r*.5,landed?p.a:flightAngle,colors[landed?0:i%3?1:2]);
         }
       }
     }

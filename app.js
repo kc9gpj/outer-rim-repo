@@ -265,7 +265,7 @@ function dialog(){
     }
     stick=null;
     title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Pair a rank VI weapon with a listed passive. Elite chests can evolve it from "+missionTime(480)+".";
-    if(run.cards.includes("overcharge")){title="Mission support";body="Choose a field supply for the final fight."}
+    if(run.cards.includes("overcharge")){title="Choose a level-up reward";body="No weapon or passive ranks are available this level. Pick one reward."}
     if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups and prevent its evolution this run. You still get to pick an upgrade."}
     buttons=loadout()+'<div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
     buttons+='<div class="choices">'+run.cards.map((k,i)=>{
@@ -280,10 +280,10 @@ function dialog(){
           detail+=" Next miniboss: "+percent(lv)+" → "+percent(run.nextRank(k))+" chance of 3+ rewards.";
         }
       }
-      const stat={choke:["Damage",36,14],cleave:["Damage",22,10],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",28,9],arc:["Damage",17,4],siphon:["Damage",16,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",20,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",16,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
+      const stat={twins:["Damage per blade",17,4],choke:["Damage",36,14],cleave:["Damage",22,10],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",28,9],arc:["Damage",17,4],siphon:["Damage",16,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",20,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",16,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
       const preview=rank=>Number(((stat[1]+(weapon&&k!=="echo"?Galaxy.combatTier(rank):rank)*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,Galaxy.combatTier(rank))).toFixed(1));
       if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(run.nextRank(k))+".";
-      const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Field supply';
+      const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Level-up reward';
       return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
     }).join("")+'</div>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
@@ -293,11 +293,11 @@ function dialog(){
         '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button></div>';
     }
   }else if(mode==="paused"){
-    title="Mission paused";tag="TACTICAL SIMULATOR";body="Move with WASD, arrow keys, the left stick, or drag anywhere on the battlefield. Weapons fire automatically. Break striped containers for supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you."][world];
+    title="Mission paused";tag="TACTICAL SIMULATOR";body="Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Break striped containers for supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you."][world];
     buttons='<div class="actions"><button class="primary" data-act="resume">Resume mission</button><button class="secondary" data-act="audio">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music">Music '+(profile.music?"on":"off")+'</button><button class="secondary" data-act="home">Return to briefing</button></div>';
     if(!testing){
       const next=Galaxy.phases[run.phaseIndex+1];
-      body+=" "+(run.boss?"Defeat "+worlds[world][2]+" to secure the sector.":next?"Next wave at "+missionTime(next.at)+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
+      body+=" "+(run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next?"Next wave at "+missionTime(next.at)+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
@@ -444,7 +444,7 @@ const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
 function draw(){
   const g=ctx,cw=arena.width,ch=arena.height,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
-  g.setTransform(s,0,0,s,-ox*s,-oy*s);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false);TerrainArt.draw(g,run,ox,oy,W,H);
+  g.setTransform(s,0,0,s,-ox*s,-oy*s);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
   if(run.supply){
     const pod=run.supply;g.save();g.fillStyle="#efb35c";g.fillRect(pod.x-12,pod.y-10,24,20);g.fillStyle="#222b30";g.fillRect(pod.x-3,pod.y-10,6,20);
     g.textAlign="center";g.fillStyle="#fff0be";g.font="bold 12px monospace";g.fillText("Supply · "+Math.ceil((pod.until-run.t)/(run.fast?2:1))+"s",pod.x,pod.y-18);g.restore();
@@ -457,10 +457,6 @@ function draw(){
     g.rotate((ally.walkLeft?-1:1)*lean*.15);
     Art.hero(g,ally.pilot,0,0,1,!(ally.pilot===4&&strike>0),ally,reducedMotion);g.restore();
   }
-  if(!reducedMotion)for(const f of run.fx)if(f.k==="fall"){
-    const drift=(.22-f.life)*75;g.save();g.globalAlpha=f.life/.22;g.translate(Math.cos(f.a)*drift,Math.sin(f.a)*drift);
-    Art.enemy(g,world,f.enemy);g.fillStyle=Galaxy.sectorGlows[world];for(let i=0;i<5;i++){const a=f.a+i*1.26;g.fillRect(f.x+Math.cos(a)*drift*2,f.y+Math.sin(a)*drift*2,3,3)}g.restore();
-  }
   const camp=run.rescue;
   if(camp&&camp.state!=="rescued"){
     const free=camp.state==="clear";
@@ -468,7 +464,7 @@ function draw(){
     Art.hero(g,camp.pilot,camp.x,camp.y,1.1,false);g.textAlign="center";g.fillStyle="#fff";g.font="bold 12px monospace";
     g.fillText(free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&e.hp>0).length,camp.x,camp.y-36);g.restore();
   }
-  for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion);
+  for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
   let nearestChest=null,chestDistance=Infinity;
   for(const d of run.drops){
@@ -553,7 +549,7 @@ function draw(){
     g.restore();
   }
   for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color);
-  for(const f of run.fx)if(f.k!=="damage"&&f.k!=="fall")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  for(const f of run.fx)if(f.k!=="damage")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   for(const h of run.hazards){
     if(h.k==="bolt"&&h.wait>0){
       g.save();g.strokeStyle=h.tint;g.globalAlpha=.45;g.lineWidth=1.3;g.setLineDash([5,6]);g.beginPath();g.moveTo(h.x,h.y);g.lineTo(h.x+h.vx*1.4,h.y+h.vy*1.4);g.stroke();g.restore();
@@ -587,7 +583,7 @@ function draw(){
   g.beginPath();g.ellipse(run.x,run.y+11,16,6,0,0,Math.PI*2);g.fill();g.stroke();
   g.save();
   if(run.inv>0)g.globalAlpha=.82;
-  const armed=!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||f.k==="muzzle");
+  const armed=!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||(f.k==="twins"&&!f.ally)||f.k==="muzzle");
   if(run.hurtGlow>.16){
     const h=hitPortrait.getContext("2d");
     h.save();h.clearRect(0,0,192,192);h.setTransform(2,0,0,2,96,112);
@@ -751,7 +747,12 @@ function frame(now){
     if(run.mode==="play"&&!showingChest()){
       let mx=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),my=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));
       if(stick){mx+=stick.dx/35;my+=stick.dy/35}
-      if(pad){mx+=Math.abs(pad.axes[0]||0)>.15?pad.axes[0]:0;my+=Math.abs(pad.axes[1]||0)>.15?pad.axes[1]:0}
+      if(pad){
+        const [lx=0,ly=0,rx=0,ry=0]=pad.axes;
+        const useRight=Math.max(Math.abs(rx),Math.abs(ry))>Math.max(Math.abs(lx),Math.abs(ly));
+        const x=useRight?rx:lx,y=useRight?ry:ly;
+        mx+=Math.abs(x)>.15?x:0;my+=Math.abs(y)>.15?y:0;
+      }
       carry+=dt*(run.fast?2:1);while(carry>=1/60&&run.mode==="play"&&!showingChest()){run.step(1/60,mx,my);carry-=1/60}
     }else{
       carry=0;
@@ -768,3 +769,13 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+fetch("build-time.txt").then(response=>response.ok?response.text():"").then(value=>{
+  const stamp=value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}T/.test(stamp))return;
+  const date=new Date(stamp);
+  if(!Number.isFinite(date.getTime()))return;
+  const time=$("build-time"),zone={timeZone:"America/Chicago"};
+  time.dateTime=stamp;
+  time.textContent=date.toLocaleDateString("en-US",{...zone,year:"numeric",month:"short",day:"numeric"})+" · "+date.toLocaleTimeString("en-US",{...zone,hour:"numeric",minute:"2-digit",timeZoneName:"short"});
+}).catch(()=>{});
