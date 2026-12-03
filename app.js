@@ -649,6 +649,15 @@ function draw(){
 }
 const powerIds=Object.keys(gear);
 for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" IV";$("modifier").append(option)}
+for(const [kind,name] of Object.entries(Galaxy.rareSupplies)){
+  const button=document.createElement("button");
+  button.type="button";button.textContent=name;
+  button.onclick=()=>{
+    if(!testing||run?.mode!=="play")return;
+    run.drops.push({kind,v:0,x:run.x+42,y:run.y+12});
+  };
+  $("rare-pickups").append(button);
+}
 $("supplies").onclick=()=>{
  if(!testing||run.mode!=="play")return;
  if(!run.previewXP)run.xp=0;
