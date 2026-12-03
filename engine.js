@@ -945,7 +945,7 @@ const Galaxy = (() => {
       const n=(28+lv*9)*rankPower(this.gear.fault)*this.might;
       this.damage(target,n,Math.atan2(target.y-this.y,target.x-this.x),0,"fault");this.events.add("collapse");this.shake=3;
       const radius=this.areaRadius(lv===5?150:lv>1?76:30);
-      this.fx.push({k:"fracture",x:target.x,y:target.y,r:radius,life:.32});
+      this.fx.push({k:"fracture",x:target.x,y:target.y,r:radius,evolved:lv===5,life:.32});
       if(lv<2)return;
       for(const e of targets){
         if(e===target||e.hp<=0)continue;

@@ -38,7 +38,7 @@ Miniboss pairs arrive at 5, 10, 15, 20 and 25 minutes in Normal, or 2:30, 5:00, 
 
 ## Weapons and evolutions
 
-Each GIF shows rank I on the left and the evolution on the right. Bring a weapon to rank VI and open an elite or miniboss chest from 8:00 Normal or 4:00 Fast with a matching passive equipped.
+Each GIF shows the same encounter with rank I on the left and the evolution on the right. Bring a weapon to rank VI and open an elite or miniboss chest from 8:00 Normal or 4:00 Fast with a matching passive equipped.
 
 ### Field weapons
 
@@ -63,6 +63,10 @@ Each GIF shows rank I on the left and the evolution on the right. Bring a weapon
 The Training Remote turns its red lens toward each target. Its evolution, Sentinel Wing, fires cyan bolts from gold, swept-wing drones.
 
 ![Training Remote firing red stun bolts beside the evolved Sentinel Wing firing cyan bolts](media/remote.gif)
+
+### Ahsoka Tano
+
+![Fulcrum Blades → Fulcrum Reversal](media/twins.gif)
 
 ### Mace Windu
 
