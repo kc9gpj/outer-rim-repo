@@ -226,3 +226,84 @@ test("every Force Push rank increases damage and Kit shares the evolved damage c
   }
   assert.equal(forcePushDamage(9, 7), forcePushDamage(0, 7));
 });
+
+test("Sidious channels ramping pulses and the evolution splits across separate targets", () => {
+  const run = new Run(10);
+  assert.ok(!new Run().canUpgrade("lightning"));
+  for (const [x,y] of [[80,0],[90,10],[-110,0]]) {
+    run.spawn(0);
+    Object.assign(run.enemies.at(-1), { x, y, hp: 10000 });
+  }
+  run.fire("lightning", 1);
+  const [first, second, rear] = run.enemies;
+  const initial = 10000 - first.hp;
+  run.fire("lightning", 1);
+  assert.ok(10000 - first.hp > initial * 2);
+  assert.equal(second.hp, 10000);
+  assert.equal(first.kx, 0);
+  run.facing = Math.PI;
+  run.fire("lightning", 1);
+  assert.equal(10000 - rear.hp, initial);
+  run.lightningChannel = null;
+  run.facing = 0;
+  Object.assign(run.gear, { lightning: 6, cell: 1 });
+  run.t = 480;
+  assert.equal(run.chest(false, true), "lightning");
+  run.fire("lightning", 7);
+  assert.equal(run.lightningChannel.locks.length, 2);
+  assert.ok(second.hp < 10000);
+});
+
+test("Grievous spins two front blades, then evolves to cover his rear without stacking overlaps", () => {
+  const run = new Run(11);
+  assert.equal(new Run(7).gear.arc, 1);
+  assert.ok(!new Run(7).canUpgrade("rotors"));
+  assert.ok(run.draftPool().includes("rotors"));
+  for (const x of [39,-66]) {
+    run.spawn(0);
+    Object.assign(run.enemies.at(-1), { x,y:0,hp:5000 });
+  }
+  run.fire("rotors",1);
+  run.updateFields(.02);
+  const [front,rear]=run.enemies;
+  const first=5000-front.hp;
+  assert.equal(first,25);
+  run.updateFields(.28);
+  assert.equal(5000-front.hp,first*2);
+  assert.equal(rear.hp,5000);
+  run.updateFields(.3);
+  Object.assign(run.gear,{rotors:6,accelerator:1});
+  run.t=480;
+  assert.equal(run.chest(false,true),"rotors");
+  run.fire("rotors",7);
+  run.updateFields(.02);
+  assert.ok(rear.hp<5000);
+  assert.equal(5000-rear.hp,5000-front.hp-first*2);
+});
+
+test("both Geonosis camps can be rescued independently in either order", () => {
+  for (const order of [[7,11],[11,7]]) {
+    const run=new Run(0,3);
+    run.beginRescue();
+    const camps=[run.rescue,run.secondRescue];
+    assert.equal(camps[0].x,-camps[1].x);
+    assert.equal(camps[0].y,-camps[1].y);
+    for(const camp of camps){
+      run.x=camp.x;run.y=camp.y;run.updateRescue(camp);
+      assert.equal(camp.state,"guarded");
+    }
+    for(const id of order){
+      const camp=camps.find(c=>c.pilot===id);
+      run.x=camp.x;run.y=camp.y;
+      for(const e of run.enemies)if(e.guardPilot===id)e.hp=0;
+      run.updateRescue(camp);
+      assert.equal(camp.state,"rescued");
+    }
+    assert.equal(run.ally.pilot,7);
+    assert.equal(run.secondAlly.pilot,11);
+    run.spawn(0);
+    Object.assign(run.enemies.at(-1),{x:run.secondAlly.x+35,y:run.secondAlly.y,hp:1000});
+    run.updateAlly("secondAlly",0);run.updateFields(.02);
+    assert.ok(run.enemies.at(-1).hp<1000);
+  }
+});

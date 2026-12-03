@@ -54,12 +54,13 @@ const Campaign=(()=>{
   function unlockHint(id,{wins,recruits}){
     const sector=Galaxy.pilots[id].clearSector;
     if(sector!==undefined)return wins.includes(sector)?"":"Clear "+Galaxy.worlds[sector][0];
+    if(id===11&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[Galaxy.pilots[id].rescueSector][0];
     if(id>=4&&id<=8&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[id-4][0];
     return "";
   }
   function profile(){
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
-    const sector=ids([data.sector],0,4)[0]||0,recruits=ids(data.recruits,4,8);
+    const sector=ids([data.sector],0,4)[0]||0,recruits=ids(data.recruits,4,11).filter(id=>id<=8||id===11);
     const wins=ids(data.wins,0,4);
     for(let i=0;i<Galaxy.worlds.length;i++)if(!wins.includes(i)&&read("outerrim.held."+i)===1)wins.push(i);
     return {sector,recruits,wins,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits}))[0]||0,world:ids([data.world],0,sector)[0]||0,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};

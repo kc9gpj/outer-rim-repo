@@ -14,6 +14,8 @@ const powerGlyphs={
  magnet:["#75e6cf","M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 8h5m6 0h5"],
  cell:["#f4cb82","M9 4V2h6v2m-9 1h12v17H6zM13 7l-4 6h5l-3 5"],
  core:["#89bafe","M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM12 6v11"],
+ rotors:["#9beacb","M3 15a6 6 0 1 1 8-8M2 17l10-11m0 9a5 5 0 1 0 6-7m-6 9 9-9"],
+ lightning:["#77b9ff","M3 8l6 2-3 3 6 1-3 5 12-9-7 2 3-6-7 3 2-5z"],
  arc:["#bba5ff","M13 2L4 14h7l-2 8 12-15h-8z"],
  siphon:["#8bf8ae","M3 10q9-13 18 0M3 14q9 13 18 0M12 7v10m-4-4 4 4 4-4"],
  cryo:["#a8f2ff","M12 2v20M3 7l18 10M3 17L21 7m-12-3 3 3 3-3m-6 16 3-3 3 3"],

@@ -9,7 +9,9 @@ const Galaxy = (() => {
     {name:"Chewbacca",role:"Wookiee Warrior",color:"#b9ed84",weapon:"caster",hp:160,speed:154,detail:"Bowcaster quarrels deal 25% more damage."},
     {name:"Plo Koon",role:"Jedi General",color:"#9bd1ff",weapon:"arc",hp:110,speed:180,detail:"Ion chain jumps to two additional targets."},
     {name:"Darth Vader",role:"Sith Lord",color:"#ff7169",weapon:"siphon",hp:155,speed:152,detail:"Drain field deals 30% more damage. Choose a Sith discipline at level 2."},
-    {name:"Kit Fisto",role:"Nautolan Jedi",color:"#9cff98",weapon:"fault",hp:105,speed:183,detail:"Force Push reaches 20% farther while moving, up to the area limit."}
+    {name:"Kit Fisto",role:"Nautolan Jedi",color:"#9cff98",weapon:"fault",hp:105,speed:183,detail:"Force Push reaches 20% farther while moving, up to the area limit."},
+    {name:"Darth Sidious",clearSector:4,role:"Sith Emperor",color:"#75aeff",weapon:"lightning",hp:95,speed:176,detail:"Channel blue lightning into a foe. Keep it in front of you to build damage with each pulse."},
+    {name:"General Grievous",rescueSector:3,role:"Separatist General",color:"#9dedbb",weapon:"rotors",hp:125,speed:175,detail:"Spin two captured lightsabers through the front line. The four-arm evolution covers your back."}
   ];
   const worlds = [
     ["Tatooine","Dune Sea","Sandcrawler","f9b373","574031",["womp rat","Tusken raider","scavenger droid"]],
@@ -38,7 +40,9 @@ const Galaxy = (() => {
     well:["Force Crush","A gravity well gathers a pack for two seconds, then crushes it.","magnet","Singularity"],
     echo:["Stormtrooper squad","A trooper follows you and fires a light blaster. Each rank adds a trooper. Evolve for synchronized piercing volleys.","cell","501st Detachment"],
     fault:["Force Push","Shove a lane of enemies in the direction you face.","lens","Force Repulse"],
-    arc:["Ion chain","Fork ion lightning from one nearby target to the next.","accelerator","Force Tempest"],
+    rotors:["Saber Rotors","Spin a green and a blue saber in front of you for two cutting passes.","accelerator","Four-Armed Onslaught"],
+    lightning:["Force Lightning","Sustain a blue arc on one enemy. Turn to steer it. Consecutive hits on the same target grow stronger.","cell","Emperor’s Wrath"],
+    arc:["Ion chain","Fork ion lightning from one nearby target to the next.","accelerator","Ion Supernova"],
     siphon:["Drain field","Drain a close ring of enemies. The evolution restores health on a successful pulse.","bacta","Life Drain"],
     cryo:["Cryo projector","Fan freezing mist in front of you. Frozen enemies stop moving and attacking.","stasis","Carbonite Storm"],
     thermal:["Thermal detonator","Lob a timed grenade into a pack. The blast throws nearby enemies back.","emitter","Baradium Charge"],
@@ -78,7 +82,7 @@ const Galaxy = (() => {
   const rareKinds=Object.keys(rareSupplies);
   const slotLimit=5;
   const alternatePartners={
-    choke:["holocron"],cleave:["emitter"],gauntlet:["core"],
+    rotors:["plating"],lightning:["lens"],choke:["holocron"],cleave:["emitter"],gauntlet:["core"],
     twins:["lens"],saber:["plating"],throw:["boots"],pulse:["prism"],bolt:["luck"],
     well:["beacon","lure"],echo:["rescue"],fault:["luck"],arc:["cipher"],
     siphon:["crest","ration"],cryo:["seal"],thermal:["holocron"],caster:["badge"],remote:["archive"]
@@ -96,6 +100,8 @@ const Galaxy = (() => {
     throw:["Throw a larger, harder-hitting blade.","Throw a second blade per volley.","Increase blade size and damage. Evolve to hit enemies again on the return."],
     bolt:["Larger bolts hit harder and recharge faster.","Add another bolt to the volley.","Both bolts grow and gain damage."],
     pulse:["The wave gains 12 reach and 4 damage.","A wider wave fires more frequently.","Increase the wave’s reach and strength again."],
+    rotors:["Increase blade reach.","The spinning blades cut harder.","Gain reach and pass damage. Evolve for two additional rear blades."],
+    lightning:["Extend channel range.","Gain another pulse each channel.","Gain reach and pulse damage. Emperor’s Wrath channels into two foes."],
     arc:["Chain to a fourth target.","Chain to a fifth target from farther away.","Chain to a sixth target and deal more damage."],
     siphon:["Drain a wider ring and deal more damage.","Increase the ring radius by 9.","A larger field pulses more often."],
     cryo:["Spray reaches farther and holds enemies longer.","Increase freeze duration and cone reach.","A wider reach catches more of the pack."],
@@ -175,6 +181,7 @@ const Galaxy = (() => {
     ranks[k]=k==="echo"?Array.from({length:5},(_,i)=>"Expand the squad to "+(i+2)+" troopers.").concat("Form the 501st firing line."):
       ["Increase hit damage.",first,second,"Increase hit damage.",third,gear[k][3]+" evolution."];
   }
+  function lightningPulseDamage(rank){return Math.max(34+rank*2,(15+combatTier(rank)*3)*rankPower(rank))}
   function forcePushDamage(pilot,rank){
     const base=(22+combatTier(rank)*6)*rankPower(rank);
     return pilot===9?Math.max(base,84+4*rank):base;
@@ -266,12 +273,13 @@ const Galaxy = (() => {
       }
       this.fieldUpgradesPlaced=true;
     }
-    beginRescue(){
+    beginRescue(recruits=[]){
       const [col,row]=rescueCells[this.world];
-      this.rescue={pilot:4+this.world,x:col*cellSize,y:row*cellSize,state:"hidden"};
+      if(!recruits.includes(4+this.world))this.rescue??={pilot:4+this.world,x:col*cellSize,y:row*cellSize,state:"hidden"};
+      if(this.world===3&&!recruits.includes(11))this.secondRescue??={pilot:11,x:-col*cellSize,y:-row*cellSize,state:"hidden"};
     }
-    updateRescue(){
-      const camp=this.rescue;if(!camp||camp.state==="rescued")return;
+    updateRescue(camp=this.rescue){
+      if(!camp||camp.state==="rescued")return;
       const distance=Math.hypot(this.x-camp.x,this.y-camp.y);
       if(camp.state==="hidden"&&distance<325){
         camp.state="guarded";this.events.add("quote:trap");
@@ -279,14 +287,14 @@ const Galaxy = (() => {
         for(let i=0;i<6;i++){
           this.spawn(roles[this.world][i%3],1);
           const e=this.enemies.at(-1),angle=i*tau/6;
-          e.guard=true;e.x=camp.x+Math.cos(angle)*38;e.y=camp.y+Math.sin(angle)*38;
+          e.guard=true;e.guardPilot=camp.pilot;e.x=camp.x+Math.cos(angle)*38;e.y=camp.y+Math.sin(angle)*38;
           this.resolveTerrain(e,e.r*.7);
         }
         this.notice="Rescue site · defeat the six guards";this.messageUntil=this.t+4;
       }
-      if(camp.state==="guarded"&&!this.enemies.some(e=>e.guard&&e.hp>0))camp.state="clear";
+      if(camp.state==="guarded"&&!this.enemies.some(e=>e.guard&&(e.guardPilot??4+this.world)===camp.pilot&&e.hp>0))camp.state="clear";
       if(camp.state==="clear"&&distance<36){
-        camp.state="rescued";this.ally={x:camp.x,y:camp.y,pilot:camp.pilot,until:this.t+60,fireAt:this.t};this.events.add("rescue");
+        camp.state="rescued";this[camp===this.secondRescue?"secondAlly":"ally"]={x:camp.x,y:camp.y,pilot:camp.pilot,until:this.t+60,fireAt:this.t};this.events.add("rescue");
         this.notice=pilots[camp.pilot].name+" joining the fight for 60s";this.messageUntil=this.t+5;
       }
     }
@@ -300,10 +308,14 @@ const Galaxy = (() => {
         if(this.t>=this.supply.until)this.supply=null;
         else if(Math.hypot(this.x-this.supply.x,this.y-this.supply.y)<30){this.supply=null;this.openChest()}
       }
-      const ally=this.ally;
+      this.updateAlly("ally",dt);
+      if(this.secondAlly)this.updateAlly("secondAlly",dt);
+    }
+    updateAlly(slot,dt){
+      const ally=this[slot];
       if(!ally)return;
-      if(this.t>=ally.until){this.ally=null;this.notice=pilots[ally.pilot].name+" extracted";this.messageUntil=this.t+3;return}
-      const dx=(this.x-32-ally.x)*Math.min(1,dt*5),dy=(this.y+18-ally.y)*Math.min(1,dt*5);
+      if(this.t>=ally.until){this[slot]=null;this.notice=pilots[ally.pilot].name+" extracted";this.messageUntil=this.t+3;return}
+      const dx=(this.x+(slot==="secondAlly"?32:-32)-ally.x)*Math.min(1,dt*5),dy=(this.y+18-ally.y)*Math.min(1,dt*5);
       ally.x+=dx;ally.y+=dy;
       const travel=Math.hypot(dx,dy);
       ally.walking=travel>dt*8;
@@ -321,6 +333,12 @@ const Galaxy = (() => {
       const angle=Math.atan2(target.y-ally.y,target.x-ally.x),weapon=pilots[ally.pilot].weapon;
       const damage=43+Math.min(25,this.t/60)*3;
       if(weapon==="twins"&&range>106+target.r){ally.fireAt=this.t+.12;return}
+      if(weapon==="rotors"){
+        if(range>75+target.r){ally.fireAt=this.t+.12;return}
+        ally.fireAt=this.t+1.25;ally.attackUntil=this.t+.56;ally.facing=angle;ally.walkLeft=target.x<ally.x;
+        this.startRotors(angle,68,damage*.44,false,ally);
+        return;
+      }
       if(weapon!=="thermal"&&weapon!=="twins")this.fx.push({k:"allyCast",pilot:ally.pilot,x:ally.x,y:ally.y,a:angle,tx:target.x,ty:target.y,life:.38});
       ally.attackUntil=this.t+.26;ally.facing=angle;ally.walkLeft=target.x<ally.x;
       ally.fireAt=this.t+(weapon==="thermal"?2:1.25);
@@ -748,7 +766,7 @@ const Galaxy = (() => {
     }
     slotCount(weapon){return Object.keys(this.gear).filter(k=>Boolean(partners[k])===weapon&&this.fieldRank(k)>0&&k!==this.landmark.partner).length}
     canUpgrade(k){
-      if(!gear[k]||this.banned.has(k)||(k==="twins"&&this.pilot!==4))return false;
+      if(!gear[k]||this.banned.has(k)||(k==="twins"&&this.pilot!==4)||(k==="lightning"&&this.pilot!==10)||(k==="rotors"&&this.pilot!==11))return false;
       const weapon=Boolean(partners[k]),rank=this.gear[k]||0;
       return rank<(weapon?6:4)&&(this.fieldRank(k)>0||k===this.landmark.partner||this.slotCount(weapon)<slotLimit);
     }
@@ -1016,6 +1034,7 @@ const Galaxy = (() => {
       const targets=this.enemies.concat(this.crates);
       for(const f of this.fields){
         f.life-=dt;
+        if(f.k==="rotors"){this.updateRotors(f,targets);continue}
         if(rareSupplies[f.k]){this.updateStrike(f,targets);continue}
         for(const e of targets){
           const dx=f.x-e.x,dy=f.y-e.y,d=Math.hypot(dx,dy);
@@ -1111,7 +1130,57 @@ const Galaxy = (() => {
         }
       }
     }
+    startRotors(angle,reach,damage,evolved,owner=this){
+      this.fields.push({k:"rotors",ally:owner!==this,x:owner.x,y:owner.y,a:angle,r:reach,damage,evolved,life:.56,max:.56,ticks:0});
+      this.events.add("rotors");
+    }
+    updateRotors(f,targets){
+      const owner=f.ally?this.secondAlly:this;
+      if(!owner){f.life=0;return}
+      f.x=owner.x;f.y=owner.y;
+      const c=Math.cos(f.a),s=Math.sin(f.a),r=f.r;
+      while(f.ticks<2&&f.max-f.life>=f.ticks*.28){
+        for(const e of targets){
+          if(e.hp<=0)continue;
+          const dx=e.x-f.x,dy=e.y-f.y,forward=dx*c+dy*s,lateral=dy*c-dx*s;
+          const depth=f.evolved?Math.abs(forward):forward;
+          if((depth-r*.48)**2+(Math.abs(lateral)-r*.32)**2<(r*.58+e.r)**2)
+            this.damage(e,f.damage,Math.atan2(dy,dx),0,"rotors");
+        }
+        f.ticks++;
+      }
+    }
+    channelLightning(rank){
+      const lv=combatTier(rank),reach=150+lv*14,angle=this.facing;
+      const channel=this.lightningChannel||{ticks:0,locks:[]};
+      const count=lv===5?2:1,c=Math.cos(angle),s=Math.sin(angle);
+      const locks=[];
+      for(let i=0;i<count;i++){
+        const previous=channel.locks[i];
+        let target=null,best=Infinity;
+        for(const e of this.enemies){
+          if(e.hp<=0||locks.some(lock=>lock.id===e.id))continue;
+          const dx=e.x-this.x,dy=e.y-this.y,d=dx*dx+dy*dy;
+          if(d>reach*reach||(d>78*78&&dx*c+dy*s<Math.sqrt(d)*.42))continue;
+          if(e.id===previous?.id){target=e;break}
+          if(d<best){target=e;best=d}
+        }
+        if(!target)continue;
+        const charge=target.id===previous?.id?Math.min(3,previous.charge+1):0;
+        locks.push({id:target.id,charge});
+        this.fx.push({k:"lightning",x:this.x,y:this.y-5,tx:target.x,ty:target.y-4,charge,side:i,tick:channel.ticks,life:.2});
+        this.damage(target,lightningPulseDamage(rank)*this.might*(1+charge*.2),angle,0,"lightning");
+      }
+      if(!channel.ticks&&!locks.length){this.timer.lightning=.12;return}
+      if(!channel.ticks)this.events.add("lightning");
+      channel.locks=locks;channel.ticks++;
+      const finished=channel.ticks>=(lv>=3?5:4)||!locks.length;
+      this.lightningChannel=finished?null:channel;
+      const recovery=locks.length?1.14:.45;
+      this.timer.lightning=finished?recovery*(1-(this.gear.cell||0)*.08):.15;
+    }
     fire(k,rank){
+      if(k==="lightning"){this.channelLightning(rank);return}
       const lv=combatTier(rank);
       if(k==="echo"){this.updateSquad(0,rank);return}
       if(disciplines.includes(k)){this.castDiscipline(k,lv);return}
@@ -1138,7 +1207,11 @@ const Galaxy = (() => {
       if(!near){if(throwing)this.timer[k]=.12;return}
       const a=Math.atan2(near.y-this.y,near.x-this.x);
       const power=rankPower(this.gear[k])*this.might*(this.pilot===0?1.2:this.pilot===6&&k==="caster"?1.25:this.pilot===8&&k==="siphon"?1.3:1);
-      if(k==="twins"){
+      if(k==="rotors"){
+        const reach=this.areaRadius(83+lv*12);
+        if(dist>reach+near.r){this.timer[k]=.12;return}
+        this.startRotors(a,reach,(20+lv*5)*power,evolved);
+      }else if(k==="twins"){
         const reach=this.areaRadius(100+lv*13);
         if(dist>reach+near.r)return;
         this.crossBlades(this,a,reach,dist,(17+lv*4)*power,targets,evolved);
@@ -1152,6 +1225,7 @@ const Galaxy = (() => {
           let closest=(84+lv*9)*this.size;target=null;
           for(const e of targets){const d=Math.hypot(e.x-x,e.y-y);if(e.hp>0&&!visited.has(e)&&d<closest){closest=d;target=e}}
         }
+        if(evolved&&last)this.fx.push({k:"ionNova",x:last.x,y:last.y,r:34,life:.32});
         if(last&&this.fx.length<65)this.fx.push({k:"damage",chain:true,x:last.x,y:last.y-last.r-5,amount:total,life:.46});
       }else if(k==="siphon"||k==="cryo"){
         const drain=k==="siphon",r=this.areaRadius((drain?81:57)+(lv-1)*18+(evolved?40:0)),arc=drain||evolved?Math.PI:.88+(lv-1)*.18;
@@ -1210,7 +1284,7 @@ const Galaxy = (() => {
         if(k==="bolt"||k==="caster")this.fx.push({k:"muzzle",weapon:k,x:this.x,y:this.y,a,r:18,life:.14});
       }
       if(k!=="thermal"&&k!=="remote"&&k!=="twins")this.events.add(k);
-      this.timer[k]=({twins:.84,saber:.94,pulse:1.55,bolt:.64,throw:1.02,thermal:2.15,caster:1.25,remote:3.1,arc:1.65,cryo:1.75,siphon:.88}[k])*(1-lv*.06)*(1-(this.gear.cell||0)*.08)*(this.pilot===2?.85:this.pilot===5&&k==="thermal"?.8:1);
+      this.timer[k]=({rotors:evolved?1.38:1.12,twins:.84,saber:.94,pulse:1.55,bolt:.64,throw:1.02,thermal:2.15,caster:1.25,remote:3.1,arc:1.65,cryo:1.75,siphon:.88}[k])*(1-lv*.06)*(1-(this.gear.cell||0)*.08)*(this.pilot===2?.85:this.pilot===5&&k==="thermal"?.8:1);
     }
     step(dt,mx=0,my=0){
       if(this.mode!=="play")return;
@@ -1255,7 +1329,7 @@ const Galaxy = (() => {
       const milestone=miniTimes.findIndex(t=>previousTime<t&&this.t>=t);
       if(!this.training&&milestone>=0){for(let i=0;i<2;i++)this.spawnMiniboss(milestone)}
       if(!this.training&&Math.floor(previousTime/30)<Math.floor(this.t/30)&&this.t<=duration)this.earnCredits(18);
-      this.updateRescue();if(!this.training)this.updateSupport(dt);this.updateFields(dt);
+      this.updateRescue();if(this.secondRescue)this.updateRescue(this.secondRescue);if(!this.training)this.updateSupport(dt);this.updateFields(dt);
       if(this.mode==="won")return;
       for(const e of this.enemies){
         if(e.hp<=0)continue;
@@ -1274,8 +1348,9 @@ const Galaxy = (() => {
           const damage=e.gripDamage;e.gripDamage=0;this.damage(e,damage,Math.atan2(e.y-this.y,e.x-this.x),0,"choke");
           if(e.hp<=0)continue;
         }
-        if(e.guard&&(d>360||Math.hypot(e.x-this.rescue.x,e.y-this.rescue.y)>235)){
-          const rx=this.rescue.x-e.x,ry=this.rescue.y-e.y,len=Math.hypot(rx,ry);
+        const camp=e.guard&&(e.guardPilot===11?this.secondRescue:this.rescue);
+        if(camp&&(d>360||Math.hypot(e.x-camp.x,e.y-camp.y)>235)){
+          const rx=camp.x-e.x,ry=camp.y-e.y,len=Math.hypot(rx,ry);
           if(len>25){if(Math.abs(rx)>1)e.facingLeft=rx<0;const move=Math.min(len,e.speed*dt);e.x+=rx/len*move;e.y+=ry/len*move;this.resolveTerrain(e,e.r*.7)}
           continue;
         }
@@ -1403,6 +1478,6 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {rareSupplies,bomberLanes,bomberPosition,seismicRadius,combatTier,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
+  return {rareSupplies,bomberLanes,bomberPosition,seismicRadius,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
 })();
 if(typeof module!=="undefined")module.exports=Galaxy;

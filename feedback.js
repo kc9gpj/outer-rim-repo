@@ -7,7 +7,7 @@ const CombatAudio=(()=>{
     shatter:["noise",1,1,.12,.055,5400],
     splat:["noise",1,1,.12,.095,820],scrap:["triangle",860,112,.11,.055,2500],
     cache:["noise",1,1,.16,.11,2700],supply:["triangle",490,760,.21,.075,3200],
-    arc:["sawtooth",620,101,.16,.075,3200],cryo:["noise",1,1,.32,.073,4600],siphon:["sine",230,68,.3,.10,1800],
+    lightning:["sawtooth",185,82,.34,.046,1750],arc:["sawtooth",620,101,.16,.075,3200],cryo:["noise",1,1,.32,.073,4600],siphon:["sine",230,68,.3,.10,1800],
     saber:["sawtooth",240,52,.24,.043,1800],throw:["triangle",620,90,.24,.08,2600],
     bolt:["square",1050,78,.11,.06,2300],caster:["sawtooth",440,51,.19,.09,1500],
     pulse:["sine",156,36,.34,.18,1600],remote:["sine",830,1280,.13,.055,2600],
@@ -39,7 +39,9 @@ const CombatAudio=(()=>{
     {name:"Leia",pitch:183,tract:1.08,rasp:.06,lines:["ahm","eh","aik"]},
     {name:"Chewbacca",pitch:76,tract:.76,rasp:.65,lines:["wou","rau","urr"]},
     {name:"Plo",pitch:96,tract:.84,rasp:.28,radio:true,lines:["hom","ruh","oum"]},
-    {name:"Vader",pitch:67,tract:.72,rasp:.32,lines:["hum","ogh","haa"]}
+    {name:"Vader",pitch:67,tract:.72,rasp:.32,lines:["hum","ogh","haa"]},
+    null,null,
+    {name:"Grievous",pitch:78,tract:.78,rasp:.48,radio:true,lines:["hom","ruh","oum"]}
   ];
   const vowels={a:[800,1350],e:[570,1940],i:[300,2220],o:[480,900],u:[340,770],m:[235,1020],h:[610,1430],y:[350,2020],w:[280,690],r:[470,1150],g:[390,1060],t:[370,1800],k:[440,1610]};
   const lastReaction=[];
@@ -90,7 +92,7 @@ const CombatAudio=(()=>{
     voice(audio,"sine",pitch*1.006,pitch,length,volume,6000,delay);
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
-  const clips={},alias={cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",choke:"grip-jka",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
+  const clips={},alias={rotors:"saber",cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",choke:"grip-jka",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
     seismic:.95,tiebomber:.55,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
     saber:.5,throw:.5,caster:.5,parry:.5,choke:.42,deflect:.55,
     cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
@@ -104,7 +106,9 @@ const CombatAudio=(()=>{
     {clips:["hurt-leia-1","hurt-leia-2","hurt-leia-3"],rate:1.03},
     {clips:["hurt-chewie-1","hurt-chewie-2","hurt-chewie-3"],rate:.95},
     {clips:["hurt-plo-1","hurt-plo-2","hurt-plo-3"],rate:.86},
-    {clips:["hurt-vader-1","hurt-vader-2","hurt-vader-3"],rate:1}
+    {clips:["hurt-vader-1","hurt-vader-2","hurt-vader-3"],rate:1},
+    null,null,
+    {clips:["enemy-droid-1","enemy-droid-2","enemy-droid-3"],rate:.86}
   ];
   const enemyTakes={seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
   const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
@@ -302,6 +306,20 @@ const CombatArt=(()=>{
           const core=4+22*(1-progress)**3;
           g.fillStyle="#beefff";g.beginPath();g.ellipse(0,0,core,core*.32,0,0,Math.PI*2);g.fill();
         }
+      }
+    }else if(f.k==="rotors"){
+      g.rotate(f.a);
+      const phase=reduce?.7:(1-remaining)*Math.PI*4;
+      for(const front of (f.evolved?[1,-1]:[1]))for(const side of [-1,1]){
+        const x=front*f.r*.48,y=side*f.r*.32,blade=f.r*.58;
+        const tint=side*front<0?"#7aff9d":"#72b9ff";
+        const elbow=x*.46,hinge=y*.68-side*4;
+        line(g,0,side*3,elbow,hinge,"#697370",3.4);
+        line(g,elbow,hinge,x,y,"#b9bbab",2.6);
+        g.save();g.translate(x,y);g.rotate(phase*side+front*.65);
+        g.lineWidth=reduce?2:5;g.strokeStyle=tint+"79";g.beginPath();g.arc(0,0,blade,-1.8,0);g.stroke();
+        line(g,0,0,blade,0,tint,4);line(g,2,0,blade,0,"#efffff",1.6);
+        line(g,-5,0,1,0,"#72838a",3);g.restore();
       }
     }else if(f.k==="orbital"){
       if(f.aimed){
@@ -669,6 +687,29 @@ const CombatArt=(()=>{
       }
       line(g,0,0,f.tx-f.x,f.ty-f.y,tint,3.8);
       line(g,0,0,f.tx-f.x,f.ty-f.y,"#fff7e4",1.4);
+    }else if(f.k==="lightning"){
+      const dx=f.tx-f.x,dy=f.ty-f.y,len=Math.hypot(dx,dy)||1;
+      const phase=reduce?0:f.tick*2+age*5;
+      g.globalAlpha=Math.min(1,f.life*12);
+      for(let hand=0;hand<2;hand++){
+        g.beginPath();g.moveTo(hand?5:-4,-1);
+        for(let j=1;j<10;j++){
+          const t=j/10,bend=Math.sin(Math.PI*t)*((hand?6:-6)+Math.sin(j*3.7+phase+hand)*6);
+          g.lineTo(dx*t-dy/len*bend,dy*t+dx/len*bend);
+        }
+        g.lineTo(dx,dy);
+        for(const [width,color] of [[6+f.charge,"#2166e96e"],[2.8,"#5bbaff"],[1,"#e8ffff"]]){
+          g.lineWidth=width;g.strokeStyle=color;g.stroke();
+        }
+      }
+      flare(g,dx,dy,5+f.charge*2,true);
+    }else if(f.k==="ionNova"){
+      const r=f.r*(reduce?.65:.25+age);
+      g.globalAlpha=p;g.strokeStyle="#f8abff";g.lineWidth=2;
+      for(let i=0;i<3;i++){
+        g.beginPath();g.ellipse(0,0,r,r*.36,i*Math.PI/3,0,Math.PI*2);g.stroke();
+      }
+      facets(g,8,r*.54,r*1.2,2,age,"#e2b1ff");flare(g,0,0,8+p*12,true);
     }else if(f.k==="arc"){
       const dx=f.tx-f.x,dy=f.ty-f.y,length=Math.hypot(dx,dy)||1,phase=reduce?0:Math.floor(age*5);
       g.globalAlpha=Math.min(1,p*2);g.lineJoin="bevel";
@@ -681,6 +722,9 @@ const CombatArt=(()=>{
           if(j===4){g.lineTo(x+dx*.09-dy*.13,y+dy*.09+dx*.13);g.moveTo(x,y)}
         }
         g.lineTo(dx,dy);g.strokeStyle=tint;g.lineWidth=width;g.stroke();
+      }
+      if(f.r===5){
+        const u=reduce?.5:Math.min(1,1-f.life/.24);flare(g,dx*u,dy*u,6,true);
       }
       if(f.r===5)for(const sign of [-1,1]){
         const x=dx*.48-sign*dy*.24,y=dy*.48+sign*dx*.24;

@@ -56,7 +56,7 @@ function closeShop(){
 $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
-const rosterOrder=[0,1,9,2,3,4,5,6,7,8];
+const rosterOrder=[0,1,9,2,3,4,5,6,7,8,10,11];
 function select(){
   shop();
   $("fast-mode").checked=profile.fast;
@@ -66,7 +66,7 @@ function select(){
   $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);b.disabled=!!hint;b.querySelector(".role").textContent=hint||pilots[i].role});
   [...$("sectors").children].forEach((b,i)=>{b.disabled=i>profile.sector;b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?(profile.fast?"12:30":"25:00")+" on "+worlds[i-1][0]:"";b.title=b.disabled?"Unlock by surviving "+(profile.fast?"12½":"25")+" minutes on "+worlds[i-1][0]:worlds[i][0]});
-  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss pairs bring chests at "+(profile.fast?"2:30, 5:00, 7:30, 10:00 and 12:30":"5, 10, 15, 20 and 25 minutes")+". Survive "+(profile.fast?"12:30":"25:00")+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat both sector bosses"+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(profile.wins.includes(world)?" Sector cleared.":"");
+  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss pairs bring chests at "+(profile.fast?"2:30, 5:00, 7:30, 10:00 and 12:30":"5, 10, 15, 20 and 25 minutes")+". Survive "+(profile.fast?"12:30":"25:00")+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat both sector bosses"+". "+(profile.recruits.includes(world+4)?"": "Follow the rescue signal to "+pilots[world+4].name+".")+(world===3&&!profile.recruits.includes(11)?" Grievous has a separate rescue signal to the northeast.":"")+(profile.wins.includes(world)?" Sector cleared.":"");
   $("continue").hidden=!savedMission;
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+timer(savedMission.t/(savedMission.fast?2:1))+(savedMission.fast?" · FAST":"");
 }
@@ -109,7 +109,7 @@ function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();Se
     run.equip(Campaign.bank().ranks);
   }
   if(!testing)run.seedFieldUpgrades();
-  if(!testing&&!restored&&!profile.recruits.includes(world+4))run.beginRescue();checkpointAt=run.t;finished=false;screen="";carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
+  if(!testing)run.beginRescue(profile.recruits);checkpointAt=run.t;finished=false;screen="";carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
   if(old&&(!window.confirm("Bank "+Math.floor(old.credits)+" Galactic Credits and replace your saved mission?")||!Campaign.settle(old)))return;
   start()};
@@ -120,7 +120,7 @@ function syncCampaign(force=false){
   if(run.t>=Galaxy.duration&&profile.sector===world&&world+1<worlds.length){
     profile.sector++;run.notice=worlds[world][2]+" and "+Galaxy.minibosses[world][4][0]+" inbound · "+worlds[world+1][0]+" unlocked";run.messageUntil=run.t+5;changed=true;
   }
-  if(run.rescue?.state==="rescued"&&!profile.recruits.includes(run.rescue.pilot)){profile.recruits.push(run.rescue.pilot);changed=true}
+  for(const camp of [run.rescue,run.secondRescue])if(camp?.state==="rescued"&&!profile.recruits.includes(camp.pilot)){profile.recruits.push(camp.pilot);changed=true}
   if(run.mode==="won"&&!profile.wins.includes(world)){profile.wins.push(world);changed=true}
   if(changed)Campaign.saveProfile(profile);
   if(run.mode==="lost"||run.mode==="won"){if(!Campaign.settle(run))return;finished=true;Campaign.clear();savedMission=null;return}
@@ -282,8 +282,8 @@ function dialog(){
           detail+=" Next miniboss: "+percent(lv)+" → "+percent(run.nextRank(k))+" chance of 3+ rewards.";
         }
       }
-      const stat={twins:["Damage per blade",17,4],choke:["Damage",36,14],cleave:["Damage",22,10],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",22,6],arc:["Damage",17,4],siphon:["Damage",16,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",20,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",16,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
-      const preview=rank=>k==="fault"?Number(Galaxy.forcePushDamage(run.pilot,rank).toFixed(1)):Number(((stat[1]+(weapon&&k!=="echo"?Galaxy.combatTier(rank):rank)*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,Galaxy.combatTier(rank))).toFixed(1));
+      const stat={rotors:["Damage per pass",20,5],lightning:["Damage per pulse",15,3],twins:["Damage per blade",17,4],choke:["Damage",36,14],cleave:["Damage",22,10],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",22,6],arc:["Damage",17,4],siphon:["Damage",16,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",20,5],throw:["Damage",11,5],remote:["Damage",11,5],caster:["Damage",16,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
+      const preview=rank=>k==="lightning"?Number(Galaxy.lightningPulseDamage(rank).toFixed(1)):k==="fault"?Number(Galaxy.forcePushDamage(run.pilot,rank).toFixed(1)):Number(((stat[1]+(weapon&&k!=="echo"?Galaxy.combatTier(rank):rank)*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,Galaxy.combatTier(rank))).toFixed(1));
       if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(run.nextRank(k))+".";
       const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Level-up reward';
       return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
@@ -477,7 +477,7 @@ function drawMinimap(){
   for(const d of run.drops)if(d.v<=0)pin(d,d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":"·");
   if(!run.landmark.claimed)pin(Galaxy.landmarks[run.world],"#83cafa","◇");
   if(run.supply)pin(run.supply,"#ffd178","▣");
-  if(run.rescue&&run.rescue.state!=="rescued")pin(run.rescue,"#94ffb9","R");
+  for(const camp of [run.rescue,run.secondRescue])if(camp&&camp.state!=="rescued")pin(camp,"#94ffb9","R");
   g.rotate(run.facing);Art.poly(g,"#ffffff",[5,0,-3,-3,-2,0,-3,3]);g.restore();
 }
 function draw(){
@@ -489,19 +489,19 @@ function draw(){
     g.textAlign="center";g.fillStyle="#fff0be";g.font="bold 12px monospace";g.fillText("Supply · "+Math.ceil((pod.until-run.t)/(run.fast?2:1))+"s",pod.x,pod.y-18);g.restore();
   }
   for(const trooper of run.squad||[])Art.hero(g,3,trooper.x,trooper.y,.78,true,trooper,reducedMotion);
-  if(run.ally){
-    const ally=run.ally,strike=Math.max(0,(ally.attackUntil||0)-run.t)/.26;
+  for(const ally of [run.ally,run.secondAlly])if(ally){
+    const strike=Math.max(0,(ally.attackUntil||0)-run.t)/.26;
     const lean=reducedMotion?0:Math.sin(Math.PI*Math.min(1,strike));
     g.save();g.translate(ally.x+Math.cos(ally.facing||0)*lean*5,ally.y);
     g.rotate((ally.walkLeft?-1:1)*lean*.15);
-    Art.hero(g,ally.pilot,0,0,1,!(ally.pilot===4&&strike>0),ally,reducedMotion);g.restore();
+    Art.hero(g,ally.pilot,0,0,1,!([4,11].includes(ally.pilot)&&strike>0),ally,reducedMotion);g.restore();
   }
-  const camp=run.rescue;
-  if(camp&&camp.state!=="rescued"){
+  const camps=[run.rescue,run.secondRescue];
+  for(const camp of camps)if(camp&&camp.state!=="rescued"){
     const free=camp.state==="clear";
     g.save();g.strokeStyle=free?"#85ffce":"#f6b973";g.lineWidth=3;g.beginPath();g.arc(camp.x,camp.y,33,0,Math.PI*2);g.stroke();
     Art.hero(g,camp.pilot,camp.x,camp.y,1.1,false);g.textAlign="center";g.fillStyle="#fff";g.font="bold 12px monospace";
-    g.fillText(free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&e.hp>0).length,camp.x,camp.y-36);g.restore();
+    g.fillText(free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&(e.guardPilot??4+world)===camp.pilot&&e.hp>0).length,camp.x,camp.y-36);g.restore();
   }
   for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
@@ -631,7 +631,7 @@ function draw(){
   g.beginPath();g.ellipse(run.x,run.y+11,16,6,0,0,Math.PI*2);g.fill();g.stroke();
   g.save();
   if(run.inv>0)g.globalAlpha=.82;
-  const armed=!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||(f.k==="twins"&&!f.ally)||f.k==="muzzle");
+  const armed=!(pilot===11&&run.fields.some(f=>f.k==="rotors"))&&!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||(f.k==="twins"&&!f.ally)||f.k==="muzzle");
   if(run.hurtGlow>.16){
     const h=hitPortrait.getContext("2d");
     h.save();h.clearRect(0,0,192,192);h.setTransform(2,0,0,2,96,112);
@@ -681,7 +681,7 @@ function draw(){
     g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
   }
   if(run.supply)marker(run.supply,"Supply pod","#efb35c",14);
-  if(camp&&camp.state!=="rescued")marker(camp,pilots[camp.pilot].name,"#8fffe1",0);
+  for(const camp of camps)if(camp&&camp.state!=="rescued")marker(camp,pilots[camp.pilot].name,"#8fffe1",0);
   if(nearestChest)marker(nearestChest,"Chest","#ffcc70",32);
   const boss=run.enemies.find(e=>e.rank===2)||run.enemies.find(e=>e.mini!==undefined);
   if(boss){
