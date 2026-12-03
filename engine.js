@@ -481,6 +481,10 @@ const Galaxy = (() => {
         else if(formation==="wall")angle+=Math.atan((fraction-.5)*2.3);
         else angle=this.random()*tau;
         const role=phase.roles[(i+offset)%phase.roles.length];
+        if(this.world===1&&role===1){
+          this.skipNextWampa=!this.skipNextWampa;
+          if(this.skipNextWampa)continue;
+        }
         this.spawn(role,0,angle);
         const e=this.enemies[this.enemies.length-1];
         if(intercept){
@@ -1198,7 +1202,7 @@ const Galaxy = (() => {
         const regroup=intercept?2.6:this.waveNumber%8===0?1.9:1;
         this.spawnAt=this.t+(phase.interval-this.world*.04)*regroup*(this.boss?(this.fast?3:2):1)/this.threat;
       }
-      if(this.t>=this.nextElite&&this.t<duration){for(let i=0;i<2;i++)this.spawn(1,1);this.nextElite+=180}
+      if(this.t>=this.nextElite&&this.t<duration){for(let i=0;i<(this.world===1?1:2);i++)this.spawn(1,1);this.nextElite+=180}
       if(!this.training&&this.t>=duration&&!this.boss){for(let i=0;i<2;i++)this.spawn(2,2);this.boss=true;this.notice=worlds[this.world][2]+" inbound";this.messageUntil=this.t+5}
       const milestone=miniTimes.findIndex(t=>previousTime<t&&this.t>=t);
       if(!this.training&&milestone>=0){for(let i=0;i<2;i++)this.spawnMiniboss(milestone)}
