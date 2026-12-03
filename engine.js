@@ -618,7 +618,7 @@ const Galaxy = (() => {
           const lane=wide?(e.fired-1)*28:0;
           fire(e.lock+(walker?(e.fired-1)*.07:0),lane,walker);e.fired++;
         }
-        if(e.fired===count)finish(boss?5.5:4.2);
+        if(e.fired===count)finish(probe?4.7:boss?5.5:4.2);
       }
       return true;
     }
@@ -641,7 +641,7 @@ const Galaxy = (() => {
         if(this.t>=e.nextAttack){
           this.hazards.push({k:"bolt",x:e.x,y:e.y,shooter:e.id,deflectable:true,cover:true,vx:dx/d*189,vy:dy/d*189,age:0,limit:2.4});
           this.events.add("enemyBolt");
-          e.nextAttack=this.t+3.7+Math.max(0,1-this.t/360)*1.8;
+          e.nextAttack=this.t+(this.world===1?4.1:3.7)+Math.max(0,1-this.t/360)*1.8;
         }
       }else if(this.world===2){
         side=e.id%2===0?.5:-.5;
@@ -934,7 +934,7 @@ const Galaxy = (() => {
       }
     }
     updateStrike(f,targets){
-      const age=f.max-f.life;
+      const age=f.max-f.life,bombRadius=110;
       if(f.k==="superlaser"){f.x=this.x;f.y=this.y}
       const pulses=f.k==="superlaser"?12:f.k==="ywing"?4:1;
       const interval=f.k==="superlaser"?.25:f.k==="ywing"?.48:1;
@@ -942,15 +942,15 @@ const Galaxy = (() => {
       while(f.ticks<pulses&&age+.00001>=delay+f.ticks*interval){
         const bombX=f.x+f.r*(-.6+.4*f.ticks);
         if(f.k==="ywing"){
-          for(const lane of [-1,1])this.fx.push({k:"blast",x:bombX,y:f.y+lane*46,r:83,life:.32});
+          for(const lane of [-1,1])this.fx.push({k:"blast",x:bombX,y:f.y+lane*46,r:bombRadius,life:.32});
           this.events.add("proton-impact");
         }else if(f.k==="seismic"){this.events.add("seismic");this.shake=4}
         for(const e of targets){
           if(e.hp<=0)continue;
           const dx=e.x-f.x,dy=e.y-f.y;
           const hit=f.k==="seismic"?Math.hypot(dx,dy)<340+e.r:f.k==="superlaser"?Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r:
-            Math.hypot(e.x-bombX,Math.abs(dy)-46)<83+e.r;
-          if(hit)this.damage(e,(f.k==="seismic"?260:f.k==="ywing"?130:192)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
+            Math.hypot(e.x-bombX,Math.abs(dy)-46)<bombRadius+e.r;
+          if(hit)this.damage(e,(f.k==="seismic"?260:f.k==="ywing"?195:192)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
         }
         f.ticks++;
       }
