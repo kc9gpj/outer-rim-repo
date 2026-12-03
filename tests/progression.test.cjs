@@ -1,10 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Run, pilots } = require("../engine.js");
+const { Run } = require("../engine.js");
 
 test("a purchased passive grants all its ranks on draft and then enables evolution", () => {
   const run = new Run(3);
   run.equip({ core: 3 });
+  const startingHp = run.maxHp;
   run.gear.bolt = 6;
   run.t = 480;
 
@@ -13,7 +14,7 @@ test("a purchased passive grants all its ranks on draft and then enables evoluti
   assert.equal(run.slotCount(false), 0);
   run.upgrade("core");
   assert.equal(run.gear.core, 4);
-  assert.equal(run.maxHp, pilots[3].hp + 72);
+  assert.equal(run.maxHp, startingHp + 72);
   assert.equal(run.slotCount(false), 1);
   assert.equal(run.chest(false, true), "bolt");
   assert.equal(run.gear.bolt, 7);
@@ -46,16 +47,12 @@ test("a completed loadout can refresh a timed weapon boost without stacking it",
   assert.equal(run.might, base);
 });
 
-test("the final miniboss pair arrives two mission minutes before the sector bosses", () => {
+test("the final miniboss pair arrives with the sector bosses", () => {
   const run = new Run();
-  run.t = 1379.99;
-  run.step(.02);
-  assert.equal(run.enemies.filter(e => e.mini === 4).length, 2);
-  run.enemies = [];
   run.t = 1499.99;
   run.step(.02);
+  assert.equal(run.enemies.filter(e => e.mini === 4).length, 2);
   assert.equal(run.enemies.filter(e => e.rank === 2).length, 2);
-  assert.equal(run.enemies.filter(e => e.mini !== undefined).length, 0);
 });
 
 test("heavy damage gets through armor and pauses passive regeneration", () => {

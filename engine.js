@@ -95,7 +95,7 @@ const Galaxy = (() => {
     echo:["A second trooper joins the formation.","Add a third blaster to the squad.","A fourth trooper covers the rear."],
     fault:["A broken mark also damages nearby enemies.","The mark lasts longer and deals more damage.","Breaking the mark throws surrounding enemies backward."]
   };
-  const tau=Math.PI*2, duration=25*60, miniTimes=[300,600,900,1200,1380];
+  const tau=Math.PI*2, duration=25*60, swarmLimit=720, miniTimes=[300,600,900,1200,1500];
   const minibosses=[
     [
       ["Tusken Sharpshooter",1,"rifle","mines"],["Scrapjaw Loader",2,"ram","broadside"],["Dune Packmother",0,"summon","ram"],["Salvage Welder Droid",2,"cross","sweep"],["Sand Clan Warlord",1,"broadside","ring"]
@@ -320,15 +320,14 @@ const Galaxy = (() => {
     get sustain(){return 1+(this.gear.prism||0)*.08+(this.gear.stasis||0)*.25+(this.gear.holocron||0)*.08}
     equip(perks){
       this.perks={...perks};
-      this.startingPower=1;
-      this.maxHp=pilots[this.pilot].hp+(perks.hull||0)*12;
+      this.startingPower=.82;
+      this.maxHp=Math.round(pilots[this.pilot].hp*.76)+(perks.hull||0)*12;
       this.hp=this.maxHp;
       this.lastUpgrade=null;
     }
     get might(){return (this.t<this.overchargeUntil?1.2:1)*((this.startingPower??1)*(1+(this.perks?.power||0)*.12)+(this.gear.lens||0)*.14+(this.gear.holocron||0)*.08)}
     get extraShots(){return (this.perks?.volley||0)+(this.gear.splitter||0)+Math.ceil((this.gear.badge||0)/2)}
     get threat(){return 1+(this.gear.seal||0)*.08+(this.gear.cipher||0)*.08+(this.gear.beacon||0)*.12+(this.gear.holocron>=3?.25:0)}
-    get enemyLimit(){return this.halfW&&this.halfH?Math.round(Math.min(540,Math.max(220,4*this.halfW*this.halfH/1800))):540}
     get areaLimit(){return Math.min(160,(Math.min(this.halfW,this.halfH)||240)*.68)}
     areaRadius(base){
       const radius=base*this.size,limit=this.areaLimit,knee=limit*.65;
@@ -367,8 +366,7 @@ const Galaxy = (() => {
       const w=this.world,minutes=Math.min(25,this.t/60);
       const hp=rank===2?8500+700*w:rank===1?135+22*w+minutes*22:10+role*4+w*1.6+minutes*2+Math.max(0,minutes-12)**1.5*1.45;
       const threat=this.threat;
-      const healthScale=rank===2?4.5:1.7+Math.min(1,minutes/12)*3.3+Math.min(1,Math.max(0,minutes-7)/8);
-      const maxHp=hp*threat*(this.training?1:healthScale);
+      const maxHp=hp*threat*(this.training?1:6);
       this.enemies.push({id:++this.serial,x:pos.x,y:pos.y,role,rank,hp:maxHp,kx:0,ky:0,nextAttack:this.t+2+this.random()*2,dash:0,maxHp,hit:0,phase:this.random()*tau,speed:threat*((rank===2?69:rank===1?78:[63,48,80][role])+w*3+minutes*1.15),r:radius});
     }
     spawnMiniboss(index){
@@ -376,7 +374,7 @@ const Galaxy = (() => {
       this.spawn(role,1,undefined,Math.round((21+index)*1.35));
       const e=this.enemies.at(-1);
       e.speed*=1.15;e.mini=index;e.casts=0;e.maxHp=Math.round(e.maxHp*(2.78+index*.18));e.hp=e.maxHp;
-      this.notice=name+" inbound · "+(index===4?"Sector finale":"Defeat for an upgrade chest");this.messageUntil=this.t+5;
+      this.notice=(index===4?worlds[this.world][2]+" and "+name:name)+" inbound · "+(index===4?"Sector finale":"Defeat for an upgrade chest");this.messageUntil=this.t+5;
     }
     advanceRush(e,dt,wampa){
       if(e.windup>0){
@@ -430,7 +428,7 @@ const Galaxy = (() => {
         case "mines":for(let i=-1;i<=1;i++)strike(this.x+c*i*62,this.y+s*i*62,30,(i+1)*.22);break;
         case "ambush":for(let i=0;i<5;i++)strike(this.x+Math.cos(a+i*tau/5)*55,this.y+Math.sin(a+i*tau/5)*55,23);
           strike(this.x,this.y,28,.65);break;
-        case "summon":for(let i=0;i<6&&this.enemies.length<this.enemyLimit;i++){
+        case "summon":for(let i=0;i<6&&this.enemies.length<swarmLimit;i++){
           this.spawn(e.role);const add=this.enemies.at(-1),angle=a+i*tau/6;
           add.x=e.x+Math.cos(angle)*32;add.y=e.y+Math.sin(angle)*32;this.resolveTerrain(add,add.r);
         }break;
@@ -442,9 +440,7 @@ const Galaxy = (() => {
       const center=intercept?this.facing:flank*tau;
       const pattern=phase.patterns[this.waveNumber%phase.patterns.length];
       const formation=pattern==="sector"?["column","fan","pincer","ring","scatter"][this.world]:pattern;
-      const waveSize=phase.count+Math.round((this.threat-1)*6)+(this.gear.lure||0);
-      const groupSize=this.boss?3:5+3*Math.min(1,this.t/360);
-      const count=Math.min(this.enemyLimit-this.enemies.length,Math.ceil(groupSize*(this.fast?1.25:1)*waveSize));
+      const count=Math.min(swarmLimit-this.enemies.length,8*(this.fast?2:1)*(phase.count+Math.round((this.threat-1)*6)+(this.gear.lure||0)));
       const crossfire=!intercept&&this.t>=120&&this.waveNumber%3===1&&["column","fan","wall"].includes(formation);
       const offset=Math.floor(this.random()*phase.roles.length);
       const forwardX=Math.cos(center),forwardY=Math.sin(center);
@@ -456,14 +452,6 @@ const Galaxy = (() => {
           if(e.hp>0&&dx*forwardX+dy*forwardY>0&&dx*dx+dy*dy<600*600)balance+=Math.sign(dy*forwardX-dx*forwardY);
         }
         if(balance)side=-Math.sign(balance);
-      }
-      if(!this.training&&!this.boss&&this.t>=690&&this.waveNumber%8===7&&this.t>=(this.nextBarrage||0)){
-        this.nextBarrage=this.t+18;
-        const dx=Math.cos(this.facing),dy=Math.sin(this.facing);
-        const radius=Math.min(62,(this.halfH||240)*.24);
-        for(const lead of [0,this.walking?150:radius*2.5]){
-          this.hazards.push({k:"lava",x:this.x+dx*lead,y:this.y+dy*lead,r:radius,age:0,wait:this.fast?.4:0,limit:1.5,tint:sectorGlows[this.world]});
-        }
       }
       for(let i=0;i<count;i++){
         const fraction=count>1?i/(count-1):.5;
@@ -875,7 +863,7 @@ const Galaxy = (() => {
         const bounty=e.rank?8:this.kills<=40?2:this.kills<=250?.5:.05;
         this.earnCredits(bounty*(this.fast?.8:1),true);
         if(!this.training&&(e.mini!==undefined||this.kills%150===0))this.drops.push({kind:"credits",v:0,x:e.x-12,y:e.y+6});
-        const crystalScale=e.rank?1:this.fast?.45:.5;
+        const crystalScale=e.rank?1:this.fast?.25:.5;
         if(this.gear.luck&&this.random()<this.gear.luck*.12)this.drops.push({x:e.x+5,y:e.y-3,v:crystalScale});
         this.drops.push({x:e.x,y:e.y,v:e.rank?12:(e.role===1?2:1)*crystalScale});
         if(this.hp<this.maxHp*.78&&this.t>=this.bactaAt&&(e.rank||this.kills%7===0)){
@@ -1127,7 +1115,7 @@ const Galaxy = (() => {
         this.checkSurvival();if(this.mode==="lost")return;
       }
       const footX=this.x,footY=this.y;
-      if(mag){const s=pilots[this.pilot].speed*(patch?sectors[this.world].pace:1)*(1+(this.perks?.stride||0)*.05+(this.gear.boots||0)*.12-(this.gear.badge||0)*.05)*dt/Math.max(1,mag);this.x+=mx*s;this.y+=my*s;this.facing=Math.atan2(my,mx)}
+      if(mag){const s=pilots[this.pilot].speed*(this.fast?.9:1)*(patch?sectors[this.world].pace:1)*(1+(this.perks?.stride||0)*.05+(this.gear.boots||0)*.12-(this.gear.badge||0)*.05)*dt/Math.max(1,mag);this.x+=mx*s;this.y+=my*s;this.facing=Math.atan2(my,mx)}
       this.resolveTerrain(this,10);this.updateRegion();
       this.updateLandmark(mx,my,dt);
       const travelled=mag?Math.max(0,((this.x-footX)*mx+(this.y-footY)*my)/mag):0;
@@ -1142,13 +1130,13 @@ const Galaxy = (() => {
         this.phaseIndex++;this.waveNumber=0;
       }
       const phase=phases[this.phaseIndex];
-      if(this.t>=this.spawnAt&&this.enemies.length<this.enemyLimit){
+      if(this.t>=this.spawnAt&&this.enemies.length<swarmLimit){
         const intercept=this.swarm(phase);
         const regroup=intercept?2.6:this.waveNumber%8===0?1.9:1;
         this.spawnAt=this.t+(phase.interval-this.world*.04)*regroup*(this.boss?(this.fast?3:2):1)/this.threat;
       }
       if(this.t>=this.nextElite&&this.t<duration){for(let i=0;i<2;i++)this.spawn(1,1);this.nextElite+=180}
-      if(!this.training&&this.t>=duration&&!this.boss){for(let i=0;i<2;i++)this.spawn(2,2);this.boss=true;this.spawnAt=this.t+8;this.notice=worlds[this.world][2]+" inbound";this.messageUntil=this.t+5}
+      if(!this.training&&this.t>=duration&&!this.boss){for(let i=0;i<2;i++)this.spawn(2,2);this.boss=true;this.notice=worlds[this.world][2]+" inbound";this.messageUntil=this.t+5}
       const milestone=miniTimes.findIndex(t=>previousTime<t&&this.t>=t);
       if(!this.training&&milestone>=0){for(let i=0;i<2;i++)this.spawnMiniboss(milestone)}
       if(!this.training&&Math.floor(previousTime/30)<Math.floor(this.t/30)&&this.t<=duration)this.earnCredits(18);
