@@ -1219,7 +1219,7 @@ const Galaxy = (() => {
         if(Math.abs(dx)>1)e.facingLeft=dx<0;
         if(e.gripDamage){
           if(e.gripUntil>this.t){e.hit=Math.max(0,e.hit-dt);continue}
-          const damage=e.gripDamage;e.gripDamage=0;this.damage(e,damage,Math.atan2(e.y-this.y,e.x-this.x),0,"choke");this.events.add("crush");
+          const damage=e.gripDamage;e.gripDamage=0;this.damage(e,damage,Math.atan2(e.y-this.y,e.x-this.x),0,"choke");
           if(e.hp<=0)continue;
         }
         if(e.guard&&(d>360||Math.hypot(e.x-this.rescue.x,e.y-this.rescue.y)>235)){
