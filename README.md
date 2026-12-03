@@ -6,7 +6,7 @@ A single-player survival game across five planets. Survive 25 minutes to unlock 
 
 Levels continue after all available ranks are filled. Completed builds can choose a 20-second weapon overcharge, an ion stun, or a supply reward (Galactic Credits at full health and field bacta when injured). Weapons have six ranks and mission passives have four. From 8:00 Normal or 4:00 Fast, elite and miniboss chests evolve rank VI weapons with a matching passive. With five passive slots filled, return to the sector landmark and defeat its guards for one missing partner in a bonus slot.
 
-Tractor beacons drop from 5% of striped containers and pull loose XP crystals toward you. Striped containers have a 3% chance to drop rare support. Eligible elites and minibosses have a 9% chance. A seismic charge releases a delayed shockwave around the pickup point. Two Y-wings bomb parallel lanes across the field. The Death Star superlaser burns a narrow strip down the center of your screen for three mission seconds.
+Tractor beacons drop from 5% of striped containers and pull loose XP crystals toward you. Striped containers have a 3% chance to drop rare support. Eligible elites and minibosses have a 9% chance. A seismic charge releases a delayed shockwave around the pickup point. Two Y-wings bomb parallel lanes from west to east. Four TIE bombers sweep north to south in four lanes. The Death Star superlaser burns a narrow strip down the center of your screen for three mission seconds.
 
 ## Galactic Credits
 

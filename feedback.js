@@ -91,7 +91,7 @@ const CombatAudio=(()=>{
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
   const clips={},alias={cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",choke:"grip-jka",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
-    seismic:.95,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
+    seismic:.95,tiebomber:.55,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
     saber:.5,throw:.5,caster:.5,parry:.5,choke:.42,deflect:.55,
     cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
     revive:.6,scrap:.4,break:.4,shatter:.45
@@ -137,7 +137,7 @@ const CombatAudio=(()=>{
     const quoteOnly=id.startsWith("quote:");
     const quote=quoteOnly?id.slice(6):quotes[id];
     if(quote&&run&&!run.training&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)&&Math.random()<(quote==="wilhelm"?.005:.18)){
-      if(fire("quote-"+quote,.64)){
+      if(fire("quote-"+quote,.85)){
         (run.heardQuotes??=[]).push(quote);
         run.nextQuoteAt=run.t+120*(run.fast?2:1);
       }
@@ -222,6 +222,39 @@ const CombatArt=(()=>{
     g.lineCap="round";line(g,5,0,length,0,color+"45",10);line(g,5,0,length,0,color,5);line(g,5,0,length,0,"#fffcff",2);
     line(g,-6,0,5,0,"#293342",5);line(g,-5,-1,3,-1,"#c9d3db",2);line(g,3,-2,3,2,"#6c7885",2);
   }
+  function drawYwing(g){
+    for(const side of [-1,1]){
+      g.save();g.scale(1,side);
+      Art.poly(g,"#737c80",[3,3,-4,17,-10,17,-5,4]);
+      line(g,-32,17,-22,17,"#ffab6c",4);
+      for(const rail of [13,21])line(g,-28,rail,-2,rail,"#d0cec2",2);
+      line(g,-28,13,-28,21,"#818b90",3);
+      Art.poly(g,"#b3b7b4",[-9,13,6,13,11,16,11,18,6,21,-9,21]);
+      g.fillStyle="#cca342";g.fillRect(3,13,3,8);g.restore();
+    }
+    Art.poly(g,"#a1a09a",[-15,-4,7,-5,13,-3,13,3,7,5,-15,4]);
+    for(const y of [-2,2])line(g,-14,y,5,y,"#554c43",1.5);
+    for(const y of [-3,3])line(g,22,y,30,y,"#b9c5c4",1.5);
+    Art.poly(g,"#e4dfc9",[5,-4,14,-8,22,-6,26,-2,26,2,22,6,14,8,5,4]);
+    Art.poly(g,"#d0a441",[13,-7,22,-5,25,-2,21,-2,14,-4,9,-2]);
+    Art.poly(g,"#315366",[9,-3,15,-4,19,-1,16,3,10,3]);
+    g.fillStyle="#a4dbdf";g.fillRect(12,-3,4,1);
+  }
+  function drawTieBomber(g){
+    line(g,-2,-16,-2,16,"#8b979e",5);
+    for(const side of [-1,1]){
+      g.save();g.scale(1,side);
+      Art.poly(g,"#98a3af",[-16,12,-10,20,10,20,16,12,12,12,8,16,-8,16,-12,12]);
+      line(g,-9,18,9,18,"#293340",2);g.restore();
+    }
+    for(const y of [-6,6]){
+      Art.poly(g,"#909ca6",[-14,y-3,-10,y-5,8,y-5,13,y-2,13,y+2,8,y+5,-10,y+5,-14,y+3]);
+      line(g,-10,y+3,7,y+3,"#515e6a",2);
+    }
+    Art.poly(g,"#263645",[5,-9,10,-9,13,-6,10,-3,5,-3,3,-6]);
+    line(g,6,-8,10,-4,"#77909e",1);line(g,6,-4,10,-8,"#77909e",1);
+    g.fillStyle="#364352";g.fillRect(6,3,4,6);
+  }
   function field(g,f,t,reduce,halfHeight){
     const phase=reduce?0:t,remaining=Math.max(0,f.life/f.max);
     g.save();g.translate(f.x,f.y);
@@ -267,19 +300,16 @@ const CombatArt=(()=>{
       line(g,0,-h,0,h,"#41ff613b",52);
       line(g,0,-h,0,h,"#46fa77",reduce?18:20+4*Math.sin(phase*8));
       line(g,0,-h,0,h,"#ddffd7",6);
-    }else if(f.k==="ywing"){
-      const x=f.r*((f.max-f.life-.6)*(.4/.48)-.6);
-      for(const lane of [-1,1]){
-        g.save();g.translate(x+16,lane*46-16);
-        for(const side of [-1,1]){
-          line(g,-19,side*9,4,side*9,"#b4c1ba",5);
-          line(g,-20,side*9,-26,side*9,"#ffb469",3);
-          line(g,-4,0,-8,side*9,"#8d9293",3);
-        }
-        Art.poly(g,"#e8d5a1",[-9,-3,7,-4,14,0,7,4,-9,3]);
-        g.fillStyle="#6c9dad";g.fillRect(4,-2,5,4);
-        const fall=((f.max-f.life)/.48)%1;
-        g.fillStyle="#ffd285";g.fillRect(-8-fall*10,4+fall*10,4,5);g.restore();
+    }else if(Galaxy.bomberLanes[f.k]){
+      const age=f.max-f.life,along=Galaxy.bomberPosition(f,age),vertical=f.k==="tiebomber";
+      for(const lane of Galaxy.bomberLanes[f.k]){
+        g.save();g.translate(vertical?lane:along,vertical?along:lane);
+        if(vertical)g.rotate(Math.PI/2);
+        g.translate(16,-12);
+        if(vertical)drawTieBomber(g);else drawYwing(g);
+        const fall=(age/.48)%1;
+        g.fillStyle=vertical?"#a5e698":"#ffd285";g.fillRect(-9-fall*10,3+fall*9,4,5);
+        g.restore();
       }
     }else if(f.k==="well"){
       const radius=f.r,arms=f.lv===5?5:3;

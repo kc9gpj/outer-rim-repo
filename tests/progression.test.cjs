@@ -102,7 +102,7 @@ test("sector victory requires every surviving boss and miniboss in either kill o
 });
 
 test("rare support hits inside its footprint and expires without harming the player", () => {
-  for (const kind of ["seismic", "ywing", "superlaser"]) {
+  for (const kind of ["seismic", "ywing", "superlaser", "tiebomber"]) {
     const run = new Run();
     run.setViewport(800, 420);
     run.spawn(0);

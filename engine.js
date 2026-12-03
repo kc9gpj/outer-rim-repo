@@ -67,7 +67,11 @@ const Galaxy = (() => {
     cell:["Energy cell","Reduce weapon cooldowns by 8%."],
     core:["Shield core","Gain 18 maximum health and restore 26 health."]
   };
-  const rareSupplies={seismic:"Seismic charge",ywing:"Y-wing bombing run",superlaser:"Death Star superlaser"};
+  const rareSupplies={seismic:"Seismic charge",ywing:"Y-wing bombing run",superlaser:"Death Star superlaser",tiebomber:"TIE bomber run"};
+  const bomberLanes={ywing:[-46,46],tiebomber:[-138,-46,46,138]};
+  function bomberPosition(field,age){
+    return field.r*((age-.6)*(.4/.48)-.6);
+  }
   const seismicRadius=1020;
   const rareKinds=Object.keys(rareSupplies);
   const slotLimit=5;
@@ -233,8 +237,8 @@ const Galaxy = (() => {
     }
     takeSupply(kind){
       if(rareSupplies[kind]){
-        const max=kind==="superlaser"?3:kind==="ywing"?2.4:1;
-        this.fields.push({k:kind,x:this.x,y:this.y,r:Math.min(this.halfW||420,520),max,life:max,ticks:0});
+        const max=kind==="superlaser"?3:kind==="tiebomber"?2.65:kind==="ywing"?2.4:1;
+        this.fields.push({k:kind,x:this.x,y:this.y,r:kind==="tiebomber"?(this.halfH||300)+40:Math.min(this.halfW||420,520),max,life:max,ticks:0});
         this.notice=rareSupplies[kind];this.messageUntil=this.t+max;
         if(kind!=="seismic")this.events.add(kind);
         return;
@@ -953,23 +957,24 @@ const Galaxy = (() => {
       }
     }
     updateStrike(f,targets){
-      const age=f.max-f.life,bombRadius=110;
+      const age=f.max-f.life,lanes=bomberLanes[f.k],vertical=f.k==="tiebomber";
       if(f.k==="superlaser"){f.x=this.x;f.y=this.y}
-      const pulses=f.k==="superlaser"?12:f.k==="ywing"?4:1;
-      const interval=f.k==="superlaser"?.25:f.k==="ywing"?.48:1;
-      const delay=f.k==="seismic"?.45:f.k==="ywing"?.6:0;
+      if(f.k==="seismic"&&age>=.57&&!f.sounded){this.events.add("seismic");f.sounded=true}
+      const pulses=lanes?4:f.k==="superlaser"?12:1;
+      const interval=lanes?.48:.25;
+      const delay=lanes?.6:f.k==="seismic"?.45:0;
       while(f.ticks<pulses&&age+.00001>=delay+f.ticks*interval){
-        const bombX=f.x+f.r*(-.6+.4*f.ticks);
-        if(f.k==="ywing"){
-          for(const lane of [-1,1])this.fx.push({k:"blast",x:bombX,y:f.y+lane*46,r:bombRadius,life:.32});
+        const along=bomberPosition(f,delay+f.ticks*interval),bombRadius=vertical?85:110;
+        if(lanes){
+          for(const lane of lanes)this.fx.push({k:"blast",x:f.x+(vertical?lane:along),y:f.y+(vertical?along:lane),r:bombRadius,life:.32});
           this.events.add("proton-impact");
-        }else if(f.k==="seismic"){this.events.add("seismic");this.shake=4}
+        }else if(f.k==="seismic")this.shake=4;
         for(const e of targets){
           if(e.hp<=0)continue;
           const dx=e.x-f.x,dy=e.y-f.y;
-          const hit=f.k==="seismic"?Math.hypot(dx,dy)<seismicRadius+e.r:f.k==="superlaser"?Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r:
-            Math.hypot(e.x-bombX,Math.abs(dy)-46)<bombRadius+e.r;
-          if(hit)this.damage(e,(f.k==="seismic"?260:f.k==="ywing"?195:192)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
+          const hit=lanes?lanes.some(lane=>Math.hypot((vertical?dy:dx)-along,(vertical?dx:dy)-lane)<bombRadius+e.r):
+            f.k==="seismic"?Math.hypot(dx,dy)<seismicRadius+e.r:Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r;
+          if(hit)this.damage(e,(lanes?(vertical?160:195):f.k==="seismic"?260:192)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
         }
         f.ticks++;
       }
@@ -1362,6 +1367,6 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {rareSupplies,seismicRadius,combatTier,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
+  return {rareSupplies,bomberLanes,bomberPosition,seismicRadius,combatTier,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
 })();
 if(typeof module!=="undefined")module.exports=Galaxy;
