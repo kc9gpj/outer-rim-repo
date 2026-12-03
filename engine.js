@@ -426,7 +426,7 @@ const Galaxy = (() => {
       };
       const strike=(x,y,r,delay=0)=>this.hazards.push({k:"lava",x,y,r,age:0,limit:1.45,wait:delay,tint,ice:pattern==="iceStomp"});
       switch(pattern){
-        case "ram":e.aim=a;e.windup=.85;break;
+        case "ram":e.aim=a;e.windup=this.world===1?1:.85;break;
         case "rifle":for(let i=0;i<3;i++)bolt(a,0,i*.24,395);break;
         case "broadside":for(let i=-2;i<=2;i++)bolt(a,i*33);break;
         case "fan":for(let i=-2;i<=2;i++)bolt(a+i*.21);break;
@@ -626,7 +626,7 @@ const Galaxy = (() => {
       if(this.world===1&&e.role===1&&e.rank!==2){
         if(e.windup>0||e.rush>0){this.advanceRush(e,dt,true);return}
         if(this.t>=e.nextAttack&&d>55&&d<245){
-          e.aim=e.lock=Math.atan2(dy,dx);e.windup=.85;e.nextAttack=this.t+6;return;
+          e.aim=e.lock=Math.atan2(dy,dx);e.windup=1;e.nextAttack=this.t+6.5;return;
         }
       }
       if(e.line?.remaining>0){
@@ -950,7 +950,7 @@ const Galaxy = (() => {
           const dx=e.x-f.x,dy=e.y-f.y;
           const hit=f.k==="seismic"?Math.hypot(dx,dy)<340+e.r:f.k==="superlaser"?Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r:
             Math.hypot(e.x-bombX,Math.abs(dy)-46)<83+e.r;
-          if(hit)this.damage(e,(f.k==="seismic"?260:f.k==="ywing"?130:32)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
+          if(hit)this.damage(e,(f.k==="seismic"?260:f.k==="ywing"?130:192)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
         }
         f.ticks++;
       }
