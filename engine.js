@@ -802,7 +802,7 @@ const Galaxy = (() => {
     }
     upgrade(k){
       if(k==="heal"){this.hp=Math.min(this.maxHp,this.hp+40);return}
-      if(k==="overcharge"){this.events.add("quote:unlimited");this.overchargeUntil=this.t+20;this.notice="Weapon overcharge";this.messageUntil=this.t+2;return}
+      if(k==="overcharge"){this.overchargeUntil=this.t+20;this.notice="Weapon overcharge";this.messageUntil=this.t+2;return}
       if(k==="stun"){this.takeSupply("stun");return}
       if(k==="credits"){this.earnCredits(25);return}
       if(!this.canUpgrade(k))return;
@@ -890,7 +890,7 @@ const Galaxy = (() => {
     chest(miniboss=false,elite=miniboss){
       let reward;
       const evo=elite&&this.t>=480&&Object.keys(this.gear).find(k=>partners[k]&&this.gear[k]===6&&!this.banned.has(k)&&partners[k].some(p=>this.gear[p]));
-      if(evo){reward=evo;this.gear[evo]=7;this.events.add("evolve");this.shake=4;this.fx.push({k:"evolve",x:this.x,y:this.y,r:135,life:.72});this.notice=gear[evo][3]+" evolved"}
+      if(evo){reward=evo;this.gear[evo]=7;this.events.add("evolve");if(this.pilot===10&&evo==="lightning")this.events.add("quote:unlimited");this.shake=4;this.fx.push({k:"evolve",x:this.x,y:this.y,r:135,life:.72});this.notice=gear[evo][3]+" evolved"}
       else{
         const keys=Object.keys(this.gear).filter(k=>this.canUpgrade(k));
         const k=keys[Math.floor(this.random()*keys.length)];

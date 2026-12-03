@@ -307,3 +307,14 @@ test("both Geonosis camps can be rescued independently in either order", () => {
     assert.ok(run.enemies.at(-1).hp<1000);
   }
 });
+
+test("Unlimited Power triggers on Sidious's lightning evolution alone", () => {
+  for(const [pilot,weapon,expected] of [[10,"lightning",true],[10,"arc",false],[7,"arc",false]]){
+    const run=new Run(pilot);
+    run.upgrade("overcharge");
+    assert.ok(!run.events.has("quote:unlimited"));
+    run.gear={[weapon]:6,cell:1,accelerator:1};run.t=480;
+    assert.equal(run.chest(false,true),weapon);
+    assert.equal(run.events.has("quote:unlimited"),expected);
+  }
+});

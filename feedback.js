@@ -140,10 +140,19 @@ const CombatAudio=(()=>{
     if(!audio)return;
     const quoteOnly=id.startsWith("quote:");
     const quote=quoteOnly?id.slice(6):quotes[id];
-    if(quote&&run&&!run.training&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)&&Math.random()<(quote==="wilhelm"?.005:.18)){
-      if(fire("quote-"+quote,.85)){
-        (run.heardQuotes??=[]).push(quote);
+    if(quote&&run&&!run.training){
+      if(quote==="unlimited"){
+        fire("quote-unlimited",.85);
         run.nextQuoteAt=run.t+120*(run.fast?2:1);
+      }else if(!run.events.has("quote:unlimited")&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)){
+        const scream=quote==="wilhelm";
+        if(!scream)run.memeMap??=Math.random()<.5;
+        const eligible=scream||run.memeMap&&!run.memePlayed;
+        if(eligible&&Math.random()<(scream?.005:.5)&&fire("quote-"+quote,.85)){
+          if(!scream)run.memePlayed=true;
+          (run.heardQuotes??=[]).push(quote);
+          run.nextQuoteAt=run.t+120*(run.fast?2:1);
+        }
       }
     }
     if(quoteOnly||id==="boots"||id==="minibossDefeated")return;
