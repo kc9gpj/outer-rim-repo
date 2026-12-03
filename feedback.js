@@ -227,12 +227,39 @@ const CombatArt=(()=>{
     g.save();g.translate(f.x,f.y);
     if(f.k==="seismic"){
       const age=f.max-f.life;
-      if(age<.45){g.fillStyle="#80d5ff";g.fillRect(-8,-4,16,8);line(g,-10,0,10,0,"#fff",2)}
-      else{
-        const progress=Math.min(1,(age-.45)/.55),radius=reduce?340:12+328*Math.sqrt(progress);
-        g.globalAlpha=1-progress;g.strokeStyle="#84cbff";g.lineWidth=7;
-        g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.stroke();
-        line(g,-radius,0,radius,0,"#e2ffff",3);
+      g.rotate(-.09);
+      if(age<.45){
+        const charge=age/.45;
+        g.fillStyle="#243a50";g.fillRect(-7,-5,14,10);
+        line(g,-7,-3,7,-3,"#97b7c1",2);
+        line(g,-5,1,5,1,"#c5fbff",2);
+        if(!reduce){
+          g.globalAlpha=.3+.55*charge;
+          for(let i=0;i<8;i++){
+            const a=i*Math.PI/4,r=8+30*(1-charge);
+            line(g,r*Math.cos(a),r*Math.sin(a),r*.78*Math.cos(a),r*.78*Math.sin(a),"#78caff",1.4);
+          }
+        }
+      }else{
+        const progress=Math.min(1,(age-.45)/.55),radius=reduce?340:10+330*(1-(1-progress)**3);
+        g.globalAlpha=(1-progress)*(reduce?.48:1);
+        g.save();g.scale(1,.12);
+        const disc=g.createRadialGradient(0,0,0,0,0,radius);
+        disc.addColorStop(0,"#4895ff27");disc.addColorStop(.70,"#112f7f08");
+        disc.addColorStop(.84,"#305eff57");disc.addColorStop(.96,"#8adfffdb");disc.addColorStop(1,"#edffff");
+        g.fillStyle=disc;g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.fill();g.restore();
+        const streak=g.createLinearGradient(-radius,0,radius,0);
+        streak.addColorStop(0,"#68a4ff00");streak.addColorStop(.22,"#79bbff");streak.addColorStop(.5,"#f5ffff");
+        streak.addColorStop(.78,"#79bbff");streak.addColorStop(1,"#68a4ff00");
+        line(g,-radius,0,radius,0,streak,reduce?2:3);
+        if(!reduce){
+          for(let i=0;i<16;i++){
+            const a=i*2.4,r=radius*(.65+(i%5)*.1),x=Math.cos(a)*r,y=Math.sin(a)*r*.23;
+            line(g,x*.94,y*.90,x,y,i%3?"#67afff":"#d6faff",1.5);
+          }
+          const core=4+22*(1-progress)**3;
+          g.fillStyle="#beefff";g.beginPath();g.ellipse(0,0,core,core*.32,0,0,Math.PI*2);g.fill();
+        }
       }
     }else if(f.k==="superlaser"){
       const h=halfHeight||300;
