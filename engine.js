@@ -68,6 +68,7 @@ const Galaxy = (() => {
     core:["Shield core","Gain 18 maximum health and restore 26 health."]
   };
   const rareSupplies={seismic:"Seismic charge",ywing:"Y-wing bombing run",superlaser:"Death Star superlaser"};
+  const seismicRadius=1020;
   const rareKinds=Object.keys(rareSupplies);
   const slotLimit=5;
   const alternatePartners={
@@ -952,7 +953,7 @@ const Galaxy = (() => {
         for(const e of targets){
           if(e.hp<=0)continue;
           const dx=e.x-f.x,dy=e.y-f.y;
-          const hit=f.k==="seismic"?Math.hypot(dx,dy)<340+e.r:f.k==="superlaser"?Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r:
+          const hit=f.k==="seismic"?Math.hypot(dx,dy)<seismicRadius+e.r:f.k==="superlaser"?Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r:
             Math.hypot(e.x-bombX,Math.abs(dy)-46)<bombRadius+e.r;
           if(hit)this.damage(e,(f.k==="seismic"?260:f.k==="ywing"?195:192)*(1+this.t/600),Math.atan2(dy,dx),0,f.k);
         }
@@ -1347,6 +1348,6 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {rareSupplies,combatTier,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
+  return {rareSupplies,seismicRadius,combatTier,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
 })();
 if(typeof module!=="undefined")module.exports=Galaxy;

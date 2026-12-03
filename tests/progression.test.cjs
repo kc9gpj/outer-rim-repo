@@ -110,6 +110,11 @@ test("rare support hits inside its footprint and expires without harming the pla
     const [inside, outside] = run.enemies;
     Object.assign(inside, { x: 0, y: 0, hp: 5000, maxHp: 5000 });
     Object.assign(outside, { x: 410, y: 250, hp: 5000, maxHp: 5000 });
+    if (kind === "seismic") {
+      inside.x = 1020 + inside.r - 1;
+      outside.x = 1020 + outside.r + 1;
+      outside.y = 0;
+    }
     const hp = run.hp;
     run.takeSupply(kind);
     for (let i = 0; i < 185; i++) run.updateFields(1 / 60);

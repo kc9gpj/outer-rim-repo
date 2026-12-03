@@ -241,7 +241,8 @@ const CombatArt=(()=>{
           }
         }
       }else{
-        const progress=Math.min(1,(age-.45)/.55),radius=reduce?340:10+330*(1-(1-progress)**3);
+        const progress=Math.min(1,(age-.45)/.55);
+        const radius=reduce?Galaxy.seismicRadius:30+(Galaxy.seismicRadius-30)*(1-(1-progress)**3);
         g.globalAlpha=(1-progress)*(reduce?.48:1);
         g.save();g.scale(1,.12);
         const disc=g.createRadialGradient(0,0,0,0,0,radius);
