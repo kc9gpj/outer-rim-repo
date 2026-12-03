@@ -19,7 +19,20 @@ const CombatAudio=(()=>{
     revive:["triangle",250,980,.5,.11,2600],
     evolve:["triangle",330,1320,.65,.105,3000]
   };
-  let bus,noise;
+  let bus,noise,master,quiet=false;
+  function output(audio){
+    if(!master){master=audio.createGain();master.gain.value=quiet?0:1;master.connect(audio.destination)}
+    return master;
+  }
+  function setQuiet(value){
+    if(value===quiet)return;
+    quiet=value;
+    if(master)master.gain.value=value?0:1;
+    if(value){
+      pool("seismic");
+      for(const list of Object.values(clips))for(const el of list)if(!el.paused)el.pause();
+    }
+  }
   const last={};
   function voice(audio,kind,from,to,time,volume,cutoff,delay=0){
     const t=audio.currentTime+delay,amp=audio.createGain(),filter=audio.createBiquadFilter();
@@ -125,7 +138,7 @@ const CombatAudio=(()=>{
     return clips[name];
   }
   function fire(name,volume,rate=1,onFailure){
-    if(typeof Audio==="undefined"||unavailable.has(name))return false;
+    if(quiet||typeof Audio==="undefined"||unavailable.has(name))return false;
     const list=pool(name);
     let el=list.find(node=>node.paused||node.ended);
     if(!el)el=list[Math.floor(Math.random()*list.length)];
@@ -137,7 +150,7 @@ const CombatAudio=(()=>{
   }
   const quotes={boots:"podracing",rescue:"hello",roar:"fun",evolve:"power",minibossDefeated:"ground",revive:"odds"};
   function play(audio,id,run){
-    if(!audio)return;
+    if(!audio||quiet)return;
     const quoteOnly=id.startsWith("quote:");
     const quote=quoteOnly?id.slice(6):quotes[id];
     if(quote&&run&&!run.training){
@@ -191,7 +204,7 @@ const CombatAudio=(()=>{
     fallback();
   }
   function synthesize(audio,id,run,pilot,take){
-    if(!bus){bus=audio.createDynamicsCompressor();bus.connect(audio.destination);noise=audio.createBuffer(1,audio.sampleRate*.5,audio.sampleRate);
+    if(!bus){bus=audio.createDynamicsCompressor();bus.connect(output(audio));noise=audio.createBuffer(1,audio.sampleRate*.5,audio.sampleRate);
       const samples=noise.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1}
     if(id==="pickup"||id==="meter"||id==="level"||id==="bacta"){
       if(id==="pickup"){
@@ -225,7 +238,7 @@ const CombatAudio=(()=>{
     if(id==="blast"||id==="break")voice(audio,"sine",125,33,.31,.17,1200);
     if(id==="evolve"||id==="echo"||id==="revive")voice(audio,"sine",480,980,.28,.053,1900,.12);
   }
-  return {play};
+  return {play,output,setQuiet};
 })();
 const CombatArt=(()=>{
   function line(g,x,y,endX,endY,color,width){
@@ -282,8 +295,8 @@ const CombatArt=(()=>{
     if(f.k==="seismic"){
       const age=f.max-f.life;
       g.rotate(-.09);
-      if(age<.45){
-        const charge=age/.45;
+      if(age<Galaxy.seismicBlastAt){
+        const charge=age/Galaxy.seismicBlastAt;
         g.fillStyle="#243a50";g.fillRect(-7,-5,14,10);
         line(g,-7,-3,7,-3,"#97b7c1",2);
         line(g,-5,1,5,1,"#c5fbff",2);
@@ -295,7 +308,7 @@ const CombatArt=(()=>{
           }
         }
       }else{
-        const progress=Math.min(1,(age-.45)/.55);
+        const progress=Math.min(1,(age-Galaxy.seismicBlastAt)/.55);
         const radius=reduce?Galaxy.seismicRadius:30+(Galaxy.seismicRadius-30)*(1-(1-progress)**3);
         g.globalAlpha=(1-progress)*(reduce?.48:1);
         g.save();g.scale(1,.12);
@@ -847,7 +860,8 @@ const CombatArt=(()=>{
     for(const f of fields){
       if(f.k!=="seismic")continue;
       const age=f.max-f.life;
-      if(age>=.21&&age<.34)opacity=Math.max(opacity,.11*Math.sin(Math.PI*(age-.21)/.13));
+      const phase=(age-Galaxy.seismicFlashAt)/(Galaxy.seismicBlastAt-Galaxy.seismicFlashAt);
+      if(phase>0&&phase<1)opacity=Math.max(opacity,.18*Math.sin(Math.PI*phase));
     }
     if(opacity>0){
       g.fillStyle="rgba(207,234,255,"+opacity+")";g.fillRect(0,0,width,height);

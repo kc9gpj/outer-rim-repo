@@ -1,13 +1,26 @@
 const $=id=>document.getElementById(id),{pilots,worlds,gear,Run}=Galaxy;
 let testing=false,testPower="saber",testRank=1,kitKey="";
 const profile=Campaign.profile();
+let sessionMs=0,activeSince=null,lastTimeSave=0;
+function trackPlayTime(active){
+  const now=performance.now();
+  if(activeSince!==null)sessionMs+=Math.max(0,now-activeSince);
+  activeSince=active?now:null;
+  if(sessionMs>lastTimeSave&&(!active||sessionMs-lastTimeSave>=10000)){
+    if(Campaign.savePlayTime(sessionMs))lastTimeSave=sessionMs;
+  }
+}
+function showPlayTime(){
+  const seconds=Math.floor(Campaign.playTime(sessionMs)/1000),minutes=Math.floor(seconds/60);
+  $("play-time").textContent=minutes>=60?Math.floor(minutes/60)+"h "+minutes%60+"m":minutes+"m "+String(seconds%60).padStart(2,"0")+"s";
+}
 let savedMission=Campaign.restore(),checkpointAt=0,finished=false;
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function tone(freq,dur=.07,delay=0){
   if(!sound||!audio)return;
   const osc=audio.createOscillator(),gain=audio.createGain();
-  osc.type="triangle";osc.frequency.value=freq;const start=audio.currentTime+delay;gain.gain.setValueAtTime(.046,start);gain.gain.exponentialRampToValueAtTime(.001,start+dur);osc.connect(gain).connect(audio.destination);osc.start(start);osc.stop(start+dur);
+  osc.type="triangle";osc.frequency.value=freq;const start=audio.currentTime+delay;gain.gain.setValueAtTime(.046,start);gain.gain.exponentialRampToValueAtTime(.001,start+dur);osc.connect(gain).connect(CombatAudio.output(audio));osc.start(start);osc.stop(start+dur);
 }
 function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}}
 function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();tone(390)}
@@ -59,7 +72,7 @@ $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
 const rosterOrder=[0,1,9,4,5,2,6,3,7,11,8,10];
 function select(){
-  shop();
+  showPlayTime();shop();
   $("fast-mode").checked=profile.fast;
   const p=pilots[pilot],w=worlds[world];$("target").textContent=w[0].toUpperCase();Art.banner($("space"),world);
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index];b.tabIndex=i===pilot?0:-1;b.classList.toggle("on",i===pilot);b.setAttribute("aria-pressed",i===pilot)});
@@ -126,12 +139,12 @@ function syncCampaign(force=false){
   if(changed)Campaign.saveProfile(profile);
   if(run.mode==="lost"||run.mode==="won"){if(!Campaign.settle(run))return;finished=true;Campaign.clear();savedMission=null;return}
   if(force||changed||run.t-checkpointAt>=5||run.mode==="choice"&&screen!=="choice"&&!showingChest()){
-    if(Campaign.checkpoint(run)){savedMission={pilot,world,t:run.t,fast:run.fast};checkpointAt=run.t}
+    if(Campaign.checkpoint(run)){choiceSavePending=false;savedMission={pilot,world,t:run.t,fast:run.fast};checkpointAt=run.t}
   }
 }
-window.addEventListener("pagehide",()=>{SectorMusic.stop();syncCampaign(true)});
-document.addEventListener("visibilitychange",()=>{if(document.hidden){SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();phoneSetup(false);$("pilots").children[rosterOrder.indexOf(pilot)].focus({preventScroll:true});if(sound&&profile.music)MenuMusic.start()}
+window.addEventListener("pagehide",()=>{trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
+function home(){setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();phoneSetup(false);$("pilots").children[rosterOrder.indexOf(pilot)].focus({preventScroll:true});if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused")run.mode="play";else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(t){return timer(t/(run.fast?2:1))}
@@ -199,8 +212,12 @@ function recipe(k){
   }
   return warning+(held.length?held:links).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
 }
+let choiceSavePending=false;
 function drawChoiceMenu(){
-  screen="";dialog();hud();syncCampaign(true);
+  screen="";dialog();hud();
+  if(run.mode!=="play"){syncCampaign(true);return}
+  previous=performance.now();carry=0;
+  if(!testing)choiceSavePending=true;
 }
 function pickCard(i){
   if(choiceLocked()||!run.cards[i])return;
@@ -244,7 +261,10 @@ function closeChest(){
   run.chestReveals.shift();screen="";syncCampaign(true);dialog();
 }
 function dialog(){
-  if(!run)return;const mode=showingChest()?"chest":run.mode;if(screen===mode)return;screen=mode;
+  if(!run)return;
+  const mode=showingChest()?"chest":run.mode;
+  trackPlayTime(mode==="play"&&!document.hidden);
+  if(screen===mode)return;screen=mode;
   const modal=$("modal");modal.hidden=mode==="play";$("hud").inert=!modal.hidden;
   if(testing){
     $("lab").hidden=mode!=="play";
@@ -266,7 +286,6 @@ function dialog(){
     if(choiceRun!==run||choiceLevel!==run.level){
       choiceReadyAt=performance.now()+350;choiceRun=run;choiceLevel=run.level;
     }
-    stick=null;
     title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="Pair a rank VI weapon with a listed passive. Elite chests can evolve it from "+missionTime(480)+".";
     if(run.cards.includes("overcharge")){title="Choose a level-up reward";body="No weapon or passive ranks are available this level. Pick one reward."}
     if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups and prevent its evolution this run. You still get to pick an upgrade."}
@@ -415,7 +434,7 @@ function arenaPoint(e){
 }
 arena.onpointerdown=e=>{if(run?.mode!=="play"||showingChest()||stick)return;arena.setPointerCapture(e.pointerId);const point=arenaPoint(e);stick={id:e.pointerId,...point,dx:0,dy:0}};
 arena.onpointermove=e=>{if(stick?.id===e.pointerId){const point=arenaPoint(e);stick.dx=point.x-stick.x;stick.dy=point.y-stick.y}};
-arena.onpointerup=arena.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
+arena.onlostpointercapture=arena.onpointerup=arena.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
 function cameraScale(){if(window.matchMedia("(pointer: coarse)").matches)return Math.max(.72,Math.min(1,arena.height/420));return Math.max(.4,Math.min(1.45,arena.width/570,arena.height/480))}
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(arena.width/s,arena.height/s)}}
 function resize(){
@@ -475,7 +494,6 @@ function drawMinimap(){
     if(symbol){g.font="bold 14px monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(symbol,x,y)}
     else g.fillRect(x-size/2,y-size/2,size,size);
   }
-  for(const e of run.enemies)if(e.hp>0)pin(e,e.rank?"#ff7467":"#d58178","",e.rank?4:2);
   for(const d of run.drops)if(d.v>0)pin(d,"#67c8c3","",1.5);
   for(const d of run.drops)if(d.v<=0)pin(d,d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":"·");
   if(!run.landmark.claimed)pin(Galaxy.landmarks[run.world],"#83cafa","◇");
@@ -785,8 +803,14 @@ for(const [name,active] of [["Weapons",true],["Passives",false]]){
   $("rack").append(group);
 }
 $("rack").onchange=()=>{testPower=$("rack").value;testRank=1;demo()};
+let seismicQuiet=false;
+function setSeismicQuiet(quiet){
+  if(quiet===seismicQuiet)return;
+  seismicQuiet=quiet;
+  CombatAudio.setQuiet(quiet);SectorMusic.setMuted(quiet);MenuMusic.setMuted(quiet);
+}
 function frame(now){
-  const dt=Math.min(.12,(now-previous)/1000||0);previous=now;
+  const dt=Math.max(0,Math.min(.12,(now-previous)/1000||0));previous=now;
   let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
   if(pad){
     const held=Array.from(pad.buttons,b=>b.pressed),pressed=i=>held[i]&&!previousPadButtons[i];
@@ -843,13 +867,19 @@ function frame(now){
       carry=0;
       if(run.mode==="won")run.fx=run.fx.filter(f=>f.k!=="rupture"||(f.life-=dt)>0);
     }
-    SectorMusic.update(audio,sound&&profile.music&&!testing&&!document.hidden&&run.mode==="play"&&!showingChest()?run.world:null,run.t);
+    setSeismicQuiet(run.fields.some(f=>f.k==="seismic"&&!f.sounded));
+    SectorMusic.update(audio,sound&&profile.music&&!testing&&!seismicQuiet&&!document.hidden&&run.mode==="play"&&!showingChest()?run.world:null,run.t);
     if(sound&&audio)for(const event of run.events){
       if((event==="pickup"||event==="meter")&&run.events.has("level"))continue;
       CombatAudio.play(audio,event,run);
     }
     syncCampaign();run.events.clear();
     draw();hud();dialog();
+    if(choiceSavePending&&screen==="play"){
+      choiceSavePending=false;
+      const selectedRun=run;
+      setTimeout(()=>{if(run===selectedRun&&!finished)syncCampaign(true)},0);
+    }
   }
   requestAnimationFrame(frame);
 }

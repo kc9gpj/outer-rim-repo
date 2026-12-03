@@ -48,7 +48,7 @@ const SectorMusic=(()=>{
       if(now-lastTry>1200){lastTry=now;el.play().catch(()=>{});fade(el,level,500)}
     }
   }
-  return {update,stop,pause};
+  return {update,stop,pause,setMuted(value){for(const el of players)if(el)el.muted=value}};
 })();
 const MenuMusic=(()=>{
   const level=.34;
@@ -101,5 +101,5 @@ const MenuMusic=(()=>{
     if(document.hidden){if(el)el.pause()}
     else if(wanted)attempt();
   });
-  return {start,stop};
+  return {start,stop,setMuted(value){if(el)el.muted=value}};
 })();

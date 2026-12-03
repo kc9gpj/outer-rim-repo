@@ -5,6 +5,18 @@ const Campaign=(()=>{
     try{localStorage.setItem(key,JSON.stringify(value));return true}
     catch{document.getElementById("save-status").textContent="Local saving unavailable in this browser.";return false}
   }
+  const timePrefix="outerrim.playtime.",timeKey=timePrefix+(globalThis.crypto?.randomUUID?.()||Date.now()+"."+Math.random());
+  function playTime(sessionMs){
+    let total=sessionMs;
+    try{
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(key&&key!==timeKey&&key.startsWith(timePrefix))total+=Math.max(0,Number(read(key))||0);
+      }
+    }catch{}
+    return total;
+  }
+  function savePlayTime(ms){return write(timeKey,Math.round(ms))}
   const upgrades={
     power:{name:"Blaster calibration",effect:"+12% weapon damage",icon:"lens",base:180,max:5},
     hull:{name:"Shield battery",effect:"+12 starting and maximum HP",icon:"core",base:120,max:5},
@@ -111,6 +123,9 @@ const Campaign=(()=>{
       }
       if(!s.enemyHealthDoubled)for(const e of r.enemies){e.hp*=2;e.maxHp*=2}
       r.fields=r.fields.filter(f=>f.k!=="echo");
+      for(const f of r.fields)if(f.k==="seismic"&&f.max===1){
+        f.life+=Galaxy.seismicBlastAt-.45;f.max=Galaxy.seismicBlastAt+.55;
+      }
       for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=42;
       r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));
       if(r.mode==="choice"&&!r.cards.length)r.roll(false);
@@ -121,5 +136,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {unlockHint,upgrades,bank,settle,cost,buy,refund,profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
+  return {playTime,savePlayTime,unlockHint,upgrades,bank,settle,cost,buy,refund,profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
 })();

@@ -78,7 +78,7 @@ const Galaxy = (() => {
   function bomberPosition(field,age){
     return field.r*((age-.6)*(.4/.48)-.6);
   }
-  const seismicRadius=1020;
+  const seismicRadius=1020,seismicFlashAt=1,seismicBlastAt=1.12;
   const rareKinds=Object.keys(rareSupplies);
   const slotLimit=5;
   const alternatePartners={
@@ -251,7 +251,7 @@ const Galaxy = (() => {
     }
     takeSupply(kind){
       if(rareSupplies[kind]){
-        const max=kind==="orbital"?(this.fast?16:8):kind==="superlaser"?3:kind==="tiebomber"?2.65:kind==="ywing"?2.4:1;
+        const max=kind==="orbital"?(this.fast?16:8):kind==="superlaser"?3:kind==="tiebomber"?2.65:kind==="ywing"?2.4:seismicBlastAt+.55;
         this.fields.push({k:kind,x:this.x,y:this.y,r:kind==="tiebomber"?(this.halfH||300)+40:Math.min(this.halfW||420,520),max,life:max,ticks:0});
         this.notice=rareSupplies[kind];this.messageUntil=this.t+max;
         if(kind!=="seismic"&&kind!=="orbital")this.events.add(kind);
@@ -1009,10 +1009,10 @@ const Galaxy = (() => {
         return;
       }
       if(f.k==="superlaser"){f.x=this.x;f.y=this.y}
-      if(f.k==="seismic"&&age>=.57&&!f.sounded){this.events.add("seismic");f.sounded=true}
+      if(f.k==="seismic"&&age+.00001>=seismicBlastAt&&!f.sounded){this.events.add("seismic");f.sounded=true}
       const pulses=lanes?4:f.k==="superlaser"?12:1;
       const interval=lanes?.48:.25;
-      const delay=lanes?.6:f.k==="seismic"?.45:0;
+      const delay=lanes?.6:f.k==="seismic"?seismicBlastAt:0;
       while(f.ticks<pulses&&age+.00001>=delay+f.ticks*interval){
         const along=bomberPosition(f,delay+f.ticks*interval),bombRadius=vertical?tieBomb.radius:110;
         if(lanes){
@@ -1033,7 +1033,7 @@ const Galaxy = (() => {
       if(!this.fields.length)return;
       const targets=this.enemies.concat(this.crates);
       for(const f of this.fields){
-        f.life-=dt;
+        f.life-=f.k==="seismic"&&this.fast?dt/2:dt;
         if(f.k==="rotors"){this.updateRotors(f,targets);continue}
         if(rareSupplies[f.k]){this.updateStrike(f,targets);continue}
         for(const e of targets){
@@ -1478,6 +1478,6 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {rareSupplies,bomberLanes,bomberPosition,seismicRadius,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
+  return {rareSupplies,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,cellSize,gear,ranks,Run,duration,phases};
 })();
 if(typeof module!=="undefined")module.exports=Galaxy;
