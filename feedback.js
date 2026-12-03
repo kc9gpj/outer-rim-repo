@@ -676,5 +676,16 @@ const CombatArt=(()=>{
     }
     g.restore();
   }
-  return {shot,effect,field};
+  function seismicFlash(g,fields,width,height){
+    let opacity=0;
+    for(const f of fields){
+      if(f.k!=="seismic")continue;
+      const age=f.max-f.life;
+      if(age>=.21&&age<.34)opacity=Math.max(opacity,.11*Math.sin(Math.PI*(age-.21)/.13));
+    }
+    if(opacity>0){
+      g.fillStyle="rgba(207,234,255,"+opacity+")";g.fillRect(0,0,width,height);
+    }
+  }
+  return {shot,effect,field,seismicFlash};
 })();

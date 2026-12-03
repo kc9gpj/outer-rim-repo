@@ -614,6 +614,7 @@ function draw(){
     g.restore();
   }
   g.setTransform(1,0,0,1,0,0);
+  if(!reducedMotion&&run.mode==="play")CombatArt.seismicFlash(g,run.fields,cw,ch);
   if(run.hurtGlow>0){
     const rim=g.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
     rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgba(220,57,53,"+(run.hurtGlow*1.6)+")");g.fillStyle=rim;g.fillRect(0,0,cw,ch);
