@@ -13,18 +13,18 @@ const Galaxy = (() => {
   const worlds = [
     ["Tatooine","Dune Sea","Sandcrawler","f9b373","574031",["womp rat","Tusken raider","scavenger droid"]],
     ["Hoth","Echo Base","AT-ST Walker","a8dafa","334951",["snowtrooper","wampa cub","Imperial probe droid"]],
-    ["Endor","Sanctuary Moon","Scout Commander","a5d88e","344738",["scout trooper","forest prowler","speeder scout"]],
+    ["Endor","Sanctuary Moon","Scout Commander","a5d88e","344738",["scout trooper","Imperial seeker droid","speeder scout"]],
     ["Geonosis","Stalgasin Hive","Acklay Matriarch","ef966d","533e35",["Geonosian drone","B1 droid","droideka"]],
     ["Mustafar","Lava Fields","Sith Inquisitor","ff796a","4e323b",["lava flea","dark acolyte","sentry droid"]]
   ];
   const enemyVoices=[
     ["womprat","raider","droid","droid"],
     ["trooper","wampa","droid","droid"],
-    ["trooper","beast","trooper","trooper"],
+    ["trooper","seeker","trooper","trooper"],
     ["beast","droid","droid","beast"],
     ["beast","acolyte","droid","acolyte"]
   ];
-  const tactics=["Rat packs rush from one dune at a time.","Bait wampa charges through the trooper lines.","Scouts split into two flanks and dash across your path.","Drones circle in a tightening ring before diving.","Acolytes mark the ground for delayed lava eruptions."];
+  const tactics=["Rat packs rush from one dune at a time.","Bait wampa charges through the trooper lines.","Seeker droids encircle you, then close in slowly. Move through a gap before it narrows.","Drones circle in a tightening ring before diving.","Acolytes mark the ground for delayed lava eruptions."];
   const gear = {
     choke:["Force Choke","Hold the strongest nearby enemy in place, then crush it. Bosses resist the hold.","stasis","Crushing Grip"],
     cleave:["Crimson Cleave","Drive a red saber through a line of enemies. The evolution also strikes behind you.","lens","Executioner’s Cross"],
@@ -107,7 +107,7 @@ const Galaxy = (() => {
     ],[
       ["Echo Rangefinder",0,"rifle","cross"],["Frostmaw Wampa",1,"ram","iceStomp"],["Whiteout Surveyor",2,"mines","spiral"],["Glacier Breacher",0,"broadside","mines"],["Aurora Probe",2,"spiral","cross"]
     ],[
-      ["Fernfang Stalker",1,"ram","ambush"],["Speeder Ace",2,"sweep","ram"],["Canopy Trapper",0,"ambush","mines"],["Briar Packlord",1,"summon","cross"],["Moon Patrol Captain",0,"cross","rifle"]
+      ["ISB Tracker Droid",1,"spiral","mines"],["Speeder Ace",2,"sweep","ram"],["Canopy Trapper",0,"ambush","mines"],["Seeker Swarm Controller",1,"summon","cross"],["Moon Patrol Captain",0,"cross","rifle"]
     ],[
       ["Hive Skirmisher",0,"ambush","fan"],["B1 Volley Marshal",1,"fan","broadside"],["Copperwheel Destroyer",2,"ring","ram"],["Brood Caller",0,"summon","spiral"],["Hive Siege Captain",1,"sweep","cross"]
     ],[
@@ -227,7 +227,7 @@ const Galaxy = (() => {
     }
     breakCache(e){
       const roll=this.random();
-      const kind=roll<.28?"bacta":roll<.49?"credits":roll<.67?"magnet":roll<.80?"stun":roll<.97?"xp":rareKinds[Math.floor(this.random()*rareKinds.length)];
+      const kind=roll<.28?"bacta":roll<.49?"credits":roll<.54?"magnet":roll<.67?"stun":roll<.97?"xp":rareKinds[Math.floor(this.random()*rareKinds.length)];
       this.drops.push({x:e.x,y:e.y,v:kind==="xp"?4:0,kind});
       this.events.add("cache");this.fx.push({k:"spark",x:e.x,y:e.y,a:e.phase,r:25,life:.24});
     }
@@ -239,7 +239,7 @@ const Galaxy = (() => {
         if(kind!=="seismic")this.events.add(kind);
         return;
       }
-      if(kind==="credits"){this.notice="+"+this.earnCredits(10)+" supply credits"}
+      if(kind==="credits"){this.notice="+"+this.earnCredits(10)+" Galactic Credits"}
       if(kind==="magnet"){for(const d of this.drops)if(d.v>0)d.pull=true;this.notice="Tractor beacon · crystals recalled"}
       if(kind==="stun"){
         for(const e of this.enemies)if(Math.hypot(e.x-this.x,e.y-this.y)<240)e.frozen=Math.max(e.frozen||0,this.t+(e.rank===2?.5:3));
@@ -416,6 +416,7 @@ const Galaxy = (() => {
         this.advanceRush(e,dt,this.world===1&&e.role===1);return;
       }
       if(d>285||this.t<e.nextAttack){
+        if(this.world===2&&e.role===1){this.closeSeekerRing(e,dx,dy,dt);return}
         const move=e.speed*dt*(d>120?1:.25);
         e.x+=dx/d*move;e.y+=dy/d*move;return;
       }
@@ -486,8 +487,11 @@ const Galaxy = (() => {
           this.skipNextWampa=!this.skipNextWampa;
           if(this.skipNextWampa)continue;
         }
+        const seeker=this.world===2&&role===1;
+        if(seeker)angle=center+tau*i/count;
         this.spawn(role,0,angle);
         const e=this.enemies[this.enemies.length-1];
+        if(seeker){e.ringAngle=angle;continue}
         if(intercept){
           const dx=e.x-this.x-forwardX*190,dy=e.y-this.y-forwardY*190,d=Math.hypot(dx,dy)||1;
           e.line={x:dx/d,y:dy/d,remaining:3.2};
@@ -627,6 +631,15 @@ const Galaxy = (() => {
       }
       return true;
     }
+    closeSeekerRing(e,dx,dy,dt){
+      e.dash=0;e.windup=0;
+      e.ringAngle??=Math.atan2(-dy,-dx);
+      const radius=Math.max(8,165-10*Math.max(0,this.t-(e.closeRingAt??Infinity)));
+      const tx=this.x+Math.cos(e.ringAngle)*radius-e.x,ty=this.y+Math.sin(e.ringAngle)*radius-e.y;
+      const distance=Math.hypot(tx,ty),step=Math.min(1,e.speed*dt/(distance||1));
+      e.x+=tx*step;e.y+=ty*step;
+      if(distance<24)e.closeRingAt??=this.t+2;
+    }
     advanceEnemy(e,dx,dy,d,dt){
       if(this.world===1&&e.role===1&&e.rank!==2){
         if(e.windup>0||e.rush>0){this.advanceRush(e,dt,true);return}
@@ -634,6 +647,7 @@ const Galaxy = (() => {
           e.aim=e.lock=Math.atan2(dy,dx);e.windup=1;e.nextAttack=this.t+6.5;return;
         }
       }
+      if(this.world===2&&e.role===1&&e.rank!==2){this.closeSeekerRing(e,dx,dy,dt);return}
       if(e.line?.remaining>0){
         e.line.remaining-=dt;e.x-=e.line.x*e.speed*dt;e.y-=e.line.y*e.speed*dt;return;
       }
@@ -844,7 +858,7 @@ const Galaxy = (() => {
         const keys=Object.keys(this.gear).filter(k=>this.canUpgrade(k));
         const k=keys[Math.floor(this.random()*keys.length)];
         if(k){reward=k;this.upgrade(k);this.notice=gear[k][0]+" upgraded"}
-        else if(miniboss){reward="credits";this.notice="+"+this.earnCredits(25)+" credits"}
+        else if(miniboss){reward="credits";this.notice="+"+this.earnCredits(25)+" Galactic Credits"}
         else{reward="heal";this.upgrade("heal");this.notice="Bacta recovered"}
       }
       this.messageUntil=this.t+4;

@@ -106,7 +106,7 @@ const CombatAudio=(()=>{
     {clips:["hurt-plo-1","hurt-plo-2","hurt-plo-3"],rate:.86},
     {clips:["hurt-vader-1","hurt-vader-2","hurt-vader-3"],rate:1}
   ];
-  const enemyTakes={womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
+  const enemyTakes={seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
   const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
   const synthDefaults=new Set(["enemyBolt","deflect","shatter","choke"]);
   const unavailable=new Set();

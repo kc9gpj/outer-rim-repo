@@ -12,7 +12,7 @@ const Splatter=(()=>{
   }
   function material(world,e){
     if(e.rank===2)return ["oil","oil","blood","ichor","blood"][world];
-    if([4,4,4,6,4][world]&(1<<e.role))return "oil";
+    if([4,4,6,6,4][world]&(1<<e.role))return "oil";
     if(world===3)return "ichor";
     return world===4&&e.role===0?"slag":"blood";
   }
