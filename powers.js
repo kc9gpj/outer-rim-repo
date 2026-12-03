@@ -9,7 +9,7 @@ const powerGlyphs={
  bolt:["#ff9984","M3 10h14v5H8l-2 5H3l2-6H3zM17 11h5m-9-3h4"],
  well:["#bb89ff","M20 6c-7-6-19 1-14 10s18 1 14-5-14-3-11 3 9 0 5-2"],
  echo:["#8af2ea","M4 19v-3q0-4 4-4a3 3 0 1 1 3-3M9 20v-3q0-4 4-5a3 3 0 1 1 4 0q4 1 4 5v3z"],
- fault:["#ffe077","M2 12l10-9 10 9-10 9zM14 5l-5 8h5l-4 6"],
+ fault:["#b4deff","M3 7h6m-8 5h8m-6 5h6m2-13q10 8 0 16m5-16q10 8 0 16"],
  lens:["#a3e7ff","M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM6 9q0-3 4-4"],
  magnet:["#75e6cf","M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 8h5m6 0h5"],
  cell:["#f4cb82","M9 4V2h6v2m-9 1h12v17H6zM13 7l-4 6h5l-3 5"],

@@ -107,10 +107,11 @@ const TerrainArt=(()=>{
     g.save();g.translate(d.x,d.y);const credit=d.kind==="credits",magnet=d.kind==="magnet";
     ellipse(g,0,0,9,9,"#192b37");g.strokeStyle=credit?"#ffd87e":magnet?"#82ffec":"#bab1ff";g.lineWidth=2;
     if(Galaxy.rareSupplies[d.kind]){
-      const tint={seismic:"#99ddff",ywing:"#ffcf79",tiebomber:"#c2cce1",superlaser:"#79ff93"}[d.kind];
+      const tint={seismic:"#99ddff",ywing:"#ffcf79",tiebomber:"#c2cce1",superlaser:"#79ff93",orbital:"#ff6068"}[d.kind];
       Art.poly(g,"#14202e",[0,-12,12,0,0,12,-12,0]);g.strokeStyle=tint;g.lineWidth=2;
       g.beginPath();
       if(d.kind==="seismic")g.ellipse(0,0,8,3,0,0,7);
+      else if(d.kind==="orbital"){g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,4);g.lineTo(-6,6);g.closePath()}
       else if(d.kind==="tiebomber"){g.rect(-7,-5,2,10);g.rect(5,-5,2,10);g.moveTo(-5,0);g.lineTo(5,0);g.rect(-3,-2,6,4)}
       else if(d.kind==="superlaser"){g.arc(0,0,6,0,7);g.moveTo(-3,-3);g.lineTo(7,-9)}
       else{g.moveTo(-6,5);g.lineTo(0,-6);g.lineTo(6,5);g.moveTo(0,-6);g.lineTo(0,7)}

@@ -6,7 +6,7 @@ A single-player survival game across five planets. Survive 25 minutes to unlock 
 
 Levels continue after all available ranks are filled. Completed builds can choose a 20-second weapon overcharge, an ion stun, or a supply reward (Galactic Credits at full health and field bacta when injured). Weapons have six ranks and mission passives have four. From 8:00 Normal or 4:00 Fast, elite and miniboss chests evolve rank VI weapons with a matching passive. With five passive slots filled, return to the sector landmark and defeat its guards for one missing partner in a bonus slot.
 
-Tractor beacons drop from 5% of striped containers and pull loose XP crystals toward you. Striped containers have a 3% chance to drop rare support. Eligible elites and minibosses have a 9% chance. A seismic charge releases a delayed shockwave around the pickup point. Two Y-wings bomb parallel lanes from west to east. Four TIE bombers sweep north to south in four lanes. The Death Star superlaser burns a narrow strip down the center of your screen for three mission seconds.
+Tractor beacons drop from 5% of striped containers and pull loose XP crystals toward you. Striped containers have a 3% chance to drop rare support. Eligible elites and minibosses have a 9% chance. A seismic charge releases a delayed shockwave around the pickup point. Two Y-wings bomb parallel lanes from west to east. Four TIE bombers sweep north to south in four lanes. A Star Destroyer rains 32 explosive red turbolaser bolts across your current view over eight seconds. Each impact has the damage and blast radius of one TIE bomb. The Death Star superlaser burns a narrow strip down the center of your screen for three mission seconds.
 
 ## Galactic Credits
 
@@ -14,7 +14,15 @@ Kills, supply pickups, and a 30-second survival payout award Galactic Credits. R
 
 ## Operatives
 
-![All nine playable operatives](media/operatives.png)
+Mace Windu, Luke Skywalker, and Kit Fisto are available from the start. Kit starts with a stronger early Force Push and gains up to 20% reach while moving. Clear Hoth to unlock Yoda and Endor to unlock the Stormtrooper. Each sector also has a rescue.
+
+![Playable operatives](media/operatives.png)
+
+## Reading the minimap
+
+The white arrow shows your facing. Red dots mark nearby enemies, a green **R** marks the rescue, and a blue diamond marks the sector landmark. Distant objectives stay at the edge to show their bearing.
+
+The bottom-left radar tracks nearby enemies and XP, plus pickups, chests, the sector landmark, and the rescue signal. Purple plus signs mark two field upgrades as far from deployment as the rescue. One grants Repulsor Boots and the other a Shield Core. If the marked passive is unavailable, the cache improves an eligible equipped passive or pays 50 base Galactic Credits.
 
 ## Enemies by sector
 
@@ -32,7 +40,7 @@ On Endor, Imperial seeker droids hover around you before their ring slowly close
 
 ## Upgrade chests
 
-Miniboss pairs arrive at 5, 10, 15, 20 and 25 minutes in Normal, or 2:30, 5:00, 7:30, 10:00 and 12:30 in Fast. Each chest holds one, three, or five rewards. Bigger hauls launch more pod racers.
+Miniboss pairs arrive at 5, 10, 15, 20 and 25 minutes in Normal, or 2:30, 5:00, 7:30, 10:00 and 12:30 in Fast. Each chest holds one, three, or five rewards. Bigger hauls launch more pod racers. Continue appears after the final reward is visible. With reduced motion enabled, all rewards appear immediately.
 
 ![Lasers and seven pod racers fly from a five-reward chest](media/chest-flyby.gif)
 
@@ -76,7 +84,11 @@ Stormtrooper Squad adds one rifleman per rank. The evolved 501st Detachment form
 
 ![Stormtrooper Squad and the evolved 501st Detachment](media/echo.gif)
 
-![Fault Sight → Fault Cascade](media/fault.gif)
+### Kit Fisto and Mace Windu
+
+Force Push fires in the direction you face. Kit starts with it, and Mace can choose it at level 2. Force Repulse adds two angled lanes. Each enemy takes one hit per cast, including where lanes overlap.
+
+![Force Push → Force Repulse](media/fault.gif)
 
 ### Darth Vader
 
