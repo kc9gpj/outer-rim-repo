@@ -252,7 +252,7 @@ const CombatAudio=(()=>{
     if(quote&&run&&!run.training&&!Object.keys(characterClips).some(key=>run.events.has(key))){
       if(quote==="unlimited"){
         fire("quote-unlimited",.85);
-        run.nextQuoteAt=run.t+120*(run.fast?2:1);
+        run.nextQuoteAt=run.t+120;
       }else if(!run.events.has("quote:unlimited")&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)){
         const scream=quote==="wilhelm";
         if(!scream)run.memeMap??=Math.random()<.5;
@@ -260,7 +260,7 @@ const CombatAudio=(()=>{
         if(eligible&&Math.random()<(scream?.005:.5)&&fire("quote-"+quote,.85)){
           if(!scream)run.memePlayed=true;
           (run.heardQuotes??=[]).push(quote);
-          run.nextQuoteAt=run.t+120*(run.fast?2:1);
+          run.nextQuoteAt=run.t+120;
         }
       }
     }
@@ -282,7 +282,7 @@ const CombatAudio=(()=>{
     const pilot=run?.pilot??0;
     if(id==="hurt"&&pilot===8){
       if(run.t<(run.vaderHurtVoiceAt||0)){synthesize(audio,"impact",run,pilot,0);return}
-      run.vaderHurtVoiceAt=run.t+20*(run.fast?2:1);
+      run.vaderHurtVoiceAt=run.t+20;
     }
     const take=id==="hurt"?reactionTake(pilot):0;
     if(id==="hurt"){

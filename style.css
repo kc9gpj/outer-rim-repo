@@ -460,3 +460,6 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   #lab button,#lab select { padding-inline:5px; }
   #lab button,#lab select { min-height:36px; }
 }
+
+#coop-status{position:fixed;right:12px;bottom:12px;z-index:30;background:#101921ec;color:#9ae9fa;border:1px solid #426577;padding:5px 10px;border-radius:5px;font:600 13px system-ui;pointer-events:none}
+#coop-invite{display:block;width:min(100%,42em);margin:10px auto;color:#a9f0fb;background:#0b161e;border:1px solid #63828a;padding:8px}

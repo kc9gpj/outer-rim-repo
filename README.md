@@ -1,12 +1,16 @@
 # Outer Rim Survivors
 
-Survive waves across six planets and the Death Star. Hold out for 25 minutes (12½ in Fast Mode) to reach the finale. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
+Survive waves across six planets and the Death Star. Hold out for 30 minutes (15 in Hurry Mode, with a 2× mission clock and 25% more XP) to reach the finale. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
+## Two-player branch preview
+
+On the NAS, run `/usr/bin/python3 coop_server.py --host 100.101.114.119 --port 8776` from this worktree (Python with aiohttp). Both devices need access to that address. Deploy, pause, and select **Invite player**. The guest opens the link and picks an operative. The host resumes the mission and owns the simulation and campaign save. Both players choose upgrades and receive chest rewards. Keep the host tab open.
+
 ## Weapons and evolutions
 
-Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open an elite or miniboss chest from 8:00 in Normal or 4:00 in Fast Mode.
+Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open an elite or miniboss chest from 8:00 on the mission clock.
 
 | Weapon and evolution | Weapon and evolution |
 | --- | --- |
