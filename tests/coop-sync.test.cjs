@@ -59,3 +59,14 @@ test("crystals send changes individually and linear shots move locally until the
   assert.equal(view.shots.length,0);
   state.drops=[];assert.equal(decode(encode(state)).drops.length,0);
 });
+
+test("co-op frame compression round trips large updates and leaves small updates readable",async()=>{
+  const {pack,unpack}=require("../coop-sync.js");
+  const small='{"type":"frame"}';
+  assert.equal(await pack(small),small);
+  assert.equal(await unpack(small),small);
+  const text=JSON.stringify({type:"frame",world:{notice:"Co-op · 援軍",m:Array.from({length:5000},(_,i)=>i%17)}});
+  const packed=await pack(text);
+  assert.equal(packed[0],"~");
+  assert.equal(await unpack(packed),text);
+});

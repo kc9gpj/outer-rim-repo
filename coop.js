@@ -2,11 +2,13 @@ const Coop=(()=>{
   const token=new URLSearchParams(location.hash.slice(1)).get("join");
   let ws=null,url="",mate=null,returning=null,identity="",partner=null,mx=0,my=0,inputAt=0,lastFrame=0,lastInput="",round=0,lastLevel=0,ui="";
   let encode=CoopSync.encoder(),decode=CoopSync.decoder();
+  let compressFrames=false,pendingFrame=null;
   const guest=!!token;
   const rewardTimers=new Map();
   let guestSeconds=0,waiting=false,receivedAt=0,frameGap=80,correctionX=0,correctionY=0;
   let movingActors=[],motionHistory=[],inputStamp=0,appliedSeconds=0,guestWidth=960,guestHeight=600;
   let visualTime=0,baseTime=0,mission=0;
+  let nextPlanet=null,nextPilot=null,wingPilot=null;
   const networkEvents=new Set();
   function pendingReward(actor){
     return actor.chestReveals?.[0]??(actor.mode==="choice"?actor.level:null);
@@ -53,7 +55,7 @@ const Coop=(()=>{
     if(mate&&run){if(run.downed&&run.mode!=="won")run.mode="lost";delete run.downed;delete run.reviveChest;delete run.outsideArena;scale(run,false);delete run.wingmate;delete run.coopActive}
     for(const actor of rewardTimers.keys())clearRewardTimer(actor);
     encode=CoopSync.encoder();decode=CoopSync.decoder();
-    networkEvents.clear();motionHistory=[];inputStamp=appliedSeconds=0;receivedAt=0;movingActors.length=0;correctionX=correctionY=0;guestSeconds=0;mate=null;partner=null;mx=my=0;ui="";screen="";
+    nextPlanet=nextPilot=wingPilot=null;pendingFrame=null;networkEvents.clear();motionHistory=[];inputStamp=appliedSeconds=0;receivedAt=0;movingActors.length=0;correctionX=correctionY=0;guestSeconds=0;mate=null;partner=null;mx=my=0;ui="";screen="";
   }
   function attach(resume){
     if(!resume)mate.equip({});
@@ -62,18 +64,31 @@ const Coop=(()=>{
     mate.region="";mate.cells=run.cells;mate.rubble=run.rubble;mate.updateRegion();
     mate.t=run.t;mate.fast=run.fast;mate.stageOffset=run.stageOffset;
     for(let lv=mate.level+1;lv<=run.level;lv++){mate.level=lv;mate.roll();if(lv!==run.level||run.mode!=="choice")mate.choose(0)}
-    mate.damage=(...args)=>run.damage(...args);
+    mate.scoreOwner="P2/"+mate.pilot;
+    mate.damage=(enemy,damage,angle,push,weapon,visual)=>run.damage(enemy,damage,angle,push,weapon,visual,mate.scoreOwner);
     Object.defineProperty(run,"wingmate",{value:mate,configurable:true});
     for(const actor of [mate,run])Object.defineProperty(actor,"coopActive",{value:true,configurable:true});
     scale(run,true);round++;lastLevel=run.level;mx=my=0;lastFrame=0;
   }
   function redeploy(){
-    if(!mate){disconnect();start();return}
-    const wingPilot=mate.pilot;
+    const destination=nextPlanet??world,operative=nextPilot??pilot;
+    if(!mate){disconnect();world=destination;pilot=operative;start();return}
+    const nextWing=wingPilot??mate.pilot;
     detach();returning=null;mission++;
-    start();
-    mate=new Run(wingPilot,world);attach(false);
+    world=destination;pilot=operative;start();
+    mate=new Run(nextWing,world);attach(false);
     snapshot(performance.now());
+  }
+  function selectNext(key,id){
+    if(!["won","lost"].includes(run.mode))return;
+    if(key==="planet"&&!guest&&Campaign.sectorUnlocked(id,profile))nextPlanet=id;
+    if(key==="pilot"&&pilots[id]&&!Campaign.unlockHint(id,profile)){
+      nextPilot=id;
+      if(guest)send({type:"move",mission,x:0,y:0,nextPilot:id});
+    }
+  }
+  function nextCrew(){
+    return {planet:nextPlanet??world,pilot:nextPilot??pilot,wing:wingPilot??other()?.pilot};
   }
   function disconnect(){
     const old=ws;ws=null;old?.close();detach();returning=null;url="";status("");
@@ -84,20 +99,29 @@ const Coop=(()=>{
     endpoint.protocol=location.protocol==="https:"?"wss:":"ws:";endpoint.hash="";
     if(join)endpoint.searchParams.set("join",join);
     const sock=new WebSocket(endpoint);ws=sock;
-    sock.onopen=()=>{if(join)send({type:"join",pilot,id:guestId()})};
+    sock.onopen=()=>{if(join)send({type:"join",pilot,id:guestId(),deflate:typeof DecompressionStream==="function"})};
     sock.onclose=()=>{
       if(sock!==ws)return;
       ws=null;detach();url="";
       if(guest){if(run)home();$("launch").disabled=false;$("launch").textContent="Retry invitation"}
       status(guest?"Connection closed · ask the host for an active invitation":"Co-op room closed");
     };
+    let incoming=Promise.resolve();
     sock.onmessage=e=>{
       if(sock!==ws)return;
+      if(guest){
+        incoming=incoming.then(async()=>{
+          if(sock!==ws)return;
+          const msg=JSON.parse(await CoopSync.unpack(e.data));
+          if(sock===ws&&msg.type==="frame")receive(msg);
+        }).catch(()=>sock.close());
+        return;
+      }
       const msg=JSON.parse(e.data);
-      if(guest){if(msg.type==="frame")receive(msg);return}
       if(msg.type==="room"){url=new URL("#join="+msg.token,pages?location.href:msg.publicUrl||location.href).href;inviteField();return}
       if(msg.type==="left"){if(mate)returning=mate;detach();status("Wingmate left · solo difficulty restored");return}
       if(msg.type==="join"&&!mate&&run&&!["lost","won"].includes(run.mode)&&Number.isInteger(msg.pilot)&&pilots[msg.pilot]&&typeof msg.id==="string"&&msg.id.length<=64){
+        compressFrames=msg.deflate===true&&typeof CompressionStream==="function";
         const resume=returning&&identity===msg.id&&returning.mode!=="lost";
         mate=resume?returning:new Run(msg.pilot,world);returning=null;identity=msg.id;
         attach(resume);
@@ -105,6 +129,7 @@ const Coop=(()=>{
       }
       if(!mate||(msg.mission??0)!==mission)return;
       if(msg.type==="move"&&Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
+        if(["won","lost"].includes(run.mode)&&Number.isInteger(msg.nextPilot)&&pilots[msg.nextPilot])wingPilot=msg.nextPilot;
         mx=Math.max(-1,Math.min(1,msg.x));my=Math.max(-1,Math.min(1,msg.y));inputAt=performance.now();
         inputStamp=Number.isFinite(msg.at)?msg.at:0;appliedSeconds=0;
         if(Number.isFinite(msg.w)&&Number.isFinite(msg.h)){
@@ -169,7 +194,7 @@ const Coop=(()=>{
       updateRewardTimer(run);updateRewardTimer(mate);
     }
     for(const ev of run.events)networkEvents.add(ev);
-    if(now-lastFrame<125||ws.bufferedAmount>32768)return;
+    if(pendingFrame||now-lastFrame<125||ws.bufferedAmount>32768)return;
     lastFrame=now;
     const state={};
     for(const k of ["t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
@@ -182,10 +207,20 @@ const Coop=(()=>{
     state.drops=state.drops.filter(d=>d.v<=0||near(d));
     state.fx=state.fx.filter(f=>f.k!=="spark"&&f.k!=="damage"||near(f));
     state.mode=["lost","won"].includes(run.mode)?run.mode:mate.mode==="choice"?"choice":run.mode==="paused"?"paused":"play";
+    if(["won","lost"].includes(state.mode)){state.nextPlanet=nextPlanet??world;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=Math.floor(run.credits)}
     state.chestReveals=mate.chestReveals||[];
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
     state.partner={downed:!!run.downed,x:run.x,y:run.y,pilot:run.pilot,hp:run.hp,maxHp:run.maxHp,walkCycle:run.walkCycle,walkLeft:run.walkLeft,walking:run.walking,facing:run.facing};
-    send({type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state),events:[...networkEvents]});
+    const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state),events:[...networkEvents]};
+    if(compressFrames){
+      const text=JSON.stringify(frame),job=CoopSync.pack(text).catch(()=>text);
+      pendingFrame=job;
+      job.then(payload=>{
+        if(pendingFrame!==job)return;
+        pendingFrame=null;
+        if(ws?.readyState===WebSocket.OPEN)ws.send(payload);
+      });
+    }else send(frame);
     networkEvents.clear();
   }
   function interpolateFrom(actor,x,y){
@@ -205,6 +240,7 @@ const Coop=(()=>{
     if(!run){
       pilot=msg.state.pilot;world=msg.state.world;run=new Run(pilot,world);run.coopActive=true;MenuMusic.stop();$("menu").hidden=true;$("game").hidden=false;$("lab").hidden=true;resize();screen="";
     }
+    nextPlanet=msg.state.nextPlanet??null;wingPilot=msg.state.nextHost??null;
     partner={...msg.state.partner};round=msg.round;guestSeconds=msg.seconds;
     Object.assign(run,msg.state);
     run.shots=msg.state.shots.map(shot=>({...shot}));
@@ -288,6 +324,6 @@ const Coop=(()=>{
     disconnect();home();location.hash="";location.reload();
   }
   window.addEventListener("pagehide",disconnect);
-  return {rewardSeconds:()=>guest?guestSeconds:seconds(run),guest,join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,
+  return {selectNext,nextCrew,rewardSeconds:()=>guest?guestSeconds:seconds(run),guest,join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,
     pick:index=>send({type:"pick",mission,round,index}),chest:()=>send({type:"chest",mission,round})};
 })();

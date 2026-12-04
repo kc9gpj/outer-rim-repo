@@ -148,7 +148,7 @@ function syncCampaign(force=false){
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
 function home(){Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();phoneSetup(false);$("pilots").children[rosterOrder.indexOf(pilot)].focus({preventScroll:true});if(sound&&profile.music)MenuMusic.start()}
-function pause(){if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
+function pause(){if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
@@ -264,6 +264,39 @@ function closeChest(){
   if(Coop.guest){Coop.chest();return}
   run.chestReveals.shift();screen="";syncCampaign(true);dialog();
 }
+function missionResults(){
+  const mate=Coop.other(),p1=Coop.guest?mate?.pilot:run.pilot,p2=Coop.guest?run.pilot:mate?.pilot;
+  const card=run.scorecard||{},ids=new Set(["P1/"+p1,...(p2===undefined?[]:["P2/"+p2]),...Object.keys(card)]);
+  const number=n=>Math.round(n||0).toLocaleString();
+  const coop=p2!==undefined||Object.keys(card).some(id=>id.startsWith("P2/"));
+  const rows=[],breakdown=[];
+  for(const id of ids){
+    const [slot,operative]=id.split("/"),field=id==="field";
+    if(!field&&(!["P1","P2"].includes(slot)||!pilots[operative]))continue;
+    const name=field?"Battlefield":(coop?slot+" · ":"")+pilots[operative].name;
+    const row=card[id]||{};
+    rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
+    const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
+    if(weapons.length&&!field)breakdown.push('<details><summary>'+name+' · weapon damage</summary><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></details>');
+  }
+  const stats=[["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
+  return '<section class="mission-results"><dl class="result-totals">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl><table><thead><tr><th>Operative</th><th>Kills</th><th>Damage</th><th>Bosses¹</th>'+(coop?'<th>Revives</th>':'')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table><small>¹ Includes minibosses.</small>'+breakdown.join("")+(run.partialScore?'<small>Combat breakdown starts when this older save was resumed.</small>':'')+'</section>';
+}
+function redeployOptions(){
+  const next=Coop.nextCrew();
+  const button=(key,id,name,selected)=>'<button class="secondary" data-next="'+key+'" data-id="'+id+'" aria-pressed="'+(id===selected)+'">'+name+'</button>';
+  const planets=Coop.guest?'':'<fieldset><legend>Next planet</legend>'+sectorOrder.filter(i=>Campaign.sectorUnlocked(i,profile)).map(i=>button("planet",i,worlds[i][0],next.planet)).join("")+'</fieldset>';
+  return '<section class="redeploy-options">'+planets+'<details><summary>Your operative · <b data-next-name></b></summary><div>'+rosterOrder.filter(i=>!Campaign.unlockHint(i,profile)).map(i=>button("pilot",i,pilots[i].name,next.pilot)).join("")+'</div></details><small data-next-crew></small></section>';
+}
+function refreshRedeploy(){
+  const summary=$("modal").querySelector("[data-next-crew]");
+  if(!summary)return;
+  const next=Coop.nextCrew();
+  const description=(Coop.guest?"Awaiting host · ":"")+worlds[next.planet][0]+(pilots[next.wing]?" · Wingmate: "+pilots[next.wing].name:"");
+  if(summary.textContent!==description)summary.textContent=description;
+  const name=$("modal").querySelector("[data-next-name]");
+  if(name.textContent!==pilots[next.pilot].name)name.textContent=pilots[next.pilot].name;
+}
 function dialog(){
   if(!run)return;
   const mode=showingChest()?"chest":run.mode;
@@ -271,6 +304,7 @@ function dialog(){
   const rewardTime=Coop.rewardSeconds();
   const countdown=rewardTime?(mode==="chest"?"Auto-continue":"Auto-pick first upgrade")+" in "+rewardTime+"s":"";
   if(screen===mode){
+    if(mode==="won"||mode==="lost")refreshRedeploy();
     const clock=$("reward-countdown");
     if(clock&&clock.textContent!==countdown)clock.textContent=countdown;
     return;
@@ -342,15 +376,16 @@ function dialog(){
   }else{
     syncCampaign(true);
     title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
-    body=pilots[pilot].name+" survived "+missionTime(run.stageTime)+", reached level "+run.level+" and defeated "+run.kills+" enemies."+(profile.sector>world?" "+worlds[world+1][0]+" is open.":"");
-    if(!testing)body+=" Banked "+Math.floor(run.credits).toLocaleString()+" Galactic Credits. Balance "+Campaign.bank().credits.toLocaleString()+" CR.";
+    body=profile.sector>world&&worlds[world+1]?worlds[world+1][0]+" is open.":"";
     buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Mission briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';tone(mode==="won"?660:130,.2);
   }
   if(Coop.guest&&["lost","won","paused"].includes(mode)){
-    body=mode==="paused"?"The host paused the mission.":worlds[world][0]+" · "+run.kills+" team kills";
+    body=mode==="paused"?"The host paused the mission.":"";
     buttons='<div class="actions"><button data-act="home">Leave mission</button></div>';
   }
+  if(mode==="won"||mode==="lost")buttons=missionResults()+(testing?"":redeployOptions())+buttons;
   modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+((mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
+  if(mode==="won"||mode==="lost")refreshRedeploy();
   if(mode==="chest"){
     const button=modal.querySelector('[data-act="close-chest"]');
     const animations=modal.querySelector("li:last-child")?.getAnimations()||[];
@@ -361,13 +396,19 @@ function dialog(){
     return;
   }
   if(mode==="choice")syncCampaign(true);
-  const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"]')||modal.querySelector("button"));
+  const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector(".redeploy-options summary")||modal.querySelector("button"));
   focus?.focus({preventScroll:true});
 }
 $("modal").onclick=e=>{
   const b=e.target.closest("button");if(b?.dataset.act==="close-chest"){closeChest();return}
   if(!b||b.disabled||!run||choiceLocked()||(run.mode==="choice"&&e.detail>1))return;
   const action=b.dataset.act;
+  if(b.dataset.next){
+    const key=b.dataset.next;Coop.selectNext(key,Number(b.dataset.id));
+    for(const option of $("modal").querySelectorAll('[data-next="'+key+'"]'))option.setAttribute("aria-pressed",option===b);
+    if(key==="pilot"){const details=b.closest("details");details.open=false;details.querySelector("summary").focus()}
+    refreshRedeploy();return;
+  }
   if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
   else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}

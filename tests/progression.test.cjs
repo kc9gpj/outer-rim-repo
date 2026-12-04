@@ -1057,3 +1057,22 @@ test("a slow foreground frame reaches the finale at the active time limit in bot
     assert.ok(run.stageTime>=1800);
   }
 });
+
+test("the scorecard counts enemy HP removed and credits delayed attacks to their owner",()=>{
+  const run=new Run();
+  run.spawn(0);
+  const enemy=run.enemies[0];
+  Object.assign(enemy,{hp:50,maxHp:50});
+  run.damage(enemy,15,0,0,"bolt","echo");
+  run.releaseGrip(enemy,100,true,"P2/8");
+  run.damage(enemy,20,0,0,"bolt");
+  run.damage(run.crates[0],1,0,0,"bolt");
+  assert.deepEqual(run.scorecard["P1/0"],{kills:0,damage:15,bosses:0,revives:0,weapons:{echo:15}});
+  assert.deepEqual(run.scorecard["P2/8"],{kills:1,damage:35,bosses:0,revives:0,weapons:{choke:35}});
+  run.spawnMiniboss(0);const boss=run.enemies.at(-1);
+  Object.assign(boss,{x:run.x,y:run.y,hp:10});
+  run.takeSupply("seismic","P2/8");
+  for(let i=0;i<100;i++)run.updateFields(1/60);
+  assert.equal(run.scorecard["P2/8"].bosses,1);
+  assert.equal(run.scorecard["P2/8"].weapons.seismic,10);
+});

@@ -157,6 +157,29 @@ const CoopSync=(()=>{
       return state;
     };
   }
-  return {encoder,decoder};
+  async function pack(text){
+    if(text.length<512||text.length>524288)return text;
+    const stream=new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    let binary="";
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    const packed="~"+btoa(binary);
+    return packed.length<text.length?packed:text;
+  }
+  async function unpack(text){
+    if(text[0]!=="~")return text;
+    const bytes=Uint8Array.from(atob(text.slice(1)),c=>c.charCodeAt(0));
+    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    const chunks=[];let size=0;
+    for(;;){
+      const {value,done}=await reader.read();
+      if(done)break;
+      size+=value.length;
+      if(size>2097152){await reader.cancel();throw Error("Co-op frame too large")}
+      chunks.push(value);
+    }
+    return new Blob(chunks).text();
+  }
+  return {encoder,decoder,pack,unpack};
 })();
 if(typeof module!=="undefined")module.exports=CoopSync;

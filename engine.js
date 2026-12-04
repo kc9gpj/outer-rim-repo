@@ -220,6 +220,7 @@ const Galaxy = (() => {
   class Run {
     constructor(pilot=0,world=0,random=Math.random){
       Object.assign(this,{pilot,world,random,x:0,y:0,t:0,hp:pilots[pilot].hp,maxHp:pilots[pilot].hp,xp:0,lastPickup:-10,pickupCount:0,pickupXP:0,lastHeal:-10,healAmount:0,bactaAt:0,levelGoal:0,levelAt:-10,level:1,need:.5,kills:0,spawnAt:0,phaseIndex:0,waveNumber:0,nextElite:120,fields:[],hazards:[],boss:false,mode:"play",inv:0,enemies:[],drops:[],shots:[],fx:[],gear:{[pilots[pilot].weapon]:1},timer:{},cards:[],serial:0,facing:0,notice:"",events:new Set(),shake:0,hurtGlow:0,kx:0,ky:0,credits:0,revived:0,skips:1,banishes:1,banned:new Set()});
+      this.scoreOwner="P1/"+pilot;this.scorecard={};
       this.draftedPassives=true;this.extendedRanks=true;this.enemyHealthDoubled=true;this.fast=false;this.halfW=0;this.halfH=0;this.recycleAt=860;this.nextBurn=0;
       this.landmark={cuts:{},claimed:false,progress:0};this.rubble={};
       this.cells=new Map();this.crates=[];this.region="";this.updateRegion();
@@ -299,10 +300,11 @@ const Galaxy = (() => {
       this.drops.push({x:e.x,y:e.y,v:kind==="xp"?4:0,kind});
       this.events.add("cache");this.fx.push({k:"spark",x:e.x,y:e.y,a:e.phase,r:25,life:.24});
     }
-    takeSupply(kind){
+    takeSupply(kind,owner=this.scoreOwner){
       if(rareSupplies[kind]){
         const max=kind==="orbital"?8:kind==="superlaser"?3:kind==="tiebomber"?2.65:kind==="ywing"?2.4:seismicBlastAt+.55;
         const drop={x:this.x,y:this.y};
+        if(owner!==this.scoreOwner)drop.scoreOwner=owner;
         if(kind==="seismic"){
           drop.releaseX=this.x+(this.walkLeft?-8:8);drop.releaseY=this.y-3;
         }
@@ -826,7 +828,7 @@ const Galaxy = (() => {
       if(Math.hypot(survivor.x-pod.x,survivor.y-pod.y)>32)return;
       Object.assign(fallen,{downed:false,x:survivor.x,y:survivor.y,hp:Math.ceil(fallen.maxHp*.5),inv:3});
       if(this.world===6&&this.boss){this.outsideArena=true;mate.outsideArena=true}
-      this.reviveChest=null;this.events.add("revive");
+      this.scoreRow(survivor.scoreOwner).revives++;this.reviveChest=null;this.events.add("revive");
       this.notice=pilots[fallen.pilot].name+" revived";this.messageUntil=this.t+4;
     }
     updateLandmark(mx,my,dt){
@@ -1360,7 +1362,10 @@ const Galaxy = (() => {
       const factor=active?2:.5;
       e.maxHp*=factor;e.hp*=factor;e.coopScaled=active;
     }
-    damage(e,n,a=0,push=0,weapon="",visualWeapon=weapon){
+    scoreRow(owner){
+      return this.scorecard[owner]??={kills:0,damage:0,bosses:0,revives:0,weapons:{}};
+    }
+    damage(e,n,a=0,push=0,weapon="",visualWeapon=weapon,owner=this.scoreOwner){
       if(this.coopActive&&!e.crate)this.scaleEnemy(e,true);
       if(e.hp<=0)return;
       if(e.action==="shield"&&["bolt","caster","throw","remote"].includes(weapon)&&Math.cos(a+Math.PI-e.lock)>.35){
@@ -1369,6 +1374,13 @@ const Galaxy = (() => {
       if(this.shieldedGungan(e))n*=.30;
       const incoming=weapon||push?a:Math.atan2(e.y-this.y,e.x-this.x);
       if(e.action==="exposed"&&(this.world!==3||Math.cos(incoming+Math.PI-e.lock)<.4))n*=1.5;
+      if(n>0&&!e.crate){
+        const row=this.scoreRow(weapon==="trample"?"field":owner),dealt=Math.min(n,e.hp);
+        row.damage+=dealt;
+        const key=visualWeapon==="incendiary"?"remote":visualWeapon;
+        if(key)row.weapons[key]=(row.weapons[key]||0)+dealt;
+        if(n>=e.hp){row.kills++;if(e.mini!==undefined||e.rank===2)row.bosses++}
+      }
       e.hp-=n;e.hit=.16;
       if(e.crate){if(e.hp<=0)this.breakCache(e);else this.events.add("hit");return}
       if(n>0)e.hitAngle=push||weapon?a:Math.atan2(e.y-this.y,e.x-this.x);
@@ -1479,7 +1491,7 @@ const Galaxy = (() => {
           this.events.add("proton-impact");
           for(const e of targets){
             const dx=e.x-f.x,dy=e.y-f.y;
-            if(e.hp>0&&Math.hypot(dx,dy)<tieBomb.radius+e.r)this.damage(e,tieBomb.damage*(1+this.stageTime/600),Math.atan2(dy,dx),0,f.k);
+            if(e.hp>0&&Math.hypot(dx,dy)<tieBomb.radius+e.r)this.damage(e,tieBomb.damage*(1+this.stageTime/600),Math.atan2(dy,dx),0,f.k,f.k,f.scoreOwner);
           }
           f.aimed=false;f.ticks++;
         }
@@ -1501,7 +1513,7 @@ const Galaxy = (() => {
           const dx=e.x-f.x,dy=e.y-f.y;
           const hit=lanes?lanes.some(lane=>Math.hypot((vertical?dy:dx)-along,(vertical?dx:dy)-lane)<bombRadius+e.r):
             f.k==="seismic"?Math.hypot(dx,dy)<seismicRadius+e.r:Math.abs(dx)<24+e.r&&Math.abs(dy)<(this.halfH||300)+e.r;
-          if(hit)this.damage(e,(lanes?(vertical?tieBomb.damage:195):f.k==="seismic"?260:192)*(1+this.stageTime/600),Math.atan2(dy,dx),0,f.k);
+          if(hit)this.damage(e,(lanes?(vertical?tieBomb.damage:195):f.k==="seismic"?260:192)*(1+this.stageTime/600),Math.atan2(dy,dx),0,f.k,f.k,f.scoreOwner);
         }
         f.ticks++;
       }
@@ -1555,14 +1567,14 @@ const Galaxy = (() => {
       this.fx.push({k:"reckoningBolt",x,y,tx:target.x,ty:target.y,life:.22});
       if(target.hp>0)this.damage(target,damage,Math.atan2(target.y-y,target.x-x),0,weapon);
     }
-    releaseGrip(e,damage,evolved){
+    releaseGrip(e,damage,evolved,owner=this.scoreOwner){
       if(evolved)this.fx.push({k:"gripCollapse",x:e.x,y:e.y-5,r:Math.min(38,e.r+15),life:.32});
-      this.damage(e,damage,Math.atan2(e.y-this.y,e.x-this.x),0,"choke");
+      this.damage(e,damage,Math.atan2(e.y-this.y,e.x-this.x),0,"choke","choke",owner);
     }
     grip(e,damage,hold,evolved){
       const duration=this.controlDuration(e,hold*(e.rank===2?.35:e.mini!==undefined?.45:1));
       if(!duration){this.releaseGrip(e,damage,evolved);return}
-      e.gripUntil=this.t+duration;e.gripDamage=damage;e.evolvedGrip=evolved;e.dash=0;e.windup=0;
+      e.gripUntil=this.t+duration;e.gripDamage=damage;e.gripOwner=this.scoreOwner;e.evolvedGrip=evolved;e.dash=0;e.windup=0;
     }
     castDiscipline(k,lv){
       if(k==="gauntlet"){
@@ -2070,7 +2082,7 @@ const Galaxy = (() => {
         if(Math.abs(dx)>1)e.facingLeft=dx<0;
         if(e.gripDamage){
           if(e.gripUntil>this.t){e.hit=Math.max(0,e.hit-dt);continue}
-          const damage=e.gripDamage;e.gripDamage=0;this.releaseGrip(e,damage,e.evolvedGrip);
+          const damage=e.gripDamage;e.gripDamage=0;this.releaseGrip(e,damage,e.evolvedGrip,e.gripOwner);
           if(e.hp<=0)continue;
         }
         const camp=e.guard&&(e.guardPilot===11?this.secondRescue:this.rescue);
@@ -2145,7 +2157,7 @@ const Galaxy = (() => {
             else this.notice="+"+this.earnCredits(50)+" Galactic Credits";
             this.messageUntil=this.t+3;this.events.add("supply");
           }else if(g.kind==="bacta")collector.collectBacta();
-          else if(g.kind&&g.kind!=="xp")this.takeSupply(g.kind);
+          else if(g.kind&&g.kind!=="xp")this.takeSupply(g.kind,collector.scoreOwner);
           else if(g.v<0)this.openChest(g.rewards||1,!!g.rewards,true);
           else this.collectXP(g.v);
           g.gone=true;
