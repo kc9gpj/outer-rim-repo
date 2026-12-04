@@ -84,14 +84,13 @@ const Art=(()=>{
     hero(g,id,51,38,id===2?1.55:1.7);
   }
   function banner(c,w){
-    const W=c.width=960,H=c.height=315,g=c.getContext("2d"),color="#"+Galaxy.worlds[w][3];
-    g.fillStyle="#111922";g.fillRect(0,0,W,H);
-    const glow=g.createRadialGradient(716,145,30,716,145,365);glow.addColorStop(0,color+"3f");glow.addColorStop(1,"#10182000");g.fillStyle=glow;g.fillRect(0,0,W,H);
-    for(let i=0;i<430;i++){const x=hash(i,1)*W,y=hash(i,2)*H,r=hash(i,3);g.fillStyle=r>.84?"#c5d1ce":"#647480";g.globalAlpha=.3+r*.65;g.fillRect(x,y,r>.94?2:1,r>.94?2:1)}g.globalAlpha=1;
-    c.classList.toggle("station-banner",w===5);
-    g.drawImage(orb(w,w===5),576,7,294,294);
-    for(let i=0;i<3;i++){g.save();g.translate(490+i*29,196-i*19+(i===2?23:0));g.rotate(-.38);g.scale(i===0?1.15:.65,i===0?1.15:.65);poly(g,"#839099",[-19,-6,8,-2,17,0,7,2,-19,7,-12,1]);g.fillStyle="#f3a36a";g.fillRect(-20,-2,5,3);g.restore()}
-    const veil=g.createLinearGradient(0,0,610,0);veil.addColorStop(0,"#0b111bdb");veil.addColorStop(.55,"#0b111b66");veil.addColorStop(1,"#0b111b00");g.fillStyle=veil;g.fillRect(0,0,W,H);
+    const W=c.width=400,H=c.height=400,g=c.getContext("2d"),color="#"+Galaxy.worlds[w][3];
+    g.clearRect(0,0,W,H);
+    const glow=g.createRadialGradient(200,200,30,200,200,200);glow.addColorStop(0,color+"3f");glow.addColorStop(1,"#10182000");g.fillStyle=glow;g.fillRect(0,0,W,H);
+    for(let i=0;i<155;i++){const x=hash(i,1)*W,y=hash(i,2)*H,r=hash(i,3);g.fillStyle=r>.84?"#c5d1ce":"#647480";g.globalAlpha=.3+r*.65;g.fillRect(x,y,r>.94?2:1,r>.94?2:1)}g.globalAlpha=1;
+    g.drawImage(orb(w,w===5),52,52,296,296);
+    for(let i=0;i<3;i++){g.save();g.translate(23+i*22,264-i*19+(i===2?23:0));g.rotate(-.38);g.scale(i===0?1.15:.65,i===0?1.15:.65);poly(g,"#839099",[-19,-6,8,-2,17,0,7,2,-19,7,-12,1]);g.fillStyle="#f3a36a";g.fillRect(-20,-2,5,3);g.restore()}
+
   }
   function enemy(g,w,e){
     const x=e.x,y=e.y,scale=e.rank===2?2.1:e.rank===1?1.45:1,col=e.hit?"#fff8d9":"#"+Galaxy.worlds[w][3];
