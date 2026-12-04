@@ -99,7 +99,7 @@ const CombatAudio=(()=>{
     {name:"Ahsoka",pitch:202,tract:1.13,rasp:.10,lines:["yah","eik","hau"]},
     {name:"Leia",pitch:183,tract:1.08,rasp:.06,lines:["ahm","eh","aik"]},
     {name:"Chewbacca",pitch:76,tract:.76,rasp:.65,lines:["wou","rau","urr"]},
-    {name:"Plo",pitch:96,tract:.84,rasp:.28,radio:true,lines:["hom","ruh","oum"]},
+    {name:"Boba",pitch:96,tract:.84,rasp:.28,radio:true,lines:["hom","ruh","oum"]},
     {name:"Vader",pitch:67,tract:.72,rasp:.32,lines:["hum","ogh","haa"]},
     null,null,
     {name:"Grievous",pitch:78,tract:.78,rasp:.48,radio:true,lines:["hom","ruh","oum"]}
@@ -153,8 +153,8 @@ const CombatAudio=(()=>{
     voice(audio,"sine",pitch*1.006,pitch,length,volume,6000,delay);
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
-  const clips={},alias={rotors:"saber",cleave:"saber"},files={saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
-    sundering:.54,stationCannon:.5,"tavion-arrival":.62,"desann-arrival":.62,seismic:.95,tiebomber:.55,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
+  const clips={},alias={rotors:"saber",cleave:"saber"},files={rocketLaunch:"boba-rocket-launch",rocketImpact:"boba-rocket-impact",saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
+    rocketLaunch:.37,rocketImpact:.49,sundering:.54,stationCannon:.5,"tavion-arrival":.62,"desann-arrival":.62,seismic:.95,tiebomber:.55,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
     saber:.5,throw:.5,caster:.5,parry:.5,deflect:.55,
     cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
     revive:.6,scrap:.4,break:.4,shatter:.45
@@ -166,7 +166,7 @@ const CombatAudio=(()=>{
     {clips:["hurt-ahsoka-1","hurt-ahsoka-2","hurt-ahsoka-3"],rate:1.1},
     {clips:["hurt-leia-1","hurt-leia-2","hurt-leia-3"],rate:1.03},
     {clips:["hurt-chewie-1","hurt-chewie-2","hurt-chewie-3"],rate:.95},
-    {clips:["hurt-plo-1","hurt-plo-2","hurt-plo-3"],rate:.86},
+    {clips:["boba-pain25","boba-pain50","boba-pain75"],rate:1},
     {clips:["hurt-vader-1","hurt-vader-2","hurt-vader-3"],rate:1},
     null,null,
     {clips:["enemy-droid-1","enemy-droid-2","enemy-droid-3"],rate:.86}
@@ -252,7 +252,7 @@ const CombatAudio=(()=>{
     if(quote&&run&&!run.training&&!Object.keys(characterClips).some(key=>run.events.has(key))){
       if(quote==="unlimited"){
         fire("quote-unlimited",.85);
-        run.nextQuoteAt=run.t+120*(run.fast?2:1);
+        run.nextQuoteAt=run.t+120;
       }else if(!run.events.has("quote:unlimited")&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)){
         const scream=quote==="wilhelm";
         if(!scream)run.memeMap??=Math.random()<.5;
@@ -260,7 +260,7 @@ const CombatAudio=(()=>{
         if(eligible&&Math.random()<(scream?.005:.5)&&fire("quote-"+quote,.85)){
           if(!scream)run.memePlayed=true;
           (run.heardQuotes??=[]).push(quote);
-          run.nextQuoteAt=run.t+120*(run.fast?2:1);
+          run.nextQuoteAt=run.t+120;
         }
       }
     }
@@ -282,7 +282,7 @@ const CombatAudio=(()=>{
     const pilot=run?.pilot??0;
     if(id==="hurt"&&pilot===8){
       if(run.t<(run.vaderHurtVoiceAt||0)){synthesize(audio,"impact",run,pilot,0);return}
-      run.vaderHurtVoiceAt=run.t+20*(run.fast?2:1);
+      run.vaderHurtVoiceAt=run.t+20;
     }
     const take=id==="hurt"?reactionTake(pilot):0;
     if(id==="hurt"){
@@ -431,6 +431,18 @@ const CombatArt=(()=>{
   function field(g,f,t,reduce,halfHeight){
     const phase=reduce?0:t,remaining=Math.max(0,f.life/f.max);
     g.save();g.translate(f.x,f.y);
+    if(f.k==="wristRocket"){
+      const u=Math.max(0,1-f.life/f.flight),dx=f.tx-f.x,dy=f.ty-f.y;
+      const arc=reduce?12:Math.min(65,20+Math.hypot(dx,dy)*.12);
+      g.strokeStyle=f.evolved?"#ffc76b":"#e8a05f";g.lineWidth=1.4;g.setLineDash([5,5]);
+      g.beginPath();g.ellipse(dx,dy,12+8*(1-u),6+4*(1-u),0,0,7);g.stroke();g.setLineDash([]);
+      if(f.life<=f.flight){
+        g.translate(dx*u,dy*u-arc*Math.sin(u*Math.PI));g.rotate(Math.atan2(dy-arc*Math.PI*Math.cos(u*Math.PI),dx));
+        Art.poly(g,"#ff7d27",[-4,-2,-18,0,-4,2]);Art.poly(g,"#fff1aa",[-4,-1,-11,0,-4,1]);
+        Art.poly(g,"#d2dbc2",[-6,-2,4,-2,8,0,4,2,-6,2]);Art.poly(g,"#a14e40",[-4,-1,-7,-4,-2,-2]);
+      }
+      g.restore();return;
+    }
     if(f.k==="incendiary"){
       const age=f.max-f.life,progress=Math.min(1,age/f.flight);
       const [a,b]=f.patches;
@@ -841,12 +853,6 @@ const CombatArt=(()=>{
           Art.poly(g,"#85ff9c",[6,side*3,15,side*12,8+sweep*28,side*7,18,side*4]);
         }
         line(g,7,0,24+sweep*24,0,"#dcffc7",3);
-      }else if(f.pilot===7){
-        for(let i=-1;i<=1;i++){
-          g.save();g.rotate(i*.45);const r=10+sweep*13;
-          g.strokeStyle="#bcacff";g.lineWidth=2;g.beginPath();g.moveTo(5,0);
-          g.lineTo(r*.56,-4);g.lineTo(r*.5,3);g.lineTo(r,0);g.stroke();g.restore();
-        }
       }else{
         const length=Math.hypot(f.tx-f.x,f.ty-f.y);
         for(let i=0;i<3;i++){
@@ -885,6 +891,9 @@ const CombatArt=(()=>{
       for(let i=0;i<8;i++){g.rotate(Math.PI/4);line(g,f.r*age,0,f.r*(age+.15),-2,"#fff0cf",2)}
     }else if(f.k==="blast"||f.k==="rupture"){
       explosion(g,f,reduce);
+      if(f.rocket&&!reduce){
+        g.globalAlpha=p*.85;facets(g,f.evolved?14:9,f.r*age*.5,f.r*(.65+.55*age),3,.3,"#ffc370");
+      }
       if(f.evolved){
         g.globalAlpha=p*.8;facets(g,9,f.r*age*.55,f.r*(.35+.65*age),3,-.22,"#deb6ff");
         g.strokeStyle="#ac87ff";g.beginPath();g.ellipse(0,0,f.r*(.3+.7*age),f.r*(.08+.23*age),-.22,0,Math.PI*2);g.stroke();

@@ -47,9 +47,12 @@ test("a completed loadout can refresh a timed weapon boost without stacking it",
   assert.equal(run.might, base);
 });
 
-test("the final miniboss pair arrives with the sector bosses", () => {
+test("the last miniboss pair arrives at 25 minutes and sector bosses at 30", () => {
   const run = new Run();
   run.t = 1499.99;
+  run.step(.02);
+  assert.equal(run.boss,false);
+  run.t = 1799.99;
   run.step(.02);
   assert.equal(run.enemies.filter(e => e.mini === 4).length, 2);
   assert.equal(run.enemies.filter(e => e.rank === 2).length, 2);
@@ -90,6 +93,8 @@ test("sector victory requires every surviving boss and miniboss in either kill o
   for (const miniLast of [true, false]) {
     const run = new Run();
     run.t = 1499.99;
+    run.step(.02);
+    run.t = 1799.99;
     run.step(.02);
     const bosses = run.enemies.filter(e => e.rank === 2 || e.mini !== undefined);
     bosses.sort((a, b) => (Number(a.rank === 2) - Number(b.rank === 2)) * (miniLast ? -1 : 1));
@@ -145,13 +150,14 @@ test("orbital support delivers 32 TIE-strength blasts in eight seconds in either
 
   for (const fast of [false, true]) {
     run.fast = fast;
+    run.t = fast ? 300 : 600;
     run.fx.length = 0;
     place(inside, 85 + inside.r - 1, 0);
     place(outside, 85 + outside.r + 1, 0);
     run.takeSupply("orbital");
-    for (let i = 0; i < 479; i++) run.updateFields((fast ? 2 : 1) / 60);
+    for (let i = 0; i < 479; i++) run.updateFields(1 / 60);
     assert.equal(run.fields.length, 1);
-    run.updateFields((fast ? 2 : 1) / 60 + 1e-9);
+    run.updateFields(1 / 60 + 1e-9);
     assert.equal(run.fields.length, 0);
     assert.equal(run.fx.filter(f => f.k === "blast").length, 32);
     assert.equal(inside.hp, 20000 - 32 * bombDamage);
@@ -269,7 +275,7 @@ test("Sidious channels ramping pulses and the evolution splits across separate t
 
 test("Grievous spins two front blades, then evolves to cover his rear without stacking overlaps", () => {
   const run = new Run(11);
-  assert.equal(new Run(7).gear.arc, 1);
+  assert.equal(new Run(7).gear.rockets, 1);
   assert.ok(!new Run(7).canUpgrade("rotors"));
   assert.ok(run.draftPool().includes("rotors"));
   for (const x of [39,-66]) {
@@ -318,6 +324,13 @@ test("both Geonosis camps can be rescued independently in either order", () => {
     Object.assign(run.enemies.at(-1),{x:run.secondAlly.x+35,y:run.secondAlly.y,hp:1000});
     run.updateAlly("secondAlly",0);run.updateFields(.02);
     assert.ok(run.enemies.at(-1).hp<1000);
+    run.spawn(0);
+    const target=run.enemies.at(-1);
+    Object.assign(target,{x:run.ally.x+40,y:run.ally.y,hp:1000});
+    run.updateAlly("ally",0);
+    assert.ok(run.fields.some(f=>f.k==="wristRocket"&&f.x===run.ally.x&&f.tx===target.x));
+    run.updateFields(.6);
+    assert.ok(target.hp<1000);
   }
 });
 
@@ -382,8 +395,11 @@ test("station finale spawns Fyyar and Desann and requires both kills", () => {
   const run = new Run(12, 5);
   run.t = 1499.99;
   run.step(.02);
+  assert.equal(run.boss,false);
+  run.t = 1799.99;
+  run.step(.02);
   const commanders = run.enemies.filter(e => e.rank === 2 || e.mini !== undefined);
-  assert.deepEqual(commanders.map(e => e.mini ?? "final"), ["final", 4]);
+  assert.deepEqual(commanders.map(e => e.mini ?? "final"), [4, "final"]);
   run.damage(commanders[0], commanders[0].hp + 1);
   assert.equal(run.mode, "play");
   run.damage(commanders[1], commanders[1].hp + 1);
@@ -400,7 +416,8 @@ test("station fireteams alternate rifle squads, pike guards and paired cannon fi
     e.nextAttack = 0;
     run.advanceEnemy(e, 150, 0, 150, .02);
   }
-  assert.equal(run.hazards.length, 4);
+  assert.equal(squad.filter(e => e.gunner).length, 1);
+  assert.equal(run.hazards.length, 2);
   assert.ok(run.hazards.every(h => h.heavy && h.wait >= .8));
   guard.nextAttack = 0;
   run.advanceEnemy(guard, 52, 0, 52, .02);
@@ -446,7 +463,7 @@ test("Endor replaces alternate regular seekers with flanking boar-wolves in both
     run.swarm({ patterns: ["sector"], roles: [1], count: 2 });
     const wolves = run.enemies.filter(e => e.boar);
     const seekers = run.enemies.filter(e => Number.isFinite(e.ringAngle));
-    assert.equal(wolves.length, fast ? 16 : 8);
+    assert.equal(wolves.length, 12);
     assert.equal(wolves.length, seekers.length);
     assert.equal(wolves.length + seekers.length, run.enemies.length);
     const wolf = wolves[0], y = wolf.y;
@@ -506,7 +523,7 @@ test("Maul waits in the generator and battlefield troops cannot join the duel", 
   const run=new Run(13,6,()=>.5);
   run.x=1700;run.resolveTerrain(run,10);
   assert.ok(run.x<1680);
-  run.t=1501;run.spawnAt=Infinity;run.nextElite=Infinity;run.x=1698;
+  run.t=1801;run.spawnAt=Infinity;run.nextElite=Infinity;run.x=1698;
   run.spawn(1);
   const soldier=run.enemies[0];
   Object.assign(soldier,{x:1710,y:0});
@@ -597,7 +614,7 @@ test("Naboo deploys mirrored pairs, including AATs and fambaas at the cap",()=>{
   for(const fast of [false,true])for(const shape of [0,1,2]){
     const run=new Run(0,6,()=>.5);
     Object.assign(run,{fast,t:100,waveNumber:shape,nextTankWave:0,nextFambaa:0});
-    const cap=fast?148:120;
+    const cap=144;
     for(let i=0;i<cap-7;i++)run.spawn(0);
     const before=run.enemies.length;
     run.swarm({count:2});
@@ -628,7 +645,7 @@ test("Fambaa cover protects only nearby Gungans for ten play seconds in either m
     g.x+=80;run.damage(g,100);assert.equal(g.hp,870);
     tank.x=carrier.x;tank.y=carrier.y;
     const hp=tank.hp;run.damage(tank,100);assert.equal(tank.hp,hp-100);
-    g.x=carrier.x;run.t+=10*(fast?2:1);
+    g.x=carrier.x;run.t+=10;
     run.damage(g,100);assert.equal(g.hp,770);
   }
 });
@@ -731,7 +748,12 @@ test("half of Naboo B1s track the player through the crossfire until the duel",(
     for(let wave=0;wave<3;wave++)run.nabooWave({count:1});
     const b1s=run.enemies.filter(e=>e.role===1);
     b1s.forEach((e,i)=>assert.equal(e.huntsPlayer,i%2===0));
-    const [hunter,rifle]=b1s,gungan=run.enemies.find(e=>e.role===0);
+    const hunter=b1s.find(e=>e.huntsPlayer&&!e.assaultTrooper);
+    const rifle=b1s.find(e=>!e.huntsPlayer),gungan=run.enemies.find(e=>e.role===0);
+    const assault=b1s.find(e=>e.huntsPlayer&&e.assaultTrooper);
+    run.x=180;Object.assign(assault,{x:0,y:0,marchUntil:0,nextAttack:0});
+    run.battleMove(assault,.1,180);
+    assert.equal(run.hazards.length,0);assert.ok(assault.x>0);
     run.enemies=[hunter,rifle,gungan];
     Object.assign(gungan,{x:20,y:0});run.x=160;
     for(const e of [hunter,rifle]){
@@ -767,11 +789,10 @@ test("Choke keeps elite priority and finishes wounded troops in a fresh wave",()
   assert.deepEqual(run.enemies.filter(e=>e.gripDamage),[weak,wounded,elite]);
 });
 
-test("Geonosis, Mustafar and Death Star finale reinforcements replace losses within their sector limit",()=>{
-  for(const [world,normalLimit,fastLimit] of [[3,144,252],[4,144,252],[5,36,60]])for(const fast of [false,true]){
-    const run=new Run(0,world,()=>.5);Object.assign(run,{boss:true,fast,t:1501});
+test("Endor, Geonosis, Mustafar and Death Star finale reinforcements replace losses within their sector limit",()=>{
+  for(const [world,limit] of [[2,216],[3,144],[4,144],[5,36]])for(const fast of [false,true]){
+    const run=new Run(0,world,()=>.5);Object.assign(run,{boss:true,fast,t:1800/(fast?2:1)});
     const phase={count:12,patterns:["column"],roles:[0,1,2]};
-    const limit=fast?fastLimit:normalLimit;
     run.spawn(2,2);
     for(let i=0;i<6;i++)run.swarm(phase);
     assert.equal(run.enemies.filter(e=>!e.rank).length,limit);
@@ -794,7 +815,7 @@ test("underleveled duelists take harder telegraphed hits from Vader and Maul",()
     for(const level of [1,5,ready,ready+5]){
       const run=new Run(0,world,()=>.5);run.fast=fast;run.level=level;run.equip({});
       if(world===4){run.beginRescue();run.x=run.rescue.x;run.y=run.rescue.y;run.updateRescue()}
-      else{run.t=1501;run.x=1700;run.spawnAt=run.nextElite=Infinity;run.step(.016)}
+      else{run.t=1801;run.x=1700;run.spawnAt=run.nextElite=Infinity;run.step(.016)}
       const boss=run.enemies.find(e=>e.vader||e.rank===2);
       run.x=boss.x+30;run.y=boss.y;run.t=boss.nextAttack+1;
       run.advanceEnemy(boss,30,0,30,.016);
@@ -816,7 +837,7 @@ test("resuming a boss duel restores the sector's collision radius, including old
   });
   for (const [world, radius] of [[5, 42], [6, 20]]) {
     const run = new Run(0, world);
-    run.t = 1500;
+    run.t = 1800;
     if (world === 6) run.x = 1710;
     run.step(1 / 60);
     const boss = run.enemies.find(e => e.rank === 2);
@@ -825,4 +846,124 @@ test("resuming a boss duel restores the sector's collision radius, including old
     assert.ok(campaign.checkpoint(run));
     assert.equal(campaign.restore().enemies.find(e => e.rank === 2).r, radius);
   }
+});
+
+test("regular horde kills scale crystal rewards while elites retain their reward",()=>{
+  for(const fast of [false,true]){
+    const run=new Run(0,1,()=>.5);
+    run.fast=fast;run.level=8;
+    run.swarm({count:2,patterns:["column"],roles:[0]});
+    const troops=run.enemies;
+    assert.equal(troops.length,24);
+    assert.equal(troops.filter(e=>!e.assaultTrooper).length,troops.length/3);
+    run.damage(troops[0],troops[0].hp);
+    assert.ok(run.drops.some(d=>d.v===.5*.54));
+    run.level=2;
+    run.damage(troops[1],troops[1].hp);
+    assert.ok(run.drops.some(d=>d.v===.5));
+    run.spawn(0,1);
+    const elite=run.enemies.at(-1);
+    run.damage(elite,elite.hp);
+    assert.ok(run.drops.some(d=>d.v===12));
+  }
+});
+
+test("the playable stormtrooper pierces one extra target with the E-11",()=>{
+  for(const rank of [1,7]){
+    const penetration=[1,3].map(pilot=>{
+      const run=new Run(pilot);
+      run.gear.bolt=rank;run.spawn(0);
+      Object.assign(run.enemies[0],{x:60,y:5});
+      run.fire("bolt",rank);
+      return run.shots[0].pierce;
+    });
+    assert.equal(penetration[1],penetration[0]+1);
+  }
+});
+
+test("Hurry doubles the stage clock with identical opening movement and 25% bonus XP",()=>{
+  const normal=new Run(0,0,()=>.5),hurry=new Run(0,0,()=>.5);
+  hurry.fast=true;
+  for(const run of [normal,hurry]){
+    run.step(1/60,1,0);
+    assert.equal(run.enemies.length,24);
+    run.collectXP(8);
+  }
+  assert.equal(hurry.stageTime,2*normal.stageTime);
+  assert.equal(hurry.x,normal.x);
+  assert.equal(hurry.xp,normal.xp*1.25);
+  hurry.xp=0;hurry.t=899.98;hurry.step(.01);
+  assert.equal(hurry.boss,false);
+  hurry.step(.02);
+  assert.equal(hurry.boss,true);
+});
+
+test("Endor pauses regular reinforcements at the finale boundary with a surviving crowd",()=>{
+  for(const fast of [false,true]){
+    const run=new Run(0,2,()=>.5);
+    Object.assign(run,{fast,t:1800/(fast?2:1),nextElite:Infinity});
+    for(let i=0;i<250;i++)run.spawn(0);
+    run.step(1/60);
+    assert.equal(run.enemies.filter(e=>e.rank===0).length,250);
+    assert.equal(run.enemies.filter(e=>e.rank===2).length,2);
+    run.enemies.splice(0,40);
+    run.spawnAt=0;run.step(1/60);
+    assert.equal(run.enemies.filter(e=>e.rank===0).length,216);
+  }
+});
+
+test("Boba starts with exclusive rockets and can still draft Ion Chain", () => {
+  const boba = new Run(7, 3);
+  const leia = new Run(5, 3);
+  assert.equal(boba.gear.rockets, 1);
+  assert.ok(boba.draftPool().includes("arc"));
+  assert.ok(leia.draftPool().includes("arc"));
+  assert.ok(!leia.draftPool().includes("rockets"));
+  boba.gear.rockets = 6;
+  boba.gear.emitter = 1;
+  boba.t = 480;
+  assert.equal(boba.chest(false, true), "rockets");
+  assert.equal(boba.gear.rockets, 7);
+});
+
+test("Bounty Barrage reserves one rocket for a boss and splits the rest between packs", () => {
+  const run = new Run(7, 0, () => .5);
+  const add = (x, y, rank) => {
+    run.spawn(0, rank);
+    const target = run.enemies.at(-1);
+    Object.assign(target, {x, y, hp: 10000, maxHp: 10000});
+    return target;
+  };
+  const boss = add(-220, 0, 2);
+  run.fire("rockets", 7);
+  assert.equal(run.fields.length, 1);
+  run.fields = [];
+  for (const [x, y] of [[170, 10], [10, 180], [10, -180]]) {
+    for (let i = 0; i < 5; i++) add(x + i, y, 0);
+  }
+  run.fire("rockets", 7);
+  assert.equal(run.fields.length, 3);
+  assert.deepEqual([run.fields[0].tx, run.fields[0].ty], [boss.x, boss.y]);
+  assert.equal(new Set(run.fields.map(f => f.ty)).size, 3);
+  assert.ok(run.events.has("rocketLaunch"));
+  run.updateFields(.2);
+  assert.equal(boss.hp, 10000);
+  run.updateFields(.8);
+  assert.ok(boss.hp < 10000);
+  assert.ok(run.events.has("rocketImpact"));
+});
+
+test("rocket splash tapers at the rim and stops beyond it", () => {
+  const run = new Run(7);
+  const targets = [0, 45, 65].map(x => {
+    run.spawn(0);
+    const target = run.enemies.at(-1);
+    Object.assign(target, {x, y: 0, r: 5, hp: 500, maxHp: 500});
+    return target;
+  });
+  run.launchRocket(run, targets[0], 50, 100, 0, false);
+  run.updateFields(.6);
+  assert.equal(targets[0].hp, 400);
+  assert.ok(targets[1].hp > 400 && targets[1].hp < 500);
+  assert.equal(targets[2].hp, 500);
 });

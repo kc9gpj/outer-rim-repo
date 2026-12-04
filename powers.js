@@ -1,4 +1,5 @@
 const powerGlyphs={
+ rockets:["#ffb376","M5 17q0-10 15-14 0 13-12 16l-4 2zM10 9l5 5M3 18l-1 4 5-2"],
  choke:["#fb8196","M5 13V8l2-2 2 4V4l3-2v8l2-6 2 1-1 7 3-4 2 2-3 8-4 4H9l-4-5z"],
  cleave:["#ff727b","M3 20l5-5m-2-2 5 5M9 14 19 3l2 1-9 12zM4 8l4 1m7 10 4 1"],
  gauntlet:["#ffb18e","M4 5l8-3 8 3v6q0 7-8 11-8-4-8-11zM8 13V8h2v4-6h3v6-5h2v6l2-2v3l-4 4h-3z"],

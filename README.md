@@ -1,12 +1,12 @@
 # Outer Rim Survivors
 
-Survive waves across six planets and the Death Star. Hold out for 25 minutes (12½ in Fast Mode) to reach the finale. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
+Survive waves across six planets and the Death Star. Hold out for 30 minutes (15 in Hurry Mode, with a 2× mission clock and 25% more XP) to reach the finale. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
 ## Weapons and evolutions
 
-Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open an elite or miniboss chest from 8:00 in Normal or 4:00 in Fast Mode.
+Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open an elite or miniboss chest from 8:00 on the mission clock.
 
 | Weapon and evolution | Weapon and evolution |
 | --- | --- |
@@ -20,13 +20,13 @@ Each GIF shows rank I on the left and the evolution on the right. To evolve a we
 | **Stormtrooper squad → 501st Detachment**<br>![Stormtrooper squad → 501st Detachment](media/echo.gif) | **Force Choke → Crushing Grip**<br>![Force Choke → Crushing Grip](media/choke.gif) |
 | **Crimson Cleave → Executioner’s Cross**<br>![Crimson Cleave → Executioner’s Cross](media/cleave.gif) | **Sith Gauntlet → Dark Bastion**<br>![Sith Gauntlet → Dark Bastion](media/gauntlet.gif) |
 | **Saber Rotors → Four-Armed Onslaught**<br>![Grievous and his evolved saber rotors](media/rotors.gif) | **Divided Blades → Reckoning**<br>![Anakin and his evolved dual sabers](media/sundering.gif) |
-| **Saberstaff → Duel of the Fates**<br>![Maul striking forward and reversing into a full sweep](media/staff.gif) | |
+| **Saberstaff → Duel of the Fates**<br>![Maul striking forward and reversing into a full sweep](media/staff.gif) | **Wrist Rockets → Bounty Barrage**<br>![Boba targeting enemy clusters](media/rockets.gif) |
 
 ## Operatives
 
 Start with Mace Windu, Luke Skywalker, or Kit Fisto. Rescue Ahsoka on Tatooine, Leia on Hoth, and Chewbacca on Endor. Vader starts with Force Choke. It lifts three enemies at rank I, four at rank III, five at rank IV, and six at rank VI. Crushing Grip lifts ten and strikes one nearby foe with lightning. On Mustafar, follow Vader’s signal and defeat him to unlock him. Move out of his marked Force grip or sidestep his close saber cut. Clear Hoth for Yoda, Endor for the Stormtrooper, and Mustafar for Anakin Skywalker. Clear the Death Star to unlock Darth Sidious. Follow the green **R** markers on the minimap to find rescue camps.
 
-Geonosis has two independent rescues. From deployment, head **northeast for General Grievous** or **southwest for Plo Koon**. Defeat the six guards at either camp and approach the captive to unlock him. You can rescue them in either order.
+Geonosis has two independent rescues. From deployment, head **northeast for General Grievous** or **southwest for Boba Fett**. Defeat the six guards at either camp and approach the captive to unlock him. You can rescue them in either order.
 
 ![Playable operatives](media/operatives.png)
 

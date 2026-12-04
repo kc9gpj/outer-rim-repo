@@ -222,7 +222,7 @@ const TerrainArt=(()=>{
       g.save();g.rotate(i*Math.PI/8);g.fillStyle="#27343b";g.fillRect(130,-1,99,2);
       g.fillStyle="#91e1e4";g.fillRect(225,-5,5,10);g.restore();
     }
-    g.strokeStyle=run.t<Galaxy.duration||run.boss?"#ff615d":"#89e6db";g.lineWidth=4;
+    g.strokeStyle=run.stageTime<Galaxy.duration||run.boss?"#ff615d":"#89e6db";g.lineWidth=4;
     g.beginPath();g.arc(0,0,245,0,Math.PI*2);g.stroke();
     for(let i=0;i<8;i++){
       const a=(i+.5)*Math.PI/4,px=258*Math.cos(a),py=258*Math.sin(a);
@@ -232,7 +232,7 @@ const TerrainArt=(()=>{
     }
     g.font="bold 11px monospace";g.fillStyle="#e7edf0";g.textAlign="center";
     g.fillText("THEED GENERATOR",0,70);
-    g.fillText(run.boss?"DUEL OF THE FATES":run.t<Galaxy.duration?"SHIELD ACTIVE":"SHIELD OPEN",0,86);g.restore();
+    g.fillText(run.boss?"DUEL OF THE FATES":run.stageTime<Galaxy.duration?"SHIELD ACTIVE":"SHIELD OPEN",0,86);g.restore();
   }
   return {draw,pickup,seismicCanister,stationFloor,theedFloor};
 })();

@@ -97,12 +97,12 @@ const Campaign=(()=>{
     state.banned=[...run.banned];state.shots=run.shots.map(s=>({...s,hit:[...s.hit],pierce:s.pierce===Infinity?-1:s.pierce}));
     state.crateDamage=[];
     for(const [key,{crate}] of cells)if(crate.hp<crate.maxHp)state.crateDamage.push([...key.split(",").map(Number),crate.hp]);
-    return write(missionKey,{version:1,state});
+    return write(missionKey,{version:2,state});
   }
   function restore(){
     try{
       const data=read(missionKey),s=data?.state;
-      if(data?.version!==1||!s||!Number.isInteger(s.pilot)||!Galaxy.pilots[s.pilot]||!Number.isInteger(s.world)||!Galaxy.worlds[s.world]||!["choice","play","paused"].includes(s.mode)||s.training)return null;
+      if(![1,2].includes(data?.version)||!s||!Number.isInteger(s.pilot)||!Galaxy.pilots[s.pilot]||!Number.isInteger(s.world)||!Galaxy.worlds[s.world]||!["choice","play","paused"].includes(s.mode)||s.training)return null;
       const r=new Galaxy.Run(s.pilot,s.world);
       r.missionId=s.missionId||"legacy-"+[s.pilot,s.world,s.t,s.serial].join("-");
       for(const [key,value] of Object.entries(r)){
@@ -121,6 +121,9 @@ const Campaign=(()=>{
       if(!Galaxy.phases[s.phaseIndex]||!s.gear||!s.timer||!Array.isArray(s.banned)||!Array.isArray(s.crateDamage)||Object.keys(s.gear).some(k=>!Galaxy.gear[k]))return null;
       const {crateDamage,banned,shots,...state}=s;
       for(const [key,value] of Object.entries(state))if(!(key in Object.prototype)&&!["cells","crates","events","random","region","fx","training"].includes(key))r[key]=value;
+      if(data.version===1){
+        r.stageOffset=(s.fast?-s.t:0)+(s.t>=1500?300:0);
+      }
       if(!s.draftedPassives){
         r.legacyPassiveRanks={};
         for(const [id,rank] of Object.entries(r.gear))if(s.perks?.[id]&&!Galaxy.partners[id])r.legacyPassiveRanks[id]=rank;

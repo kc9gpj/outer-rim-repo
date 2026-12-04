@@ -99,7 +99,33 @@ if(id===8){F(g,"#3c434c",[-S-.6,-10.6,-2,-10.6,-2.6,-7.6,-S+.4,-7]);F(g,"#3c434c
 if([0,1,2,4,7].includes(id)){D(g,"#231a14",[-3.3,-.6,3.3,-.6,3.2,1,-3.2,1]);if(id<2)D(g,"#b9c0c3",[.2,-.6,1.6,-.6,1.6,1,.2,1])}}
 function backArm(g,B,id,armed,sw){const S=B.sw,lw=B.lw||1,sx=-S+1.6,sy=-8.6;let hx=-S+.6-sw*2.6,hy=1.8;if(armed&&B.two){hx=4.6;hy=-1.8}else if(armed&&B.shoto){hx=-S-.6;hy=1.6}const ex=(sx+hx)/2-1.4,ey=(sy+hy)/2+1.6;if(armed&&B.shoto)saber(g,id===12?"#ff5163":id===11?"#7aff9d":Galaxy.pilots[id].color,hx,hy,-2.4,8,1.6);limb(g,B.ar[1],0,sx,sy,ex,ey,1.4*lw,1.1*lw);limb(g,B.ar[1],0,ex,ey,hx,hy,1.1*lw,.9*lw);hand(g,B.hd||B.sk[1],hx,hy)}
 function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&!gun&&id!==10)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2);if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
+function bobaFett(g,x,y,s,m,reduce){
+    const metal="#748d62",trim="#984c45";
+    const stride=m.walking&&!reduce?Math.sin(m.walkCycle*Math.PI*2)*3:0;
+    g.save();g.translate(x,y);g.scale(m.walkLeft?-s:s,s);
+    const poly=(color,pts)=>Art.poly(g,color,pts);
+    g.fillStyle="#121a2780";g.beginPath();g.ellipse(0,14,10,3,0,0,7);g.fill();
+    poly("#514e3e",[-8,-11,-3,-9,-5,12,-13,10,-10,4]);
+    poly("#546578",[-11,-11,-9,-17,-7,-12,-5,-12,-5,3,-11,3]);
+    for(const side of [-1,1]){
+      const foot=side*(4+stride);poly("#373f4d",[side*5,0,side,1,foot-2,13,foot+3,13]);
+      g.fillStyle=metal;g.fillRect(foot-2,6,4,4);g.fillStyle="#1e2833";g.fillRect(foot-2,11,6,3);
+    }
+    poly("#394854",[-8,-10,-5,-13,5,-13,9,-10,6,3,-5,3]);
+    for(const side of [-1,1])poly(metal,[side,-10,side*7,-11,side*6,-6,side*2,-4]);
+    g.fillStyle="#927350";g.fillRect(-6,0,12,3);
+    for(const side of [-1,1]){
+      const hx=side*8;poly(trim,[side*6,-12,side*10,-10,hx+side,-6,hx-side*3,-5]);
+      g.fillStyle=metal;g.fillRect(hx-2,-6,4,6);g.fillStyle="#9c5650";g.fillRect(hx-1,-4,8,2);
+    }
+    poly("#263544",[-7,-13,-7,-21,-4,-25,2,-26,6,-23,8,-18,7,-12,2,-9]);
+    poly(metal,[-6,-17,-5,-22,-2,-24,3,-24,6,-21,7,-17]);
+    poly(trim,[-6,-18,7,-18,7,-13,3,-10,0,-11,-5,-13]);
+    poly("#101b24",[-6,-17,7,-17,6,-15,3,-15,2,-10,0,-11,0,-15,-5,-15]);
+    g.fillStyle="#c2c9c3";g.fillRect(-7,-26,1,12);g.fillRect(-8,-27,4,2);g.restore();
+  }
 function hero(g,id,x,y,s=1,armed=true,motion=null,reduce=false){
+if(id===7){bobaFett(g,x,y,s,motion||{},reduce);return}
 const B=H[id],m=motion||{},walk=!!m.walking,t=(m.walkCycle||0)*TAU,sw=walk?Math.sin(t):0,cw=walk?Math.cos(t):0,vert=Math.abs(Math.sin(m.facing||0)),an=walk&&!reduce,bob=an?-Math.abs(cw)*1.1:0,b=bob/B.h,wave=an?Math.sin(t)*.07:0;
 g.save();g.translate(x,y);g.scale(s,s);g.lineJoin="round";if(m.walkLeft)g.scale(-1,1);
 g.save();g.translate(0,15);g.scale(B.w,B.h);g.translate(0,-15);
