@@ -88,10 +88,8 @@ const Art=(()=>{
     g.fillStyle="#111922";g.fillRect(0,0,W,H);
     const glow=g.createRadialGradient(716,145,30,716,145,365);glow.addColorStop(0,color+"3f");glow.addColorStop(1,"#10182000");g.fillStyle=glow;g.fillRect(0,0,W,H);
     for(let i=0;i<430;i++){const x=hash(i,1)*W,y=hash(i,2)*H,r=hash(i,3);g.fillStyle=r>.84?"#c5d1ce":"#647480";g.globalAlpha=.3+r*.65;g.fillRect(x,y,r>.94?2:1,r>.94?2:1)}g.globalAlpha=1;
-    if(w!==5){g.save();g.translate(724,159);g.rotate(-.27);g.strokeStyle=color+"45";g.lineWidth=1;g.beginPath();g.ellipse(0,0,245,72,0,0,Math.PI*2);g.stroke();g.restore()}
     c.classList.toggle("station-banner",w===5);
     g.drawImage(orb(w,w===5),576,7,294,294);
-    if(w!==5){g.save();g.translate(724,159);g.rotate(-.27);g.strokeStyle=color+"67";g.beginPath();g.ellipse(0,0,245,72,0,.05,Math.PI*.94);g.stroke();g.restore()}
     for(let i=0;i<3;i++){g.save();g.translate(490+i*29,196-i*19+(i===2?23:0));g.rotate(-.38);g.scale(i===0?1.15:.65,i===0?1.15:.65);poly(g,"#839099",[-19,-6,8,-2,17,0,7,2,-19,7,-12,1]);g.fillStyle="#f3a36a";g.fillRect(-20,-2,5,3);g.restore()}
     const veil=g.createLinearGradient(0,0,610,0);veil.addColorStop(0,"#0b111bdb");veil.addColorStop(.55,"#0b111b66");veil.addColorStop(1,"#0b111b00");g.fillStyle=veil;g.fillRect(0,0,W,H);
   }
