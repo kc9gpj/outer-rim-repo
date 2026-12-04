@@ -6,7 +6,7 @@ Survive waves across six planets and the Death Star. Hold out for 30 minutes (15
 
 ## Two-player branch preview
 
-On the NAS, run `/usr/bin/python3 coop_server.py --host 100.101.114.119 --port 8776` from this worktree (Python with aiohttp). Both devices need access to that address. Deploy, pause, and select **Invite player**. The guest opens the link and picks an operative. The host resumes the mission and owns the simulation and campaign save. Both players choose upgrades and receive chest rewards. Keep the host tab open.
+[Play public co-op](https://outer-rim.dhoff.net/). Deploy, pause, and choose **Invite player**. Copy the invite link. The guest picks an operative and joins in their browser. The host owns the mission and campaign save, and both players get upgrade choices and chest rewards. If one operative falls, follow the green revive chest marker to bring them back. Keep the host tab open.
 
 ## Weapons and evolutions
 

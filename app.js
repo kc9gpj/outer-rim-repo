@@ -267,7 +267,14 @@ function dialog(){
   if(!run)return;
   const mode=showingChest()?"chest":run.mode;
   trackPlayTime(mode==="play"&&!document.hidden);
-  if(screen===mode)return;screen=mode;
+  const rewardTime=Coop.rewardSeconds();
+  const countdown=rewardTime?(mode==="chest"?"Auto-continue":"Auto-pick first upgrade")+" in "+rewardTime+"s":"";
+  if(screen===mode){
+    const clock=$("reward-countdown");
+    if(clock&&clock.textContent!==countdown)clock.textContent=countdown;
+    return;
+  }
+  screen=mode;
   const modal=$("modal");modal.hidden=mode==="play";$("hud").inert=!modal.hidden;
   if(testing){
     $("lab").hidden=mode!=="play";
@@ -321,7 +328,7 @@ function dialog(){
     title="Mission paused";tag="TACTICAL SIMULATOR";body="Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
     buttons='<div class="actions"><button class="primary" data-act="resume">Resume mission</button><button class="secondary" data-act="audio">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music">Music '+(profile.music?"on":"off")+'</button><button class="secondary" data-act="home">Return to briefing</button></div>';
     if(!testing&&!Coop.guest){
-      buttons=buttons.replace('data-act="resume"','data-act="invite">Invite player</button><button class="primary" data-act="resume"');
+      if(!Coop.other())buttons=buttons.replace('data-act="resume"','data-act="invite">Invite player</button><button class="primary" data-act="resume"');
       const next=Galaxy.phases[run.phaseIndex+1];
       body+=" "+(run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next?"Next wave at "+timer(next.at)+" · "+next.name+".":"Final boss at "+timer(Galaxy.duration)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
@@ -342,7 +349,7 @@ function dialog(){
     body=mode==="paused"?"The host paused the mission.":worlds[world][0]+" · "+run.kills+" team kills";
     buttons='<div class="actions"><button data-act="home">Leave mission</button></div>';
   }
-  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
+  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+((mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
   if(mode==="chest"){
     const button=modal.querySelector('[data-act="close-chest"]');
     const animations=modal.querySelector("li:last-child")?.getAnimations()||[];
@@ -513,6 +520,7 @@ function drawMinimap(){
   for(const d of run.drops)if(d.v<=0)pin(d,d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":"·");
   if(world===6||!run.landmark.claimed)pin(Galaxy.landmarks[run.world],"#83cafa","◇");
   if(run.courier)pin(run.courier,"#ffce70","◆");
+  if(run.reviveChest)pin(run.reviveChest,"#83ffc3","+");
   if(run.supply)pin(run.supply,"#ffd178","▣");
   for(const camp of [run.rescue,run.secondRescue])if(camp&&camp.state!=="rescued")pin(camp,"#94ffb9","R");
   g.rotate(run.facing);Art.poly(g,"#ffffff",[5,0,-3,-3,-2,0,-3,3]);g.restore();
@@ -521,6 +529,11 @@ function draw(){
   drawMinimap();
   const g=ctx,cw=arena.width,ch=arena.height,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
   g.setTransform(s,0,0,s,-ox*s,-oy*s);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
+  if(run.reviveChest){
+    const pod=run.reviveChest;g.save();g.fillStyle="#164d43";g.strokeStyle="#83ffc3";g.lineWidth=2;
+    g.fillRect(pod.x-15,pod.y-11,30,22);g.strokeRect(pod.x-15,pod.y-11,30,22);
+    g.fillStyle="#bcffdc";g.fillRect(pod.x-3,pod.y-8,6,16);g.fillRect(pod.x-8,pod.y-3,16,6);g.restore();
+  }
   if(run.supply){
     const pod=run.supply;g.save();g.fillStyle="#efb35c";g.fillRect(pod.x-12,pod.y-10,24,20);g.fillStyle="#222b30";g.fillRect(pod.x-3,pod.y-10,6,20);
     g.textAlign="center";g.fillStyle="#fff0be";g.font="bold 12px monospace";g.fillText("Supply · "+Math.ceil((pod.until-run.t))+"s",pod.x,pod.y-18);g.restore();
@@ -719,11 +732,12 @@ function draw(){
     if(run.guardCharges>1){g.beginPath();g.ellipse(run.x,run.y,25,28,0,0,7);g.stroke()}g.restore();
   }
   const other=Coop.other();
-  if(other){
+  if(other&&!other.downed){
     g.save();g.strokeStyle="#6ddff2";g.lineWidth=2;g.beginPath();g.ellipse(other.x,other.y+10,18,5,0,0,Math.PI*2);g.stroke();
     Art.hero(g,other.pilot,other.x,other.y,1.12,true,other,reducedMotion);
     g.font="bold 10px monospace";g.textAlign="center";g.fillStyle="#a6f4ff";g.fillText(Coop.guest?"P1":"P2",other.x,other.y-40);g.restore();
   }
+  if(!run.downed){
   g.fillStyle="#101323bd";g.strokeStyle=pilots[pilot].color+"cd";g.lineWidth=1.5;
   g.beginPath();g.ellipse(run.x,run.y+11,16,6,0,0,Math.PI*2);g.fill();g.stroke();
   g.save();
@@ -739,6 +753,7 @@ function draw(){
   g.restore();
   g.fillStyle="#0b1723";g.fillRect(run.x-18,run.y+20,36,6);
   g.fillStyle=run.hp/run.maxHp<=.3?"#ff7864":"#77f5a5";g.fillRect(run.x-17,run.y+21,34*run.hp/run.maxHp,4);
+  }
   for(const f of run.fields){
     if(f.k==="incendiary")CombatArt.airborneCanisters(g,f,reducedMotion);
     if(f.k==="seismic")CombatArt.seismicDrop(g,f,reducedMotion);
@@ -797,6 +812,7 @@ function draw(){
     g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
   }
   if(run.courier)marker(run.courier,"Courier","#ffcf69",8);
+  if(run.reviveChest)marker(run.reviveChest,"Revive chest","#83ffc3",24);
   if(run.supply)marker(run.supply,"Supply pod","#efb35c",14);
   const vader=run.rescue?.state==="duel"?run.enemies.find(e=>e.vader&&e.hp>0):null;
   for(const camp of camps)if(camp&&camp.state!=="rescued")marker(camp.pilot===8&&vader?vader:camp,pilots[camp.pilot].name,camp.pilot===8?"#ff9d88":"#8fffe1",0);
@@ -955,7 +971,7 @@ function frame(now){
     previousPadButtons=held;previousPadDirection=dir;
   }else{previousPadButtons=[];previousPadDirection=0}
   if(Coop.guest&&run){
-    Coop.guestInput(now,pad);draw();requestAnimationFrame(frame);return;
+    Coop.guestInput(now,pad,dt);draw();requestAnimationFrame(frame);return;
   }
   if(run){
     if(run.mode==="play"&&!showingChest()&&!Coop.blocked()){
@@ -987,7 +1003,7 @@ function frame(now){
       CombatAudio.play(audio,event,run);
     }
     Coop.snapshot(now);syncCampaign();run.events.clear();
-    if(run.wingmate)Coop.status(run.mode==="play"&&!showingChest()&&Coop.blocked()?"Waiting for wingmate…":"Co-op · P1 "+pilots[pilot].name);
+    if(run.wingmate)Coop.status(run.downed?"Operative down · spectating wingmate":run.reviveChest?"Recover the revive chest":run.mode==="play"&&!showingChest()&&Coop.blocked()?"Waiting for wingmate…":"Co-op · P1 "+pilots[pilot].name);
     if(run.wingmate){
       const {shots,fx,fields}=run;
       try{run.shots=shots.concat(run.wingmate.shots);run.fx=fx.concat(run.wingmate.fx);run.fields=fields.concat(run.wingmate.fields);draw()}

@@ -1,23 +1,28 @@
 import argparse
 import json
 import secrets
+import os
 from pathlib import Path
 from aiohttp import web, WSMsgType
 
 root = Path(__file__).resolve().parent
 rooms = {}
+public_url = os.environ.get("OUTER_RIM_PUBLIC_URL", "").rstrip("/")
 
 async def socket(request):
-    if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
+    if request.headers.get("Origin") not in {f"{request.scheme}://{request.host}", public_url or None} or not request.headers.get("Origin"):
         raise web.HTTPForbidden()
     ws = web.WebSocketResponse(heartbeat=15, max_msg_size=2**21)
     await ws.prepare(request)
     token = request.query.get("join")
     host = token is None
     if host:
+        if len(rooms) >= 128:
+            await ws.close(code=1013, message=b"Rooms busy")
+            return ws
         token = secrets.token_urlsafe(24)
         room = rooms[token] = {"host": ws, "guest": None}
-        await ws.send_json({"type": "room", "token": token})
+        await ws.send_json({"type": "room", "token": token, "publicUrl": public_url})
     else:
         room = rooms.get(token)
         if not room or room["guest"] is not None:
@@ -62,7 +67,7 @@ async def files(request):
     path = (root / name).resolve()
     if not path.is_relative_to(root) or any(p.startswith(".") for p in Path(name).parts) or path.suffix.lower() not in {".html",".js",".css",".png",".jpg",".svg",".gif",".mp3",".ogg",".wav",".webp",".txt",".m4a"} or not path.is_file():
         raise web.HTTPNotFound()
-    return web.FileResponse(path)
+    return web.FileResponse(path, headers={"Cache-Control": "no-cache"} if path.suffix in {".js", ".html", ".css"} else None)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

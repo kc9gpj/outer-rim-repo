@@ -917,3 +917,20 @@ test("co-op modifies incoming damage on both operatives and awards individual ch
   assert.equal(host.chestReveals[0][0].id,"saber");
   assert.equal(guest.chestReveals[0][0].id,"throw");
 });
+
+test("either operative can recover a distant revive chest and a double knockout ends the run",()=>{
+  for(const world of [0,5,6])for(const hostFalls of [false,true]){
+    const host=new Run(0,world,()=>.4),mate=new Run(1,world);
+    host.wingmate=mate;host.coopActive=mate.coopActive=true;
+    const fallen=hostFalls?host:mate,survivor=hostFalls?mate:host;
+    fallen.hurt(1e6);host.updateCoopRevival();
+    const chest=host.reviveChest,d=Math.hypot(chest.x-survivor.x,chest.y-survivor.y);
+    assert.ok(d>=10000&&d<=20000);
+    assert.equal(host.mode,"play");
+    host.updateCoopRevival();assert.equal(host.reviveChest,chest);
+    Object.assign(survivor,chest);host.updateCoopRevival();
+    assert.equal(host.reviveChest,null);assert.equal(fallen.hp,Math.ceil(fallen.maxHp/2));
+    fallen.inv=0;fallen.hurt(1e6);survivor.hurt(1e6);host.updateCoopRevival();
+    assert.equal(host.mode,"lost");
+  }
+});
