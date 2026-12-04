@@ -4,6 +4,10 @@ Survive waves across six planets and the Death Star. Hold out for 30 minutes (15
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
+## Two-player branch preview
+
+[Play public co-op](https://outer-rim.dhoff.net/). Deploy, pause, and choose **Invite player**. Copy the invite link. The guest picks an operative and joins in their browser. The host owns the mission and campaign save, and both players get upgrade choices and chest rewards. If one operative falls, follow the green revive chest marker to bring them back. Keep the host tab open.
+
 ## Weapons and evolutions
 
 Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open an elite or miniboss chest from 8:00 on the mission clock.

@@ -241,7 +241,8 @@ const Galaxy = (() => {
         const inside=this.boss&&(actor===this||actor.rank===2);
         const enter=actor===this&&!this.boss&&this.stageTime>=duration&&!this.training;
         const radius=inside?245-r:245+r;
-        if(!enter&&(inside?d>radius:d<radius)){
+        if(actor===this&&this.outsideArena&&d<=245-r)this.outsideArena=false;
+        if(!(actor===this&&this.coopActive&&(this.reviveChest||this.outsideArena))&&!enter&&(inside?d>radius:d<radius)){
           actor.x=1920+(d?dx/d:-1)*radius;actor.y=(d?dy/d:0)*radius;return true;
         }
       }
@@ -398,7 +399,7 @@ const Galaxy = (() => {
       }
       if(this.supply){
         if(this.t>=this.supply.until)this.supply=null;
-        else if(Math.hypot(this.x-this.supply.x,this.y-this.supply.y)<30){this.supply=null;this.openChest()}
+        else if(Math.hypot(this.x-this.supply.x,this.y-this.supply.y)<30||(this.wingmate&&Math.hypot(this.wingmate.x-this.supply.x,this.wingmate.y-this.supply.y)<30)){this.supply=null;this.openChest()}
       }
       this.updateAlly("ally",dt);
       if(this.secondAlly)this.updateAlly("secondAlly",dt);
@@ -505,15 +506,15 @@ const Galaxy = (() => {
       const edge=Math.min((this.halfW+48)/Math.max(.0001,Math.abs(Math.cos(a))),(this.halfH+48)/Math.max(.0001,Math.abs(Math.sin(a))));
       return Math.max(minimum,edge);
     }
-    entryPoint(angle,minimum,radius){
+    entryPoint(angle,minimum,radius,anchor=this){
       let distance=this.entryDistance(angle,minimum);
       const dx=Math.cos(angle),dy=Math.sin(angle);
       for(;;distance+=16){
-        const x=this.x+dx*distance,y=this.y+dy*distance;
+        const x=anchor.x+dx*distance,y=anchor.y+dy*distance;
         const rocks=this.cell(Math.floor(x/cellSize+.5),Math.floor(y/cellSize+.5)).rocks;
         if(rocks.every(rock=>Math.hypot(x-rock.x,y-rock.y)>=radius+rock.r)){const pos={x,y};if(this.world===5){
             this.resolveTerrain(pos,radius*.7);
-            if(Math.abs(pos.x-this.x)<this.halfW+32&&Math.abs(pos.y-this.y)<this.halfH+32)continue;
+            if(Math.abs(pos.x-anchor.x)<this.halfW+32&&Math.abs(pos.y-anchor.y)<this.halfH+32)continue;
           }
           return pos}
       }
@@ -521,7 +522,9 @@ const Galaxy = (() => {
     get stageTime(){return this.t+(this.fast?this.t:0)+(this.stageOffset||0)}
     get finalBossRadius(){return this.world===6?20:42}
     spawn(role,rank=0,bearing=this.random()*tau,radius=rank===2?this.finalBossRadius:rank===1?18:role===1?13:10){
-      const pos=this.entryPoint(bearing,rank?490:500+this.random()*80,radius);
+      const mate=this.wingmate;
+      const anchor=!rank&&mate&&!mate.downed&&this.world!==6&&this.waveNumber%2&&Math.hypot(this.x-mate.x,this.y-mate.y)>this.recycleAt?mate:this;
+      const pos=this.entryPoint(bearing,rank?490:500+this.random()*80,radius,anchor);
       const w=this.world===6?1:this.world,minutes=Math.min(25,this.stageTime/60);
       const hp=rank===2?8500+700*w:rank===1?135+22*w+minutes*22:10+role*4+w*1.6+minutes*2+Math.max(0,minutes-12)**1.5*1.45;
       const threat=this.threat;
@@ -770,7 +773,7 @@ const Galaxy = (() => {
       return intercept;
     }
     hurt(amount,a=0,heavy=false,preview=false){
-      if((this.training&&!preview)||this.inv>0)return;
+      if(this.downed||(this.training&&!preview)||this.inv>0)return;
       if(this.guardUntil>this.t&&this.guardCharges>0){
         this.guardCharges--;this.inv=.35;
         const lv=combatTier(this.gear.gauntlet),r=this.areaRadius(65+lv*10);
@@ -781,7 +784,7 @@ const Galaxy = (() => {
       this.inv=.6;
       const armored=Math.max(amount*.38,amount-(this.gear.plating||0)*2)*(this.pilot===3?.78:1);
       const heavyFloor=heavy?this.maxHp*.13:0;
-      const damage=Math.max(armored,heavyFloor)*(this.pilot===8?.9:1);
+      const damage=Math.max(armored,heavyFloor)*(this.pilot===8?.9:1)*(this.coopActive?1.25:1);
       this.hp=Math.max(0,this.hp-Math.max(1,damage));
       this.regenAt=this.t+3;
       this.events.add("hurt");this.hurtGlow=.32;this.shake=heavy?6:3;
@@ -794,7 +797,30 @@ const Galaxy = (() => {
         this.fx.push({k:"pulse",x:this.x,y:this.y,r:150,a:0,arc:Math.PI,life:.32});
         for(const e of this.enemies){const dx=e.x-this.x,dy=e.y-this.y;if(Math.hypot(dx,dy)<150)this.damage(e,0,Math.atan2(dy,dx),65)}
       }
-      if(!this.hp)this.mode="lost";
+      if(!this.hp){
+        if(this.coopActive){this.downed=true;this.walking=false;this.kx=this.ky=0;this.shots=[];this.fields=[]}
+        else this.mode="lost";
+      }
+    }
+    updateCoopRevival(){
+      const mate=this.wingmate;
+      if(!mate||this.mode==="won"||this.mode==="lost")return;
+      if(this.downed&&mate.downed){this.mode="lost";this.reviveChest=null;return}
+      if(!this.downed&&!mate.downed)return;
+      const survivor=this.downed?mate:this, fallen=this.downed?this:mate;
+      if(!this.reviveChest){
+        const angle=this.random()*tau,distance=11000+this.random()*8000;
+        const pod={x:survivor.x+Math.cos(angle)*distance,y:survivor.y+Math.sin(angle)*distance};
+        this.resolveTerrain(pod,18);
+        this.reviveChest=pod;
+        this.events.add("supply");
+      }
+      const pod=this.reviveChest;
+      if(Math.hypot(survivor.x-pod.x,survivor.y-pod.y)>32)return;
+      Object.assign(fallen,{downed:false,x:survivor.x,y:survivor.y,hp:Math.ceil(fallen.maxHp*.5),inv:3});
+      if(this.world===6&&this.boss){this.outsideArena=true;mate.outsideArena=true}
+      this.reviveChest=null;this.events.add("revive");
+      this.notice=pilots[fallen.pilot].name+" revived";this.messageUntil=this.t+4;
     }
     updateLandmark(mx,my,dt){
       const site=this.landmark,info=landmarks[this.world];
@@ -1005,7 +1031,7 @@ const Galaxy = (() => {
       if(e.vader){
         if(e.strikeAt){
           if(this.t>=e.strikeAt){
-            if(Math.hypot(this.x-e.strikeX,this.y-e.strikeY)<e.strikeRadius+7)this.hurt(this.duelDamage(e.grasp?21:28,10),Math.atan2(dy,dx),true);
+            for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-e.strikeX,target.y-e.strikeY)<e.strikeRadius+7)target.hurt(this.duelDamage(e.grasp?21:28,10),Math.atan2(dy,dx),true);
             this.fx.push({k:e.grasp?"siphon":"staff",a:e.aim,r:e.strikeRadius,x:e.strikeX,y:e.strikeY,life:.32});
             this.events.add(e.grasp?"choke":"saber");e.strikeAt=0;e.nextAttack=this.t+(e.grasp?2.8:1.65);
           }
@@ -1019,8 +1045,11 @@ const Galaxy = (() => {
       if(this.world===6&&e.rank===2){
         if(e.swingAt){
           if(this.t>=e.swingAt){
-            const ax=Math.cos(e.aim),ay=Math.sin(e.aim),along=ax*dx+ay*dy;
-            if(along>=-12&&along<135&&Math.abs(dx*ay-dy*ax)<26)this.hurt(this.duelDamage(32,18),e.aim,true);
+            const ax=Math.cos(e.aim),ay=Math.sin(e.aim);
+            for(const target of this.wingmate?[this,this.wingmate]:[this]){
+              const tx=target.x-e.x,ty=target.y-e.y,along=ax*tx+ay*ty;
+              if(along>=-12&&along<135&&Math.abs(tx*ay-ty*ax)<26)target.hurt(this.duelDamage(32,18),e.aim,true);
+            }
             e.x+=ax*80;e.y+=ay*80;e.swingAt=0;e.nextAttack=this.t+1.2;
             this.fx.push({k:"staff",x:e.x,y:e.y,a:e.aim,r:78,life:.28});this.events.add("staff");
           }
@@ -1058,7 +1087,10 @@ const Galaxy = (() => {
             e.windup-=dt;
             if(e.windup<=0){
               this.fx.push({k:"guardPike",x:e.x,y:e.y,a:e.aim,r:72,life:.22});
-              if(d<78&&Math.abs(dx*Math.sin(e.aim)-dy*Math.cos(e.aim))<16&&dx*Math.cos(e.aim)+dy*Math.sin(e.aim)>0)this.hurt(13,e.aim);
+              for(const target of this.wingmate?[this,this.wingmate]:[this]){
+                const tx=target.x-e.x,ty=target.y-e.y;
+                if(Math.hypot(tx,ty)<78&&Math.abs(tx*Math.sin(e.aim)-ty*Math.cos(e.aim))<16&&tx*Math.cos(e.aim)+ty*Math.sin(e.aim)>0)target.hurt(13,e.aim);
+              }
             }
             return;
           }
@@ -1124,7 +1156,7 @@ const Galaxy = (() => {
         if(h.k==="aatShell"){
           h.age+=dt;
           if(h.age<h.limit)continue;
-          if(Math.hypot(this.x-h.x,this.y-h.y)<h.r+8)this.hurt(13,Math.atan2(this.y-h.fromY,this.x-h.fromX));
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+8)target.hurt(13,Math.atan2(target.y-h.fromY,target.x-h.fromX));
           for(const e of this.enemies)if(e.hp>0&&this.battleSide(e)===1&&Math.hypot(e.x-h.x,e.y-h.y)<h.r+e.r){
             e.hp-=e.maxHp*.72*(this.shieldedGungan(e)?.30:1);e.hit=.16;
           }
@@ -1135,7 +1167,7 @@ const Galaxy = (() => {
           if(this.world===6&&Math.hypot(h.x-1920,h.y)<245){h.age=h.limit;continue}
           const ball=h.k==="booma",enemySide=ball||h.k==="ewokSpear"?2:1;
           if(ball&&h.age<h.limit)continue;
-          if(Math.hypot(this.x-h.x,this.y-h.y)<h.r+9){this.hurt(ball?(this.stageTime<120?7:9):(this.stageTime<120?6:8),Math.atan2(h.vy,h.vx));h.age=h.limit}
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+9){target.hurt(ball?(this.stageTime<120?7:9):(this.stageTime<120?6:8),Math.atan2(h.vy,h.vx));h.age=h.limit}
           for(const foe of this.enemies){
             if(foe.hp<=0||this.battleSide(foe)!==enemySide||Math.hypot(foe.x-h.x,foe.y-h.y)>=foe.r+h.r)continue;
             let fraction=ball?(Math.hypot(foe.x-h.x,foe.y-h.y)<foe.r+8?.12:.04):this.world===6?(h.repeater?.59:.51):.36;
@@ -1165,6 +1197,10 @@ const Galaxy = (() => {
             if(target){this.damage(target,32*this.might,Math.atan2(h.vy,h.vx),0,"bolt");h.age=h.limit}
             if(this.mode==="won")return;
           }else{
+            const mate=this.wingmate;
+            if(mate&&!mate.downed&&Math.hypot(mate.x-h.x,mate.y-h.y)<13){
+              mate.hurt(h.heavy?18:9,Math.atan2(h.vy,h.vx),!!h.heavy);h.age=h.limit;continue;
+            }
             const distance=Math.hypot(this.x-h.x,this.y-h.y);
             if(distance<=27&&this.deflectBolt(h))continue;
             if(distance<13){
@@ -1172,7 +1208,9 @@ const Galaxy = (() => {
               if(this.deflectDrill){this.notice=this.saberAway?"Saber away":"Bolt hit";this.messageUntil=this.t+.6}
             }
           }
-        }else if(h.age>=1.05&&Math.hypot(this.x-h.x,this.y-h.y)<h.r+6)this.hurt(14,Math.atan2(this.y-h.y,this.x-h.x),true);
+        }else if(h.age>=1.05){
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+6)target.hurt(14,Math.atan2(target.y-h.y,target.x-h.x),true);
+        }
       }
       this.hazards=this.hazards.filter(h=>h.age<h.limit);
     }
@@ -1284,10 +1322,12 @@ const Galaxy = (() => {
       if((!this.training||this.previewXP)&&this.mode==="play"&&this.xp>=this.need){
         this.levelGoal=this.need;this.xp-=this.need;this.level++;this.need=Math.floor(Math.max(5,this.need)*(this.level>=18?1.08:1.12)+2);
         this.levelAt=this.t;this.events.add("level");
-        if(!this.training)this.roll();
+        if(!this.training&&!this.downed)this.roll();
       }
     }
     openChest(count=1,miniboss=false,elite=miniboss){
+      if(this.wingmate&&!this.wingmate.downed)this.wingmate.openChest(count,miniboss,elite);
+      if(this.downed)return;
       const prizes=[],names=[];
       for(let i=0;i<count;i++){
         const before=this.credits,id=this.chest(miniboss,elite);
@@ -1312,7 +1352,13 @@ const Galaxy = (() => {
       this.messageUntil=this.t+4;
       return reward;
     }
+    scaleEnemy(e,active){
+      if(Boolean(e.coopScaled)===active)return;
+      const factor=active?2:.5;
+      e.maxHp*=factor;e.hp*=factor;e.coopScaled=active;
+    }
     damage(e,n,a=0,push=0,weapon="",visualWeapon=weapon){
+      if(this.coopActive&&!e.crate)this.scaleEnemy(e,true);
       if(e.hp<=0)return;
       if(e.action==="shield"&&["bolt","caster","throw","remote"].includes(weapon)&&Math.cos(a+Math.PI-e.lock)>.35){
         if(this.fx.length<90)this.fx.push({k:"spark",x:e.x+Math.cos(e.lock)*e.r,y:e.y+Math.sin(e.lock)*e.r,r:9,a:e.lock,life:.18});return;
@@ -1861,128 +1907,7 @@ const Galaxy = (() => {
       if(k!=="thermal"&&k!=="remote"&&k!=="twins")this.events.add(k);
       this.timer[k]=({sundering:.92,rotors:evolved?1.38:1.12,twins:.84,saber:.94,pulse:1.55,bolt:.64,throw:1.02,thermal:2.15,caster:1.25,remote:3.1,arc:1.65,cryo:1.75,siphon:.88}[k])*(1-lv*.06)*(1-(this.gear.cell||0)*.08)*(this.pilot===2?.85:this.pilot===5&&k==="thermal"?.8:1);
     }
-    step(dt,mx=0,my=0){
-      if(this.mode!=="play")return;
-      const previousTime=this.stageTime;
-      this.t+=dt;this.hurtGlow=Math.max(0,this.hurtGlow-dt);this.shake=Math.max(0,this.shake-16*dt);
-      const podracingAt=12;
-      if(this.world===6&&!this.training&&previousTime<podracingAt&&this.stageTime>=podracingAt)this.events.add("nabooPodracing");
-      this.x+=this.kx*dt;this.y+=this.ky*dt;const drag=Math.exp(-9*dt);this.kx*=drag;this.ky*=drag;
-      if(this.t>=(this.regenAt||0))this.hp=Math.min(this.maxHp,this.hp+((this.gear.bacta||0)*.7+(this.gear.crest||0)*.3)*dt);
-      this.inv=Math.max(0,this.inv-dt);
-      const patch=this.onPatch(),mag=Math.hypot(mx,my);
-      if(patch&&this.world===4&&!this.training&&this.t>=this.nextBurn&&this.inv<=0){
-        this.nextBurn=this.t+.6;
-        this.hp=Math.max(0,this.hp-Math.max(1,3*(this.pilot===3?.78:1)-(this.gear.plating||0)*2));
-        this.hurtGlow=.32;
-        this.checkSurvival();if(this.mode==="lost")return;
-      }
-      const footX=this.x,footY=this.y,previousFacing=this.facing;
-      if(mag){const s=pilots[this.pilot].speed*(patch?sectors[this.world].pace:1)*(1+(this.perks?.stride||0)*.05+(this.gear.boots||0)*.12-(this.gear.badge||0)*.05)*dt/Math.max(1,mag);this.x+=mx*s;this.y+=my*s;this.facing=Math.atan2(my,mx)}
-      this.resolveTerrain(this,10);this.updateRegion();
-      this.updateLandmark(mx,my,dt);
-      const travelled=mag?Math.max(0,((this.x-footX)*mx+(this.y-footY)*my)/mag):0;
-      this.walking=travelled>.02;
-      if(this.gear.staff===7&&this.walking){
-        if(Math.cos(this.facing-previousFacing)<-.5){
-          if(this.staffTravel>=46&&this.t>=(this.pivotReady||0)){this.staffStrike(7,true);this.pivotReady=this.t+1}
-          this.staffTravel=0;
-        }
-        this.staffTravel=(this.staffTravel||0)+travelled;
-      }
-      if(this.pilot===12)this.facing=this.walking?Math.atan2(this.y-footY,this.x-footX):previousFacing;
-      if(this.walking&&patch&&this.world===0&&!this.crossedDune){
-        this.crossedDune=true;this.events.add("quote:sand");
-      }
-      if(this.walking){
-        const stride=this.pilot===2?48:this.pilot===6||this.pilot===8?83:70;
-        this.walkCycle=((this.walkCycle||0)+travelled/stride)%1;
-        if(Math.abs(mx)>.08)this.walkLeft=mx<0;
-      }else this.walkCycle=0;
-      for(const crate of this.crates){
-        if(crate.hit>0)crate.hit=Math.max(0,crate.hit-dt);
-        if(crate.hp>0&&(crate.x-this.x)**2+(crate.y-this.y)**2<=(crate.r+10)**2)this.damage(crate,crate.hp);
-      }
-      while(this.phaseIndex+1<phases.length&&this.stageTime>=phases[this.phaseIndex+1].at){
-        this.phaseIndex++;this.waveNumber=0;
-      }
-      const phase=phases[this.phaseIndex];
-      if(!(this.world===6&&this.boss)&&this.t>=this.spawnAt&&this.enemies.length<swarmLimit){
-        const intercept=this.swarm(phase);
-        const regroup=intercept?2.6:this.waveNumber%8===0?1.9:1;
-        this.spawnAt=this.t+(phase.interval-this.world*.04)*regroup*(this.boss?2:1)/this.threat;
-      }
-      if(this.stageTime>=this.nextElite&&this.stageTime<duration){for(let i=0;i<(this.world===1?1:2);i++)this.spawn(this.world===6?i:1,1);this.nextElite+=180}
-      if(this.world===6&&!this.training&&this.stageTime>=duration&&!this.boss){
-        if(previousTime<duration){this.notice="Generator open · follow the beacon east to duel Maul";this.messageUntil=this.t+8}
-        if(Math.hypot(this.x-1920,this.y)<=225){
-          this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=132;maul.hp=maul.maxHp=35500*this.threat;this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
-        }
-      }
-      if(this.world!==6&&!this.training&&this.stageTime>=duration&&!this.boss){for(let i=0;i<(this.world===5?1:2);i++)this.spawn(2,2);this.boss=true;this.notice=worlds[this.world][2]+" inbound";this.messageUntil=this.t+5}
-      const milestone=miniTimes.findIndex(t=>previousTime<t&&this.stageTime>=t);
-      if(!this.training&&milestone>=0&&milestone<minibosses[this.world].length){for(let i=0;i<(this.world===5?1:2);i++)this.spawnMiniboss(milestone)}
-      if(!this.training&&Math.floor(previousTime/30)<Math.floor(this.stageTime/30)&&this.stageTime<=duration)this.earnCredits(18);
-      this.updateRescue();if(this.secondRescue)this.updateRescue(this.secondRescue);if(!this.training)this.updateSupport(dt);this.updateFields(dt);
-      if(this.mode==="won")return;
-      for(const e of this.enemies){
-        if(e.hp<=0)continue;
-        e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=drag;e.ky*=drag;
-        let dx=this.x-e.x,dy=this.y-e.y,d=Math.hypot(dx,dy)||1;
-        if(this.world!==6&&e.rank===2&&e.hp<=e.maxHp*.5){
-          if(!e.enraged){e.enraged=true;e.volleyAt=this.t+1;this.notice="Boss enraged · radial volley incoming";this.messageUntil=this.t+4;this.events.add("roar")}
-          if(this.t>=e.volleyAt){
-            e.volleyAt=this.t+4;
-            for(let i=0;i<8;i++){const a=i*tau/8+e.phase;this.hazards.push({k:"bolt",x:e.x,y:e.y,vx:190*Math.cos(a),vy:190*Math.sin(a),age:0,limit:2.4,wait:.65,heavy:true,tint:"#ff654d"})}
-          }
-        }
-        if(Math.abs(dx)>1)e.facingLeft=dx<0;
-        if(e.gripDamage){
-          if(e.gripUntil>this.t){e.hit=Math.max(0,e.hit-dt);continue}
-          const damage=e.gripDamage;e.gripDamage=0;this.releaseGrip(e,damage,e.evolvedGrip);
-          if(e.hp<=0)continue;
-        }
-        const camp=e.guard&&(e.guardPilot===11?this.secondRescue:this.rescue);
-        if(camp&&(d>360||Math.hypot(e.x-camp.x,e.y-camp.y)>235)){
-          e.strikeAt=0;const rx=camp.x-e.x,ry=camp.y-e.y,len=Math.hypot(rx,ry);
-          if(len>25){if(Math.abs(rx)>1)e.facingLeft=rx<0;const move=Math.min(len,e.speed*dt);e.x+=rx/len*move;e.y+=ry/len*move;this.resolveTerrain(e,e.r*.7)}
-          continue;
-        }
-        const guardX=landmarks[this.world].x-(this.world===6?360:0);
-        if(e.siteGuard&&(d>360||Math.hypot(e.x-guardX,e.y-landmarks[this.world].y)>220)){
-          e.action=null;const dx=guardX-e.x,dy=landmarks[this.world].y-e.y,len=Math.hypot(dx,dy);
-          if(len>25){if(Math.abs(dx)>1)e.facingLeft=dx<0;e.x+=dx/len*e.speed*dt;e.y+=dy/len*e.speed*dt;this.resolveTerrain(e,e.r*.7)}
-          continue;
-        }
-        if(this.world===6&&this.boss&&!e.skirmisher&&e.rank!==2)continue;
-        if(d>this.recycleAt&&this.world===6&&this.boss)continue;
-        if(d>this.recycleAt){if(e.marchUntil){e.rallyX=this.x;e.rallyY=this.y}e.action=null;e.route=null;const pos=this.entryPoint(this.random()*tau,540,e.r);e.x=pos.x;e.y=pos.y;continue}
-        if(e.frozen>this.t){e.hit=Math.max(0,e.hit-dt);continue}
-        const startX=e.x;
-        if(this.world===5&&this.crossStationBridge(e,d,dt)){e.hit=Math.max(0,e.hit-dt);continue}
-        if(e.action){this.encounterMove(e,dx,dy,d,dt)}else if(e.route?.length&&d>75){
-          const next=e.route[0],rx=next.x-e.x,ry=next.y-e.y,len=Math.hypot(rx,ry),move=Math.min(len,e.speed*dt);
-          e.x+=rx/(len||1)*move;e.y+=ry/(len||1)*move;
-          if(move>=len)e.route.shift();
-        }else if(e.mini!==undefined)this.miniMove(e,dx,dy,d,dt);
-        else this.advanceEnemy(e,dx,dy,d,dt);e.hit=Math.max(0,e.hit-dt);
-        const blocked=this.resolveTerrain(e,e.r*.7);
-        if(e.action&&Number.isFinite(e.lock))e.facingLeft=Math.cos(e.lock)<0;
-        else if(Math.abs(e.x-startX)>.01)e.facingLeft=e.x<startX;
-        if(blocked&&this.world<5&&!e.action&&(e.walker||e.rank===2||e.mini!==undefined)&&d>75&&this.t>=(e.pathAt||0)){
-          e.route=this.bossDetour(e);e.pathAt=this.t+.6;e.windup=0;e.dash=0;
-        }
-        if(!e.vader&&!(this.world===6&&e.rank===2)&&Math.hypot(this.x-e.x,this.y-e.y)<e.r+11){
-          const heavy=e.rank>0||e.dash>0||(this.world===1&&e.role===1&&e.rush>0);
-          const contact=(e.rank===2?25:e.rank?17:9)+(this.world===6?1:this.world);
-          let crowdDamage=.88;
-          if(this.world===1||this.stageTime<120)crowdDamage=.78;
-          if(this.world===6)crowdDamage=1;
-          this.hurt(e.horde&&!heavy?contact*crowdDamage:contact,Math.atan2(dy,dx),heavy);
-        }
-        if(this.mode==="lost")return;
-      }
-      this.advanceHazards(dt);if(this.mode!=="play")return;
+    advanceWeapons(dt){
       for(const [k,lv] of Object.entries(this.gear)){if(gear[k].length!==4)continue;
         if(k==="echo"){this.updateSquad(dt,lv);continue}
         if(k==="throw"&&this.pilot===1&&this.saberAway){this.timer[k]=Math.max(0,(this.timer[k]||0)-dt);continue}
@@ -2047,17 +1972,158 @@ const Galaxy = (() => {
           }
         }
       }
-      this.shots=this.shots.filter(s=>s.life>0&&(s.pierce>0||s.k==="throw"&&s.evolved));this.enemies=this.enemies.filter(e=>e.hp>0);
+      this.shots=this.shots.filter(s=>s.life>0&&(s.pierce>0||s.k==="throw"&&s.evolved));
+    }
+    moveOperative(dt,mx,my,wingmate=false){
+      this.x+=this.kx*dt;this.y+=this.ky*dt;const drag=Math.exp(-9*dt);this.kx*=drag;this.ky*=drag;
+      if(this.downed)return;
+      if(this.t>=(this.regenAt||0))this.hp=Math.min(this.maxHp,this.hp+((this.gear.bacta||0)*.7+(this.gear.crest||0)*.3)*dt);
+      this.inv=Math.max(0,this.inv-dt);
+      const patch=this.onPatch(),mag=Math.hypot(mx,my);
+      if(patch&&this.world===4&&!this.training&&this.t>=this.nextBurn&&this.inv<=0){
+        this.nextBurn=this.t+.6;
+        this.hp=Math.max(0,this.hp-Math.max(1,3*(this.pilot===3?.78:1)-(this.gear.plating||0)*2));
+        this.hurtGlow=.32;
+        this.checkSurvival();if(this.downed||this.mode==="lost")return;
+      }
+      const footX=this.x,footY=this.y,previousFacing=this.facing;
+      if(mag){const s=pilots[this.pilot].speed*(patch?sectors[this.world].pace:1)*(1+(this.perks?.stride||0)*.05+(this.gear.boots||0)*.12-(this.gear.badge||0)*.05)*dt/Math.max(1,mag);this.x+=mx*s;this.y+=my*s;this.facing=Math.atan2(my,mx)}
+      this.resolveTerrain(this,10);this.updateRegion();
+      if(!wingmate)this.updateLandmark(mx,my,dt);
+      const travelled=mag?Math.max(0,((this.x-footX)*mx+(this.y-footY)*my)/mag):0;
+      this.walking=travelled>.02;
+      if(this.gear.staff===7&&this.walking){
+        if(Math.cos(this.facing-previousFacing)<-.5){
+          if(this.staffTravel>=46&&this.t>=(this.pivotReady||0)){this.staffStrike(7,true);this.pivotReady=this.t+1}
+          this.staffTravel=0;
+        }
+        this.staffTravel=(this.staffTravel||0)+travelled;
+      }
+      if(this.pilot===12)this.facing=this.walking?Math.atan2(this.y-footY,this.x-footX):previousFacing;
+      if(this.walking&&patch&&this.world===0&&!this.crossedDune){
+        this.crossedDune=true;this.events.add("quote:sand");
+      }
+      if(this.walking){
+        const stride=this.pilot===2?48:this.pilot===6||this.pilot===8?83:70;
+        this.walkCycle=((this.walkCycle||0)+travelled/stride)%1;
+        if(Math.abs(mx)>.08)this.walkLeft=mx<0;
+      }else this.walkCycle=0;
+    }
+    step(dt,mx=0,my=0){
+      if(this.mode!=="play")return;
+      const previousTime=this.stageTime;
+      this.t+=dt;this.hurtGlow=Math.max(0,this.hurtGlow-dt);this.shake=Math.max(0,this.shake-16*dt);
+      const podracingAt=12;
+      if(this.world===6&&!this.training&&previousTime<podracingAt&&this.stageTime>=podracingAt)this.events.add("nabooPodracing");
+      if(this.downed&&this.wingmate){this.x=this.wingmate.x;this.y=this.wingmate.y;this.updateRegion()}
+      else this.moveOperative(dt,mx,my);
+      if(this.mode==="lost")return;
+      const drag=Math.exp(-9*dt);
+      for(const crate of this.crates){
+        if(crate.hit>0)crate.hit=Math.max(0,crate.hit-dt);
+        if(crate.hp>0&&(crate.x-this.x)**2+(crate.y-this.y)**2<=(crate.r+10)**2)this.damage(crate,crate.hp);
+      }
+      while(this.phaseIndex+1<phases.length&&this.stageTime>=phases[this.phaseIndex+1].at){
+        this.phaseIndex++;this.waveNumber=0;
+      }
+      const phase=phases[this.phaseIndex];
+      if(!(this.world===6&&this.boss)&&this.t>=this.spawnAt&&this.enemies.length<swarmLimit){
+        const intercept=this.swarm(phase);
+        const regroup=intercept?2.6:this.waveNumber%8===0?1.9:1;
+        this.spawnAt=this.t+(phase.interval-this.world*.04)*regroup*(this.boss?2:1)/this.threat;
+      }
+      if(this.stageTime>=this.nextElite&&this.stageTime<duration){for(let i=0;i<(this.world===1?1:2);i++)this.spawn(this.world===6?i:1,1);this.nextElite+=180}
+      if(this.world===6&&!this.training&&this.stageTime>=duration&&!this.boss){
+        if(previousTime<duration){this.notice="Generator open · follow the beacon east to duel Maul";this.messageUntil=this.t+8}
+        if(Math.hypot(this.x-1920,this.y)<=225){
+          this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=132;maul.hp=maul.maxHp=35500*this.threat;this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
+        }
+      }
+      if(this.world!==6&&!this.training&&this.stageTime>=duration&&!this.boss){for(let i=0;i<(this.world===5?1:2);i++)this.spawn(2,2);this.boss=true;this.notice=worlds[this.world][2]+" inbound";this.messageUntil=this.t+5}
+      const milestone=miniTimes.findIndex(t=>previousTime<t&&this.stageTime>=t);
+      if(!this.training&&milestone>=0&&milestone<minibosses[this.world].length){for(let i=0;i<(this.world===5?1:2);i++)this.spawnMiniboss(milestone)}
+      if(!this.training&&Math.floor(previousTime/30)<Math.floor(this.stageTime/30)&&this.stageTime<=duration)this.earnCredits(18);
+      this.updateRescue();if(this.secondRescue)this.updateRescue(this.secondRescue);if(!this.training)this.updateSupport(dt);this.updateFields(dt);
+      if(this.mode==="won")return;
+      for(const e of this.enemies){
+        if(e.hp<=0)continue;
+        e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=drag;e.ky*=drag;
+        let dx=this.x-e.x,dy=this.y-e.y,d=Math.hypot(dx,dy)||1;
+        const mate=this.wingmate;
+        if(mate)this.scaleEnemy(e,true);
+        if(mate&&!mate.downed&&!e.rank&&!e.guard&&!e.skirmisher&&Math.hypot(mate.x-e.x,mate.y-e.y)<d){
+          dx=mate.x-e.x;dy=mate.y-e.y;d=Math.hypot(dx,dy)||1;
+        }
+        if(this.world!==6&&e.rank===2&&e.hp<=e.maxHp*.5){
+          if(!e.enraged){e.enraged=true;e.volleyAt=this.t+1;this.notice="Boss enraged · radial volley incoming";this.messageUntil=this.t+4;this.events.add("roar")}
+          if(this.t>=e.volleyAt){
+            e.volleyAt=this.t+4;
+            for(let i=0;i<8;i++){const a=i*tau/8+e.phase;this.hazards.push({k:"bolt",x:e.x,y:e.y,vx:190*Math.cos(a),vy:190*Math.sin(a),age:0,limit:2.4,wait:.65,heavy:true,tint:"#ff654d"})}
+          }
+        }
+        if(Math.abs(dx)>1)e.facingLeft=dx<0;
+        if(e.gripDamage){
+          if(e.gripUntil>this.t){e.hit=Math.max(0,e.hit-dt);continue}
+          const damage=e.gripDamage;e.gripDamage=0;this.releaseGrip(e,damage,e.evolvedGrip);
+          if(e.hp<=0)continue;
+        }
+        const camp=e.guard&&(e.guardPilot===11?this.secondRescue:this.rescue);
+        if(camp&&(d>360||Math.hypot(e.x-camp.x,e.y-camp.y)>235)){
+          e.strikeAt=0;const rx=camp.x-e.x,ry=camp.y-e.y,len=Math.hypot(rx,ry);
+          if(len>25){if(Math.abs(rx)>1)e.facingLeft=rx<0;const move=Math.min(len,e.speed*dt);e.x+=rx/len*move;e.y+=ry/len*move;this.resolveTerrain(e,e.r*.7)}
+          continue;
+        }
+        const guardX=landmarks[this.world].x-(this.world===6?360:0);
+        if(e.siteGuard&&(d>360||Math.hypot(e.x-guardX,e.y-landmarks[this.world].y)>220)){
+          e.action=null;const dx=guardX-e.x,dy=landmarks[this.world].y-e.y,len=Math.hypot(dx,dy);
+          if(len>25){if(Math.abs(dx)>1)e.facingLeft=dx<0;e.x+=dx/len*e.speed*dt;e.y+=dy/len*e.speed*dt;this.resolveTerrain(e,e.r*.7)}
+          continue;
+        }
+        if(this.world===6&&this.boss&&!e.skirmisher&&e.rank!==2)continue;
+        if(d>this.recycleAt&&this.world===6&&this.boss)continue;
+        if(d>this.recycleAt){if(e.marchUntil){e.rallyX=this.x;e.rallyY=this.y}e.action=null;e.route=null;const pos=this.entryPoint(this.random()*tau,540,e.r);e.x=pos.x;e.y=pos.y;continue}
+        if(e.frozen>this.t){e.hit=Math.max(0,e.hit-dt);continue}
+        const startX=e.x;
+        if(this.world===5&&this.crossStationBridge(e,d,dt)){e.hit=Math.max(0,e.hit-dt);continue}
+        if(e.action){this.encounterMove(e,dx,dy,d,dt)}else if(e.route?.length&&d>75){
+          const next=e.route[0],rx=next.x-e.x,ry=next.y-e.y,len=Math.hypot(rx,ry),move=Math.min(len,e.speed*dt);
+          e.x+=rx/(len||1)*move;e.y+=ry/(len||1)*move;
+          if(move>=len)e.route.shift();
+        }else if(e.mini!==undefined)this.miniMove(e,dx,dy,d,dt);
+        else this.advanceEnemy(e,dx,dy,d,dt);e.hit=Math.max(0,e.hit-dt);
+        const blocked=this.resolveTerrain(e,e.r*.7);
+        if(e.action&&Number.isFinite(e.lock))e.facingLeft=Math.cos(e.lock)<0;
+        else if(Math.abs(e.x-startX)>.01)e.facingLeft=e.x<startX;
+        if(blocked&&this.world<5&&!e.action&&(e.walker||e.rank===2||e.mini!==undefined)&&d>75&&this.t>=(e.pathAt||0)){
+          e.route=this.bossDetour(e);e.pathAt=this.t+.6;e.windup=0;e.dash=0;
+        }
+        if(!e.vader&&!(this.world===6&&e.rank===2)){
+          const heavy=e.rank>0||e.dash>0||(this.world===1&&e.role===1&&e.rush>0);
+          const contact=(e.rank===2?25:e.rank?17:9)+(this.world===6?1:this.world);
+          let crowdDamage=.88;
+          if(this.world===1||this.stageTime<120)crowdDamage=.78;
+          if(this.world===6)crowdDamage=1;
+          const amount=e.horde&&!heavy?contact*crowdDamage:contact;
+          if(Math.hypot(this.x-e.x,this.y-e.y)<e.r+11)this.hurt(amount,Math.atan2(this.y-e.y,this.x-e.x),heavy);
+          if(mate&&Math.hypot(mate.x-e.x,mate.y-e.y)<e.r+11)mate.hurt(amount,Math.atan2(mate.y-e.y,mate.x-e.x),heavy);
+        }
+        if(this.mode==="lost")return;
+      }
+      this.advanceHazards(dt);if(this.mode!=="play")return;
+      if(!this.downed)this.advanceWeapons(dt);
+      this.enemies=this.enemies.filter(e=>e.hp>0);
       for(const f of this.fx)f.life-=dt;this.fx=this.fx.filter(f=>f.life>0);
       const reach=(73+(this.perks?.pull||0)*16+(this.gear.magnet||0)*32)*(this.pilot===1?1.45:1);
       for(const g of this.drops){
         if(g.wake>this.t)continue;
-        const d=Math.hypot(this.x-g.x,this.y-g.y);
-        if(g.kind==="bacta"&&this.hp>=this.maxHp){g.pull=false;continue}
+        const mate=this.wingmate;
+        const collector=this.downed?mate:mate&&!mate.downed&&Math.hypot(mate.x-g.x,mate.y-g.y)<Math.hypot(this.x-g.x,this.y-g.y)?mate:this;
+        const d=Math.hypot(collector.x-g.x,collector.y-g.y);
+        if(g.kind==="bacta"&&collector.hp>=collector.maxHp){g.pull=false;continue}
         if(d<reach)g.pull=true;
         if(g.pull){
           g.speed=Math.min(600,(g.speed||135)+dt*1150);
-          const p=Math.min(1,dt*g.speed/(d||1));g.x+=(this.x-g.x)*p;g.y+=(this.y-g.y)*p;
+          const p=Math.min(1,dt*g.speed/(d||1));g.x+=(collector.x-g.x)*p;g.y+=(collector.y-g.y)*p;
         }
         if(d<18){
           if(g.kind==="fieldUpgrade"){
@@ -2065,7 +2131,7 @@ const Galaxy = (() => {
             if(id){this.upgrade(id);this.notice=gear[id][0]+" · rank "+this.gear[id]}
             else this.notice="+"+this.earnCredits(50)+" Galactic Credits";
             this.messageUntil=this.t+3;this.events.add("supply");
-          }else if(g.kind==="bacta")this.collectBacta();
+          }else if(g.kind==="bacta")collector.collectBacta();
           else if(g.kind&&g.kind!=="xp")this.takeSupply(g.kind);
           else if(g.v<0)this.openChest(g.rewards||1,!!g.rewards,true);
           else this.collectXP(g.v);

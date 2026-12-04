@@ -93,7 +93,9 @@ const Campaign=(()=>{
     return write(profileKey,p);
   }
   function checkpoint(run){
-    const {random,cells,crates,region,events,fx,halfW,halfH,recycleAt,...state}=run;
+    if(run.downed)return false;
+    const {random,cells,crates,region,events,fx,halfW,halfH,recycleAt,downed,reviveChest,outsideArena,...state}=run;
+    if(run.coopActive)state.enemies=run.enemies.map(e=>e.coopScaled?{...e,hp:e.hp/2,maxHp:e.maxHp/2,coopScaled:false}:e);
     state.banned=[...run.banned];state.shots=run.shots.map(s=>({...s,hit:[...s.hit],pierce:s.pierce===Infinity?-1:s.pierce}));
     state.crateDamage=[];
     for(const [key,{crate}] of cells)if(crate.hp<crate.maxHp)state.crateDamage.push([...key.split(",").map(Number),crate.hp]);

@@ -967,3 +967,47 @@ test("rocket splash tapers at the rim and stops beyond it", () => {
   assert.ok(targets[1].hp > 400 && targets[1].hp < 500);
   assert.equal(targets[2].hp, 500);
 });
+
+test("co-op joins and departures preserve the boss health fraction",()=>{
+  const run=new Run();
+  run.spawn(2,2);
+  const boss=run.enemies[0],base=boss.maxHp;
+  boss.hp=base*.3;
+  run.scaleEnemy(boss,true);
+  run.scaleEnemy(boss,true);
+  assert.equal(boss.maxHp,base*2);
+  assert.equal(boss.hp,boss.maxHp*.3);
+  run.damage(boss,100);
+  run.scaleEnemy(boss,false);
+  assert.equal(boss.maxHp,base);
+  assert.equal(boss.hp,base*.3-50);
+});
+
+test("co-op modifies incoming damage on both operatives and awards individual chests",()=>{
+  const solo=new Run(0),host=new Run(0),guest=new Run(1);
+  host.wingmate=guest;
+  for(const player of [host,guest])player.coopActive=true;
+  for(const player of [solo,host,guest])player.hurt(12);
+  assert.equal(host.maxHp-host.hp,(solo.maxHp-solo.hp)*1.25);
+  assert.equal(guest.maxHp-guest.hp,15);
+  host.openChest();
+  assert.equal(host.chestReveals[0][0].id,"saber");
+  assert.equal(guest.chestReveals[0][0].id,"throw");
+});
+
+test("either operative can recover a distant revive chest and a double knockout ends the run",()=>{
+  for(const world of [0,5,6])for(const hostFalls of [false,true]){
+    const host=new Run(0,world,()=>.4),mate=new Run(1,world);
+    host.wingmate=mate;host.coopActive=mate.coopActive=true;
+    const fallen=hostFalls?host:mate,survivor=hostFalls?mate:host;
+    fallen.hurt(1e6);host.updateCoopRevival();
+    const chest=host.reviveChest,d=Math.hypot(chest.x-survivor.x,chest.y-survivor.y);
+    assert.ok(d>=10000&&d<=20000);
+    assert.equal(host.mode,"play");
+    host.updateCoopRevival();assert.equal(host.reviveChest,chest);
+    Object.assign(survivor,chest);host.updateCoopRevival();
+    assert.equal(host.reviveChest,null);assert.equal(fallen.hp,Math.ceil(fallen.maxHp/2));
+    fallen.inv=0;fallen.hurt(1e6);survivor.hurt(1e6);host.updateCoopRevival();
+    assert.equal(host.mode,"lost");
+  }
+});
