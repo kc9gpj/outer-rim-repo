@@ -295,7 +295,7 @@ const Galaxy = (() => {
     }
     breakCache(e){
       const roll=this.random();
-      const kind=roll<.28?"bacta":roll<.49?"credits":roll<.54?"magnet":roll<.67?"stun":roll<.97?"xp":rareKinds[Math.floor(this.random()*rareKinds.length)];
+      const kind=roll<.28?"bacta":roll<.49?"credits":roll<.54?"magnet":roll<.67?"stun":roll<.966?"xp":roll<.970?"seismic":rareKinds[Math.floor(this.random()*rareKinds.length)];
       this.drops.push({x:e.x,y:e.y,v:kind==="xp"?4:0,kind});
       this.events.add("cache");this.fx.push({k:"spark",x:e.x,y:e.y,a:e.phase,r:25,life:.24});
     }
