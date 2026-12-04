@@ -38,6 +38,18 @@ Geonosis has two independent rescues. From deployment, head **northeast for Gene
 
 ## Enemies by sector
 
+Regular waves switch between one to three enemy types per phase. Each sector has its own sequence of swarms, marching lines, scattered hunters, columns, fans, pincers and closing rings. Named encounters and vehicle patrols can overlap them.
+
+| Sector | Local patrol | Movement |
+| --- | --- | --- |
+| Tatooine | Scavenger skiff | Commits to a straight pass through your last position. |
+| Hoth | Feral tauntaun | Bounds forward, then slows between strides. |
+| Endor | Ewok glider | Banks in long curves. |
+| Geonosis | Mounted picador | Circles in from a flank, then closes fast. |
+| Mustafar | Mining platform | Hovers in place, then surges forward. |
+| Death Star | Interrogator droid | Circles at close range before diving in. |
+| Naboo | STAP rider | Slaloms through the infantry. |
+
 ![Patrols, timed minibosses and final boss on Tatooine](media/tatooine.png)
 
 On **Hoth**, an occasional four-legged AT-AT advances slowly and sights two heavy cannon shots that can break ice pillars. It patrols independently of the AT-ST sector boss.
@@ -56,7 +68,7 @@ On the **Death Star**, marked gantries connect large reactor decks across open s
 
 ![Death Star patrols, minibosses and Galak Fyyar](media/death-star.png)
 
-On **Naboo**, unlocked by clearing Tatooine, equal numbers of Gungans and droids converge from opposite sides in broad fronts, split files, or narrow columns. Gungans lob blue plasma boomas and droids fire on your operative. Occasional Trade Federation AATs telegraph cannon blasts. A fambaa sometimes runs up and deploys a small ten-second shield that absorbs 70% of incoming damage for nearby Gungan troops. The tank cannon uses a Trade Federation vehicle attack from *Galactic Battlegrounds*. The shield uses a force-field activation from *Jedi Academy*. Both armies target the operatives. The diamond east of spawn marks the Theed generator. Enter at any time to challenge Darth Maul while the armies stay outside. The battlefield plays *The Droid Invasion*, and the generator switches to *Duel of the Fates*. Gungan and OOM command calls share a cooldown. The blue booma impact comes from the droid battle in *The Phantom Menace*. Launch effects and unit calls come from *Galactic Battlegrounds*, with saber spins from *Jedi Academy*.
+On **Naboo**, unlocked by clearing Tatooine, B1 swarms give way to marching fronts, scattered STAP riders and pincers. Gungans lob blue plasma boomas and droids fire on your operative. Occasional Trade Federation AATs telegraph cannon blasts. A fambaa sometimes runs up and deploys a small ten-second shield that absorbs 70% of incoming damage for nearby Gungan troops. The tank cannon uses a Trade Federation vehicle attack from *Galactic Battlegrounds*. The shield uses a force-field activation from *Jedi Academy*. Both armies target the operatives. The diamond east of spawn marks the Theed generator. Enter at any time to challenge Darth Maul while the armies stay outside. The battlefield plays *The Droid Invasion*, and the generator switches to *Duel of the Fates*. Gungan and OOM command calls share a cooldown. The blue booma impact comes from the droid battle in *The Phantom Menace*. Launch effects and unit calls come from *Galactic Battlegrounds*, with saber spins from *Jedi Academy*.
 
 Defeating Maul unlocks his **Saberstaff**. The leading blade brands an enemy and the trailing blade deals double damage to a branded target. Repulsor Boots evolve the staff into **Duel of the Fates**. Build up a short run and reverse direction. Both blades sweep a full circle with 8% more base reach and 18% more damage than a straight strike. Branded targets take double damage.
 

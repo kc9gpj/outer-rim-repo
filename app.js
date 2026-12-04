@@ -196,7 +196,7 @@ function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Mat
 let lastVitals="";
 function hud(){
   $("clock").textContent=testing?"Test Run":missionTime(run.stageTime)+" / "+missionTime(Galaxy.duration)+(run.fast?" · HURRY":"");
-  if(!testing)$("zone").textContent=worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":Galaxy.phases[run.phaseIndex].name);
+  if(!testing)$("zone").textContent=worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":Galaxy.sectorPhases[world][run.phaseIndex].name);
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
   const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
@@ -220,7 +220,7 @@ function hud(){
     $("kit").innerHTML=loadout();
   }
 
-  const phase=Galaxy.phases[run.phaseIndex];
+  const phase=Galaxy.sectorPhases[world][run.phaseIndex];
   $("alert").textContent=testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":run.stageTime-run.phaseAt(run.phaseIndex)<4?phase.name:"";
 }
 let choiceReadyAt=0,choiceRun=null,choiceLevel=0,banishMode=false;
@@ -407,7 +407,7 @@ function dialog(){
       '<div class="actions pause-audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div>';
     if(!testing&&!Coop.guest){
       buttons+='<div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div>';
-      const next=Galaxy.phases[run.phaseIndex+1];
+      const next=Galaxy.sectorPhases[world][run.phaseIndex+1];
       body=(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{

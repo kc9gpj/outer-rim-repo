@@ -409,7 +409,7 @@ test("station finale spawns Fyyar and Desann and requires both kills", () => {
 test("station fireteams alternate rifle squads, pike guards and paired cannon fire", () => {
   const run = new Run(12, 5, () => .5);
   run.waveNumber = 3;
-  run.swarm({ patterns: ["sector"], roles: [0], count: 2 });
+  run.swarm({ formation: "pincer", roles: [2,1], count: 2 });
   assert.deepEqual(run.enemies.slice(0, 8).map(e => e.role), [1,1,1,1,2,2,2,2]);
   const squad = run.enemies.slice(4, 8), guard = run.enemies[0];
   for (const e of squad) {
@@ -460,7 +460,7 @@ test("Endor replaces alternate regular seekers with flanking boar-wolves in both
   for (const fast of [false, true]) {
     const run = new Run(0, 2, () => .5);
     run.fast = fast;
-    run.swarm({ patterns: ["sector"], roles: [1], count: 2 });
+    run.swarm({ formation: "pincer", roles: [1], count: 2 });
     const wolves = run.enemies.filter(e => e.boar);
     const seekers = run.enemies.filter(e => Number.isFinite(e.ringAngle));
     assert.equal(wolves.length, 12);
@@ -610,22 +610,21 @@ test("Endor hunting parties ambush scouts and both sides can win without player 
   }
 });
 
-test("Naboo deploys mirrored pairs, including AATs and fambaas at the cap",()=>{
+test("Naboo pincer fronts include AATs and fambaas and respect the crowd cap",()=>{
   for(const fast of [false,true])for(const shape of [0,1,2]){
     const run=new Run(0,6,()=>.5);
     Object.assign(run,{fast,t:100,waveNumber:shape,nextTankWave:0,nextFambaa:0});
     const cap=144;
     for(let i=0;i<cap-7;i++)run.spawn(0);
     const before=run.enemies.length;
-    run.swarm({count:2});
+    run.swarm({count:2,formation:"pincer",roles:[0,1]});
     const wave=run.enemies.slice(before);
-    assert.equal(wave.length,6);
-    assert.equal(wave.filter(e=>e.role===0).length,3);
+    assert.equal(wave.length,7);
+    assert.ok(Math.abs(wave.filter(e=>e.role===0).length-wave.length/2)<=.5);
     assert.ok(wave.some(e=>e.aat)&&wave.some(e=>e.fambaa));
-    for(let i=0;i<wave.length;i+=2){
+    for(let i=0;i+1<wave.length;i+=2){
       const [g,d]=wave.slice(i,i+2);
       assert.ok(g.x*d.x+g.y*d.y<0);
-      assert.deepEqual([g.rallyX,g.rallyY],[d.rallyX,d.rallyY]);
     }
   }
 });
@@ -634,7 +633,7 @@ test("Fambaa cover protects only nearby Gungans for ten play seconds in either m
   for(const fast of [false,true]){
     const run=new Run(0,6,()=>.5);
     Object.assign(run,{fast,t:100,nextTankWave:0,nextFambaa:0});
-    run.nabooWave({count:2});
+    run.swarm({count:2,formation:"pincer",roles:[0,1]});
     const carrier=run.enemies.find(e=>e.fambaa),tank=run.enemies.find(e=>e.aat);
     carrier.x=carrier.rallyX;carrier.y=carrier.rallyY;
     run.battleMove(carrier,0,0);
@@ -786,7 +785,7 @@ test("Choke keeps elite priority and finishes wounded troops in a fresh wave",()
 test("Endor, Geonosis, Mustafar and Death Star finale reinforcements replace losses within their sector limit",()=>{
   for(const [world,limit] of [[2,216],[3,144],[4,144],[5,36]])for(const fast of [false,true]){
     const run=new Run(0,world,()=>.5);Object.assign(run,{boss:true,fast,t:1800/(fast?2:1)});
-    const phase={count:12,patterns:["column"],roles:[0,1,2]};
+    const phase={count:12,formation:"scatter",roles:[0,1,2]};
     run.spawn(2,2);
     for(let i=0;i<6;i++)run.swarm(phase);
     assert.equal(run.enemies.filter(e=>!e.rank).length,limit);
@@ -882,7 +881,7 @@ test("regular horde kills scale crystal rewards while elites retain their reward
   for(const fast of [false,true]){
     const run=new Run(0,1,()=>.5);
     run.fast=fast;run.level=8;
-    run.swarm({count:2,patterns:["column"],roles:[0]});
+    run.swarm({count:2,formation:"scatter",roles:[0]});
     const troops=run.enemies;
     assert.equal(troops.length,24);
     assert.equal(troops.filter(e=>!e.assaultTrooper).length,troops.length/3);
@@ -1121,4 +1120,57 @@ test("wingmate rewards apply cumulative credits once and unlock only earned rout
   assert.equal(campaign.sectorUnlocked(2,saved),false);
   assert.equal(campaign.unlockHint(12,saved),"");assert.ok(campaign.unlockHint(10,saved));
   assert.equal(campaign.restore(),null);
+});
+
+test("each sector rotates restricted regular rosters and deploys its own moving patrol in both modes",()=>{
+  const {sectorPhases}=require("../engine.js");
+  const routes=new Set();
+  for(const [world,phases] of sectorPhases.entries()){
+    routes.add(phases.map(p=>p.formation).join(","));
+    for(const fast of [false,true]){
+      const run=new Run(0,world,()=>.45);
+      run.fast=fast;
+      let patrol=false;
+      for(const [i,phase] of phases.entries()){
+        if(!Number.isFinite(run.phaseAt(i)))break;
+        run.t=run.phaseAt(i)/(fast?2:1);
+        run.enemies=[];run.waveNumber=0;
+        run.nextEwoks=run.nextWalker=run.nextTankWave=run.nextFambaa=Infinity;
+        run.swarm(phase);
+        const types=new Set();
+        let checkedPatrol=false;
+        for(const e of run.enemies){
+          if(e.walker||e.ewok)continue;
+          types.add(e.specialist?"patrol":e.boar?"boar":e.role);
+          if(!e.specialist||checkedPatrol)continue;
+          const x=e.x,y=e.y;
+          for(let j=0;j<40;j++){
+            run.t+=.05;
+            const dx=run.x-e.x,dy=run.y-e.y;
+            run.advanceEnemy(e,dx,dy,Math.hypot(dx,dy)||1,.05);
+          }
+          assert.ok(Math.hypot(e.x-x,e.y-y)>5);
+          patrol=checkedPatrol=true;
+        }
+        assert.ok(types.size>=1&&types.size<=3);
+      }
+      assert.ok(patrol);
+    }
+  }
+  assert.equal(routes.size,7);
+});
+
+test("Tatooine and Hoth limit Hurry finale reinforcements while keeping the preceding swarm",()=>{
+  const {sectorPhases,duration}=require("../engine.js");
+  for(const world of [0,1]){
+    const run=new Run(0,world,()=>.5);
+    Object.assign(run,{fast:true,t:duration/2-1,nextWalker:Infinity});
+    const phase=sectorPhases[world][9];
+    run.swarm(phase);
+    const before=run.enemies.length;
+    assert.ok(before>36);
+    run.t=duration/2;run.boss=true;
+    run.swarm(phase);
+    assert.ok(run.enemies.length>before&&run.enemies.length<=before+36);
+  }
 });

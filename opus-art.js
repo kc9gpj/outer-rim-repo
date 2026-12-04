@@ -326,6 +326,40 @@ function aat(g){
   F(g,bronze,[-10,-13,-4,-14,0,-11,-5,-8,-11,-9]);
   for(const y of [-12,-9.7])limb(g,"#877b64",dark,-4,y,18,y+1.7,1.15,.68);
 }
+function sectorPatrol(g,w,p){
+  const stride=Math.sin(p)*3;
+  if(w===0){
+    scav(g,p);F(g,"#975c38",[-19,-2,17,-2,23,-6,17,3,-14,6,-21,2]);
+    limb(g,"#d7ac73",0,-14,3,15,1,1,.7);
+  }else if(w===1){
+    for(const sign of [-1,1])bone(g,"#927f72","#625e60",0,0,-5+sign*stride,4,sign*stride,9,2.4,1.6,1);
+    F(g,"#baaaa1",[-20,-6,-8,-4,-3,-10,5,-9,9,-17,15,-15,18,-11,12,-9,7,0,-1,3,-9,0]);
+    F(g,"#695b51",[10,-15,8,-20,12,-21,14,-18,12,-18]);
+  }else if(w===2){
+    ewok(g,p);limb(g,"#98714b",0,-4,-8,-10,-20,.8,.7);
+    F(g,"#c59561",[-22,-13,-10,-23,22,-14,5,-13,-2,-16,-9,-12]);
+    D(g,"#77563d",[-10,-23,-7,-16,17,-15]);
+  }else if(w===3){
+    for(const sign of [-1,1])bone(g,"#926246",0,-3,0,-6+sign*stride,4,sign*stride,9,2,1.3,.8);
+    F(g,"#bb8052",[-17,-3,-6,-8,4,-8,10,-14,16,-13,19,-9,11,-7,6,0,-4,3]);
+    g.save();g.translate(-2,-9);g.scale(.7,.7);geo(g,p);g.restore();
+    limb(g,"#e7c590",0,0,-10,19,-19,.8,.45);
+  }else if(w===4){
+    F(g,"#534844",[-16,-6,13,-7,19,-2,12,3,-13,3,-18,0]);
+    limb(g,"#c08553",0,-10,-3,-5,-14,1.8,1.3);
+    limb(g,"#d7a179",0,-5,-14,7,-12,1.3,.8);
+    F(g,"#ff9441",[-11,3,-6,3,-9,8+stride]);F(g,"#ff9441",[7,3,12,3,9,8-stride]);
+  }else if(w===5){
+    oct(g,"#383f50",0,-7,9,true);oct(g,"#d45750",4,-9,2,true);
+    for(const sign of [-1,1])bone(g,"#8997a2",0,sign*6,-2,sign*10,0,sign*(12+stride*.3),4,1.3,1,.6);
+    limb(g,"#becbd0",0,5,-1,11,6,.9,.4);
+  }else{
+    g.save();g.translate(-2,-6);g.scale(.78,.78);b1(g,p);g.restore();
+    F(g,"#9b6953",[-5,2,1,-8,4,-17,8,-17,6,-4,10,1,8,5,-5,5]);
+    limb(g,"#dac1a0",0,3,-15,15,-15,1.3,.9);
+    D(g,"#82baff",[-3,5,2,5,-1,10+stride*.4]);
+  }
+}
 function useSector(w){
   if(cachedSector!==w){bodyFrames.clear();troopSheets.clear();cachedSector=w}
 }
@@ -333,12 +367,13 @@ function enemyBody(w,role,boss,phase,flash,mini,variant){
   useSector(w);
   const poses=16,frame=Math.floor(((phase%TAU+TAU)%TAU)*poses/TAU);
   const duelist=w===5&&(mini===1||mini===4);
-  const key=((variant==="atat"?12:variant==="atst"?13:variant==="boar"?14:variant==="aat"?16:variant==="fambaa"?17:variant==="ewok"?15:duelist?4+mini:boss?3:role)*poses+frame)*2+Number(flash);
+  const key=((variant==="patrol"?18:variant==="atat"?12:variant==="atst"?13:variant==="boar"?14:variant==="aat"?16:variant==="fambaa"?17:variant==="ewok"?15:duelist?4+mini:boss?3:role)*poses+frame)*2+Number(flash);
   if(bodyFrames.has(key))return bodyFrames.get(key);
   const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
   const ctx=canvas.getContext("2d");
   ctx.setTransform(2,0,0,2,80,80);ctx.lineJoin="round";
-  if(variant==="atat")atat(ctx,frame*TAU/poses);
+  if(variant==="patrol")sectorPatrol(ctx,w,frame*TAU/poses);
+  else if(variant==="atat")atat(ctx,frame*TAU/poses);
   else if(variant==="atst")atst(ctx,frame*TAU/poses,"#9caea0");
   else if(variant==="aat")aat(ctx);
   else if(variant==="fambaa")fambaa(ctx,frame*TAU/poses);
@@ -360,7 +395,7 @@ const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.
 if(!r&&sc===1&&!e.ewok&&!e.boar&&e.mini===undefined){
   useSector(w);
   const flash=e.hit>.075;
-  const key=role*2+Number(flash);
+  const key=(e.specialist?3:role)*2+Number(flash);
   let sheet=troopSheets.get(key);
   if(!sheet){
     const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=512;
@@ -371,7 +406,7 @@ if(!r&&sc===1&&!e.ewok&&!e.boar&&e.mini===undefined){
   if(!sheet.ready.has(pose)){
     const c=sheet.ctx;c.save();c.translate(x+80,y+80);c.scale(f*2,2);
     c.fillStyle="#06090e77";c.beginPath();c.ellipse(0,8,11,3.6,0,0,TAU);c.fill();
-    c.drawImage(enemyBody(w,role,false,p,flash),-40,-40,80,64);c.restore();sheet.ready.add(pose);
+    c.drawImage(enemyBody(w,role,false,p,flash,undefined,e.specialist?"patrol":null),-40,-40,80,64);c.restore();sheet.ready.add(pose);
   }
   g.drawImage(sheet.canvas,x,y,160,128,e.x-40,e.y-40,80,64);return;
 }

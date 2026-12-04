@@ -1,5 +1,5 @@
 const CoopSync=(()=>{
-  const visualKeys="role rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen gripUntil brandUntil hit hitAngle hp maxHp".split(" ");
+  const visualKeys="role rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen gripUntil brandUntil hit hitAngle hp maxHp specialist".split(" ");
   const commonKeys=visualKeys.filter(k=>k!=="facingLeft"&&k!=="hit"&&k!=="hitAngle");
   const rounded=(k,v)=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100)/100:v;
   function encoder(){
