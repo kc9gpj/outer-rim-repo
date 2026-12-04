@@ -1,11 +1,12 @@
 const CoopSync=(()=>{
-  const visualKeys="role rank mini phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen gripUntil brandUntil hit hitAngle hp maxHp".split(" ");
+  const visualKeys="role rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen gripUntil brandUntil hit hitAngle hp maxHp".split(" ");
   const commonKeys=visualKeys.filter(k=>k!=="facingLeft"&&k!=="hit"&&k!=="hitAngle");
   const rounded=(k,v)=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100)/100:v;
   function encoder(){
     const enemies=new Map(),properties=new Map(),effects=new Map();
     const seenImpacts=new WeakSet();
-    let effectId=0;
+    const crystals=new Map(),bolts=new Map();
+    let boltId=0,crystalId=0,effectId=0;
     return function encode(state){
       const t=state.t,added=[],changed=[],moved=[],removed=[],present=new Set();
       for(const e of state.enemies){
@@ -63,23 +64,69 @@ const CoopSync=(()=>{
           Object.assign(prev,{end,signature});
         }
       }
+      const drops=[],crystalChanges=[],expired=[];
+      const current=new Set();
+      for(const drop of state.drops||[]){
+        if(!(drop.v>0)){drops.push(drop);continue}
+        current.add(drop);
+        const old=crystals.get(drop),x=Math.round(drop.x/3)*3,y=Math.round(drop.y/3)*3;
+        if(old&&old.x===x&&old.y===y&&old.pull===!!drop.pull&&old.v===drop.v)continue;
+        const id=old?.id??++crystalId;
+        crystals.set(drop,{id,x,y,pull:!!drop.pull,v:drop.v});
+        crystalChanges.push(id,x,y,drop.v,Number(!!drop.pull));
+      }
+      for(const [drop,old] of crystals)if(!current.has(drop)){expired.push(old.id);crystals.delete(drop)}
+      const shots=[],launches=[],finished=[],active=new Set();
+      for(const shot of state.shots||[]){
+        if(shot.k!=="bolt"&&shot.k!=="caster"){shots.push(shot);continue}
+        active.add(shot);
+        if(bolts.has(shot))continue;
+        const id=++boltId;
+        bolts.set(shot,id);
+        launches.push([id,t,Math.round(shot.x),Math.round(shot.y),Math.round(shot.vx),Math.round(shot.vy),shot.k,shot.size,shot.life,!!shot.evolved,!!shot.squadVolley,shot.allyPilot]);
+      }
+      for(const [shot,id] of bolts)if(!active.has(shot)){finished.push(id);bolts.delete(shot)}
       const delta={};
       for(const k of Object.keys(state)){
         if(k==="enemies"||k==="fx")continue;
-        const value=state[k]??null,signature=JSON.stringify(value,rounded);
+        const value=k==="drops"?drops:k==="shots"?shots:state[k]??null,signature=JSON.stringify(value,rounded);
         if(properties.get(k)!==signature){delta[k]=JSON.parse(signature);properties.set(k,signature)}
       }
       const packet={d:delta};
       if(hits.length)packet.h=hits;
+      if(crystalChanges.length)packet.g=crystalChanges;
+      if(expired.length)packet.z=expired;
+      if(launches.length)packet.b=launches;
+      if(finished.length)packet.j=finished;
       for(const [k,v] of [["a",added],["c",changed],["m",moved],["r",removed],["f",fresh],["u",updates],["e",ended]])if(v.length)packet[k]=v;
       return packet;
     };
   }
   function decoder(){
     const state={},enemies=new Map(),effects=new Map();
-    let impacts=[];
+    const crystals=new Map(),bolts=new Map();
+    let impacts=[],otherDrops=[],otherShots=[];
     return function decode(frame){
       Object.assign(state,frame.d);
+      if(frame.d.shots)otherShots=frame.d.shots;
+      for(const id of frame.j||[])bolts.delete(id);
+      for(const [id,t,x,y,vx,vy,k,size,life,evolved,squadVolley,allyPilot] of frame.b||[]){
+        bolts.set(id,{t,x,y,shot:{vx,vy,k,size,max:life,evolved,squadVolley,allyPilot}});
+      }
+      state.shots=otherShots.slice();
+      for(const {t,x,y,shot} of bolts.values()){
+        const age=state.t-t;
+        state.shots.push({...shot,x:x+shot.vx*age,y:y+shot.vy*age,life:shot.max-age});
+      }
+      if(frame.d.drops)otherDrops=frame.d.drops;
+      for(const id of frame.z||[])crystals.delete(id);
+      const gems=frame.g||[];
+      for(let i=0;i<gems.length;i+=5){
+        const id=gems[i],drop=crystals.get(id)||{};
+        drop.x=gems[i+1];drop.y=gems[i+2];drop.v=gems[i+3];drop.pull=!!gems[i+4];crystals.set(id,drop);
+      }
+      if(frame.d.drops||frame.z||frame.g)state.drops=otherDrops.concat(Array.from(crystals.values()));
+
       for(const id of (frame.r||[]))enemies.delete(id);
       for(const [id,x,y,meta] of (frame.a||[]))enemies.set(id,{actor:{id,x,y,...meta},x,y,vx:0,vy:0,t:state.t});
       for(const [id,patch] of (frame.c||[])){
@@ -92,6 +139,7 @@ const CoopSync=(()=>{
       }
       state.enemies=Array.from(enemies.values(),e=>{
         if(!e.actor.rank&&e.actor.mini===undefined&&Math.abs(e.vx)>3)e.actor.facingLeft=e.vx<0;
+        e.actor.fromX=e.actor.x;e.actor.fromY=e.actor.y;
         e.actor.x=e.x+e.vx*(state.t-e.t);e.actor.y=e.y+e.vy*(state.t-e.t);return e.actor;
       });
       for(const id of frame.e||[])effects.delete(id);

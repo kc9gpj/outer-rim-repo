@@ -39,3 +39,23 @@ test("guest renders clustered impacts once and derives ordinary enemy facing fro
   state.t=.3;
   assert.equal(decode(encode(state)).fx.length,0);
 });
+
+test("crystals send changes individually and linear shots move locally until the host removes them",()=>{
+  const encode=encoder(),decode=decoder();
+  const gem={x:12,y:27,v:.5},chest={x:5,y:8,v:-1};
+  const shot={k:"caster",x:20,y:30,vx:100,vy:-20,size:1,life:1,evolved:true};
+  const state={t:0,enemies:[],fx:[],drops:[gem,chest],shots:[shot]};
+  let view=decode(encode(state));
+  assert.equal(view.drops.length,2);
+  state.t=.2;shot.x+=20;shot.y-=4;shot.life-=.2;
+  const steady=encode(state);
+  assert.deepEqual(Object.keys(steady.d),["t"]);
+  assert.equal(steady.b,undefined);assert.equal(steady.g,undefined);
+  view=decode(steady);
+  assert.deepEqual([view.shots[0].x,view.shots[0].y],[40,26]);
+  gem.x=30;gem.pull=true;state.drops=[gem];state.shots=[];
+  view=decode(encode(state));
+  assert.equal(view.drops.length,1);assert.equal(view.drops[0].x,30);assert.ok(view.drops[0].pull);
+  assert.equal(view.shots.length,0);
+  state.drops=[];assert.equal(decode(encode(state)).drops.length,0);
+});

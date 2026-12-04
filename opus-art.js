@@ -122,6 +122,14 @@ function bobaFett(g,x,y,s,m,reduce){
     poly(metal,[-6,-17,-5,-22,-2,-24,3,-24,6,-21,7,-17]);
     poly(trim,[-6,-18,7,-18,7,-13,3,-10,0,-11,-5,-13]);
     poly("#101b24",[-6,-17,7,-17,6,-15,3,-15,2,-10,0,-11,0,-15,-5,-15]);
+    poly("#48634e",[2,-24,6,-21,7,-18,3,-18]);
+    poly("#9da88b",[-5,-20,-2,-24,1,-24,-2,-22]);
+    poly("#465e48",[2,-6,7,-10,6,-6,2,-4]);
+    g.fillStyle="#c8c4ab";g.fillRect(-4,-20,2,.8);g.fillRect(4,-18,2,.7);g.fillRect(-6,-9,2,.8);
+    g.fillStyle="#292e30";g.fillRect(-2,-22,1.6,1.1);g.fillRect(3,-8,2.4,1);
+    g.fillStyle="#d6b672";g.fillRect(-9,-11,3,1.4);g.fillRect(7,-10,2,1);
+    g.fillStyle="#5b493b";for(const x of [-5,-1,3])g.fillRect(x,0,2.6,2.5);
+    g.fillStyle="#8ba8ac";g.fillRect(-5,-16.8,4,.55);
     g.fillStyle="#c2c9c3";g.fillRect(-7,-26,1,12);g.fillRect(-8,-27,4,2);g.restore();
   }
 function hero(g,id,x,y,s=1,armed=true,motion=null,reduce=false){
@@ -204,7 +212,7 @@ function gungan(g,p){
   bone(g,skin,shade,-2,-9,1,-5,6,-6,1.4,1,.8);
 }
 const FOES=[rat,tusken,scav,snow,wampa,probe,scout,seeker,speeder,geo,b1,droideka,flea,acolyte,sentry,boardingTrooper,royalGuard,cannonTrooper,gungan,b1,droideka],BOSSES=[crawler,atst,commander,acklay,inquisitor,fyyar,(g,p)=>hero(g,13,0,-5,.93,true,{walking:true,walkCycle:p/TAU})];
-const bodyFrames=new Map();
+const bodyFrames=new Map(),troopSheets=new Map();
 let cachedSector=-1;
 function darkDuelist(g,p,desann){
   const stride=Math.sin(p)*2;
@@ -302,8 +310,11 @@ function aat(g){
   F(g,bronze,[-10,-13,-4,-14,0,-11,-5,-8,-11,-9]);
   for(const y of [-12,-9.7])limb(g,"#877b64",dark,-4,y,18,y+1.7,1.15,.68);
 }
+function useSector(w){
+  if(cachedSector!==w){bodyFrames.clear();troopSheets.clear();cachedSector=w}
+}
 function enemyBody(w,role,boss,phase,flash,mini,variant){
-  if(cachedSector!==w){bodyFrames.clear();cachedSector=w}
+  useSector(w);
   const poses=16,frame=Math.floor(((phase%TAU+TAU)%TAU)*poses/TAU);
   const duelist=w===5&&(mini===1||mini===4);
   const key=((variant==="atat"?12:variant==="atst"?13:variant==="boar"?14:variant==="aat"?16:variant==="fambaa"?17:variant==="ewok"?15:duelist?4+mini:boss?3:role)*poses+frame)*2+Number(flash);
@@ -330,6 +341,24 @@ if(e.vader){
   hero(g,8,e.x,e.y-4,1.42,true,{walking:!e.strikeAt,walkCycle:e.x*.012,walkLeft:e.facingLeft});return;
 }
 const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],p=(e.phase||0)+e.x*.035,f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
+if(!r&&sc===1&&!e.ewok&&!e.boar&&e.mini===undefined){
+  useSector(w);
+  const flash=e.hit>.075;
+  const key=role*2+Number(flash);
+  let sheet=troopSheets.get(key);
+  if(!sheet){
+    const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=512;
+    sheet={canvas,ctx:canvas.getContext("2d"),ready:new Set()};troopSheets.set(key,sheet);
+  }
+  const pose=Math.floor(((p%TAU+TAU)%TAU)*16/TAU)+(f<0?16:0);
+  const x=pose%8*160,y=Math.floor(pose/8)*128;
+  if(!sheet.ready.has(pose)){
+    const c=sheet.ctx;c.save();c.translate(x+80,y+80);c.scale(f*2,2);
+    c.fillStyle="#06090e77";c.beginPath();c.ellipse(0,8,11,3.6,0,0,TAU);c.fill();
+    c.drawImage(enemyBody(w,role,false,p,flash),-40,-40,80,64);c.restore();sheet.ready.add(pose);
+  }
+  g.drawImage(sheet.canvas,x,y,160,128,e.x-40,e.y-40,80,64);return;
+}
 g.save();g.translate(e.x,e.y);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
 g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>.075,e.mini,e.walker||(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":null)),-40,-40,80,64);

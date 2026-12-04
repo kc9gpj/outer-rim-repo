@@ -1,16 +1,16 @@
 # Outer Rim Survivors
 
-Survive waves across six planets and the Death Star. Hold out for 30 minutes (15 in Hurry Mode, with a 2× mission clock and 25% more XP) to reach the finale. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
+Survive waves across six planets and the Death Star. Normal and Hurry share the same opening wave tempo, enemy scaling, and XP per crystal. Hurry enemies move 5% faster. Hurry reaches its finale at 15 minutes. Normal continues with four more wave formations and reaches its finale at 30 minutes. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
 ## Two-player branch preview
 
-[Play public co-op](https://outer-rim.dhoff.net/). Deploy, pause, and choose **Invite player**. Copy the invite link. The guest picks an operative and joins in their browser. The host owns the mission and campaign save, and both players get upgrade choices and chest rewards. If one operative falls, follow the green revive chest marker to bring them back. Keep the host tab open.
+[Play public co-op](https://outer-rim.dhoff.net/). Deploy, pause, and choose **Invite player**. Copy the invite link. The guest picks an operative and joins in their browser. The host owns the mission and campaign save, and both players get upgrade choices and chest rewards. If one operative falls, follow the green revive chest marker to bring them back. After a win or loss, the host can choose **Redeploy** to restart with the same wingmate. Keep the host tab open.
 
 ## Weapons and evolutions
 
-Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open an elite or miniboss chest from 8:00 on the mission clock.
+Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open a miniboss chest from 8:00 in Normal or 4:00 in Hurry.
 
 | Weapon and evolution | Weapon and evolution |
 | --- | --- |
@@ -54,7 +54,7 @@ On the **Death Star**, marked gantries connect large reactor decks across open s
 
 ![Death Star patrols, minibosses and Galak Fyyar](media/death-star.png)
 
-On **Naboo**, unlocked by clearing Tatooine, Equal numbers of Gungans and droids converge from opposite sides in broad fronts, split files, or narrow columns. Gungans lob blue plasma boomas and droids lay down faster fire against the Gungan line. Occasional Trade Federation AATs telegraph cannon blasts. A fambaa sometimes runs up and deploys a small ten-second shield that absorbs 70% of incoming damage for nearby Gungan troops. The tank cannon uses a Trade Federation vehicle attack from *Galactic Battlegrounds*. The shield uses a force-field activation from *Jedi Academy*. Both armies can hurt each other and the player. The diamond east of spawn marks the Theed generator. Its shield opens at the mission timer. Enter to challenge Darth Maul while the armies stay outside. The battlefield plays *The Droid Invasion*, and the generator switches to *Duel of the Fates*. Gungan and OOM command calls share a cooldown. The blue booma impact comes from the droid battle in *The Phantom Menace*. Launch effects and unit calls come from *Galactic Battlegrounds*, with saber spins from *Jedi Academy*.
+On **Naboo**, unlocked by clearing Tatooine, equal numbers of Gungans and droids converge from opposite sides in broad fronts, split files, or narrow columns. Gungans lob blue plasma boomas and droids fire on your operative. Occasional Trade Federation AATs telegraph cannon blasts. A fambaa sometimes runs up and deploys a small ten-second shield that absorbs 70% of incoming damage for nearby Gungan troops. The tank cannon uses a Trade Federation vehicle attack from *Galactic Battlegrounds*. The shield uses a force-field activation from *Jedi Academy*. Both armies target the operatives. The diamond east of spawn marks the Theed generator. Enter at any time to challenge Darth Maul while the armies stay outside. The battlefield plays *The Droid Invasion*, and the generator switches to *Duel of the Fates*. Gungan and OOM command calls share a cooldown. The blue booma impact comes from the droid battle in *The Phantom Menace*. Launch effects and unit calls come from *Galactic Battlegrounds*, with saber spins from *Jedi Academy*.
 
 Defeating Maul unlocks his **Saberstaff**. The leading blade brands an enemy and the trailing blade deals double damage to a branded target. Repulsor Boots evolve the staff into **Duel of the Fates**. Build up a short run and reverse direction. Both blades sweep a full circle with 8% more base reach and 18% more damage than a straight strike. Branded targets take double damage.
 
@@ -62,12 +62,12 @@ Defeating Maul unlocks his **Saberstaff**. The leading blade brands an enemy and
 
 Walk into sector containers or break them with a weapon to release supplies and rare attacks. A seismic charge drops at your feet, then flashes and releases a blue shockwave. [Watch the drop](media/seismic-drop.mp4). Other rare pickups call in Y-wings, TIE bombers, a Death Star superlaser, or an eight-second Star Destroyer orbital strike.
 
-The minimap tracks XP, supply pods, chests, rescue camps, field upgrades, and the sector landmark. Two distant field upgrades appear in each sector. When all passive slots are full, the landmark can offer a guarded evolution partner in a bonus slot.
+The minimap tracks supply pods, chests, rescue camps, field upgrades, and the sector landmark. Two distant field upgrades appear in each sector. When all passive slots are full, the landmark can offer a guarded evolution partner in a bonus slot.
 
 The Upgrade Shop spends Galactic Credits on permanent ranks. Mission progress and total active play time save in the current browser. Test Run lets you try weapons and rare pickups from the menu.
 
 ## Upgrade chests
 
-Miniboss chests hold one, three, or five rewards.
+Each timed miniboss wave has one chest, carried by its leader. It holds one, three, or five rewards.
 
 ![Five-reward chest flyby](media/chest-flyby.gif)

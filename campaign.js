@@ -99,7 +99,7 @@ const Campaign=(()=>{
     state.banned=[...run.banned];state.shots=run.shots.map(s=>({...s,hit:[...s.hit],pierce:s.pierce===Infinity?-1:s.pierce}));
     state.crateDamage=[];
     for(const [key,{crate}] of cells)if(crate.hp<crate.maxHp)state.crateDamage.push([...key.split(",").map(Number),crate.hp]);
-    return write(missionKey,{version:2,state});
+    return write(missionKey,{version:2,enemyPace:run.enemyPace,state});
   }
   function restore(){
     try{
@@ -136,6 +136,7 @@ const Campaign=(()=>{
         for(const k of Object.keys(r.gear))if(Galaxy.partners[k])r.gear[k]=migrate(r.gear[k]);
         for(const prizes of r.chestReveals||[])for(const prize of prizes)if(Galaxy.partners[prize.id])prize.rank=migrate(prize.rank);
       }
+      if(r.fast&&data.enemyPace!==r.enemyPace)for(const e of r.enemies)e.speed*=r.enemyPace/(data.enemyPace||1);
       if(!s.enemyHealthDoubled)for(const e of r.enemies){e.hp*=2;e.maxHp*=2}
       r.fields=r.fields.filter(f=>f.k!=="echo");
       for(const f of r.fields)if(f.k==="seismic"&&f.max===1){

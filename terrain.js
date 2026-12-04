@@ -144,12 +144,15 @@ const TerrainArt=(()=>{
     g.restore();
   }
   function draw(g,run,x,y,w,h){
-    const size=Galaxy.cellSize,pad=65;
+    const size=Galaxy.cellSize,pad=65,right=x+w,bottom=y+h;
     const startX=Math.floor((x-pad)/size+.5),endX=Math.floor((x+w+pad)/size+.5);
     const startY=Math.floor((y-pad)/size+.5),endY=Math.floor((y+h+pad)/size+.5);
     for(let row=startY;row<=endY;row++)for(let col=startX;col<=endX;col++){
-      const cell=run.cell(col,row);if(run.world<5)surface(g,cell.patch,run.world);
+      const cell=run.cell(col,row),p=cell.patch;
+      if(run.world<5&&p.x+p.rx+2>=x&&p.x-p.rx-2<=right&&p.y+p.ry+2>=y&&p.y-p.ry-2<=bottom)surface(g,p,run.world);
       for(const r of cell.rocks){
+        const margin=3*r.r+3;
+        if(r.x+margin<x||r.x-margin>right||r.y+margin<y||r.y-margin>bottom)continue;
         rock(g,r,run.world);
         if(r.seam){
           const progress=run.landmark.cuts[r.key]||0;
@@ -159,7 +162,8 @@ const TerrainArt=(()=>{
         }
       }
       if(col===Math.round(Galaxy.landmarks[run.world].x/size)&&row===0&&!run.training&&run.world!==6)landmark(g,run);
-      if(!cell.crate.offDeck)container(g,cell.crate,run.world);
+      const c=cell.crate;
+      if(!c.offDeck&&c.x+20>=x&&c.x-20<=right&&c.y+20>=y&&c.y-20<=bottom)container(g,c,run.world);
     }
   }
   function seismicCanister(g,armed){
@@ -222,7 +226,7 @@ const TerrainArt=(()=>{
       g.save();g.rotate(i*Math.PI/8);g.fillStyle="#27343b";g.fillRect(130,-1,99,2);
       g.fillStyle="#91e1e4";g.fillRect(225,-5,5,10);g.restore();
     }
-    g.strokeStyle=run.stageTime<Galaxy.duration||run.boss?"#ff615d":"#89e6db";g.lineWidth=4;
+    g.strokeStyle=run.boss?"#ff615d":"#89e6db";g.lineWidth=4;
     g.beginPath();g.arc(0,0,245,0,Math.PI*2);g.stroke();
     for(let i=0;i<8;i++){
       const a=(i+.5)*Math.PI/4,px=258*Math.cos(a),py=258*Math.sin(a);
@@ -232,7 +236,7 @@ const TerrainArt=(()=>{
     }
     g.font="bold 11px monospace";g.fillStyle="#e7edf0";g.textAlign="center";
     g.fillText("THEED GENERATOR",0,70);
-    g.fillText(run.boss?"DUEL OF THE FATES":run.stageTime<Galaxy.duration?"SHIELD ACTIVE":"SHIELD OPEN",0,86);g.restore();
+    g.fillText(run.boss?"DUEL OF THE FATES":"SHIELD OPEN",0,86);g.restore();
   }
   return {draw,pickup,seismicCanister,stationFloor,theedFloor};
 })();
