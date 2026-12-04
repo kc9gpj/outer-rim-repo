@@ -96,6 +96,13 @@ function closeLobby(){
   clearInterval(lobbyPoll);lobbyRequest?.abort();lobbyRequest=null;
   $("lobby").hidden=true;$("lobby-rooms").replaceChildren();
 }
+const mobileSetup=matchMedia("(pointer:coarse) and (max-height:600px), (pointer:coarse) and (max-width:600px)");
+function placeLobbyButton(){
+  if(mobileSetup.matches)$("pilots").before($("browse-games"));
+  else document.querySelector(".lobby-tools").prepend($("browse-games"));
+}
+mobileSetup.addEventListener("change",placeLobbyButton);
+placeLobbyButton();
 $("browse-games").onclick=()=>openLobby();
 $("lobby-back").onclick=()=>{Coop.cancelPublic();closeLobby();$("menu").hidden=false;$("browse-games").focus()};
 $("public-game").checked=profile.publicGame;
@@ -189,7 +196,7 @@ function syncCampaign(force=false){
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
 function home(){Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();phoneSetup(false);$("pilots").children[rosterOrder.indexOf(pilot)].focus({preventScroll:true});if(sound&&profile.music)MenuMusic.start()}
-function pause(){if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
+function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
@@ -340,17 +347,19 @@ function refreshRedeploy(){
 }
 function dialog(){
   if(!run)return;
-  const mode=showingChest()?"chest":run.mode;
+  const watched=Coop.watchedReward();
+  const mode=watched?(watched.prizes?"chest":"choice"):showingChest()?"chest":run.mode;
+  const dialogKey=watched?JSON.stringify(watched):mode;
   trackPlayTime(mode==="play"&&!document.hidden);
-  const rewardTime=Coop.rewardSeconds();
+  const rewardTime=watched?0:Coop.rewardSeconds();
   const countdown=rewardTime?(mode==="chest"?"Auto-continue":"Auto-pick first upgrade")+" in "+rewardTime+"s":"";
-  if(screen===mode){
+  if(screen===dialogKey){
     if(mode==="won"||mode==="lost")refreshRedeploy();
     const clock=$("reward-countdown");
     if(clock&&clock.textContent!==countdown)clock.textContent=countdown;
     return;
   }
-  screen=mode;
+  screen=dialogKey;
   const modal=$("modal");modal.hidden=mode==="play";$("hud").inert=!modal.hidden;
   if(testing){
     $("lab").hidden=mode!=="play";
@@ -360,14 +369,21 @@ function dialog(){
   if(mode==="play")return;
   let title,body,tag,buttons="";
   if(mode==="chest"){
-    const prizes=run.chestReveals[0];
+    const prizes=watched?.prizes||run.chestReveals[0];
     keys.clear();stick=null;carry=0;syncCampaign(true);
     tag="SUPPLY RECOVERY";title=prizes[0]?.bonusPartner?"Evolution partner recovered":"Upgrade chest";body=prizes[0]?.bonusPartner?"Equipped in a bonus passive slot.":"";
     buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits},i)=>{
       const evolved=rank===7,label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" Galactic Credits");
       return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
-    }).join("")+'</ul><button class="primary" data-act="close-chest" disabled>Continue</button></div>';
+    }).join("")+'</ul>'+(watched?"":'<button class="primary" data-act="close-chest" disabled>Continue</button>')+'</div>';
+    if(watched){tag="SPECTATING · "+pilots[watched.pilot].name;body="Your wingmate opened this chest."}
     if(sound)CombatAudio.play(audio,"r2d2-chest",run);
+  }else if(watched){
+    tag="SPECTATING · LEVEL "+watched.level;
+    title=pilots[watched.pilot].name+" is choosing an upgrade";
+    const rewards={heal:"Field bacta",stun:"Ion charge",credits:"Galactic Credits",overcharge:"Weapon overcharge"};
+    buttons='<div class="choices">'+watched.cards.map(k=>'<div class="choice">'+powerIcon(gear[k]?k:"luck")+'<span class="copy"><b>'+(gear[k]?.[0]||rewards[k]||"Reward")+'</b><small>'+(gear[k]?.[1]||"")+'</small></span></div>').join("")+'</div>';
+    body="";
   }else if(mode==="choice"){
     if(choiceRun!==run||choiceLevel!==run.level){
       choiceReadyAt=performance.now()+350;choiceRun=run;choiceLevel=run.level;
@@ -428,11 +444,12 @@ function dialog(){
     buttons='<div class="actions"><button class="primary" data-act="home">Leave mission</button></div>';
   }
   if(mode==="won"||mode==="lost")buttons='<div class="result-scroll">'+missionResults()+(testing?"":redeployOptions())+'</div>'+buttons;
-  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+((mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
+  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+(!watched&&(mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
   if(mode==="won"||mode==="lost"){
     for(const canvas of modal.querySelectorAll('[data-next="planet"] canvas'))canvas.getContext("2d").drawImage(Art.orb(Number(canvas.parentElement.dataset.id),true),0,0,32,32);
     refreshRedeploy();
   }
+  if(watched)return;
   if(mode==="chest"){
     const button=modal.querySelector('[data-act="close-chest"]');
     const animations=modal.querySelector("li:last-child")?.getAnimations()||[];
@@ -1138,6 +1155,6 @@ if(Coop.guest){
   $("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission");
   $("launch").textContent="Join host’s mission";$("launch").onclick=()=>{phoneLandscape();unlockAudio();Coop.join()};
   document.querySelector(".lobby-tools").hidden=true;
-  for(const id of ["continue","test-launch","sectors","pace-option","shop-launch"])$(id).hidden=true;
+  for(const id of ["continue","test-launch","sectors","pace-option","shop-launch","browse-games"])$(id).hidden=true;
   $("brief").textContent="Choose your operative and deploy into the host’s mission.";
 }

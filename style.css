@@ -571,3 +571,5 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 }
 
 .splash canvas.station-banner { object-fit: contain; object-position: right center; }
+
+.briefing > section > #browse-games { width:100%; margin-bottom:6px; }

@@ -13,6 +13,15 @@ const Coop=(()=>{
   function pendingReward(actor){
     return actor.chestReveals?.[0]??(actor.mode==="choice"?actor.level:null);
   }
+  function visibleReward(actor){
+    if(actor?.chestReveals?.length)return {pilot:actor.pilot,prizes:actor.chestReveals[0]};
+    if(actor?.mode==="choice")return {pilot:actor.pilot,level:actor.level,cards:actor.cards};
+    return null;
+  }
+  function watchedReward(){
+    if(!run?.downed||run.mode!=="play")return null;
+    return guest?run.partnerReward:visibleReward(mate);
+  }
   function clearRewardTimer(actor){
     clearTimeout(rewardTimers.get(actor)?.timeout);
     rewardTimers.delete(actor);
@@ -261,6 +270,7 @@ const Coop=(()=>{
     if(["won","lost"].includes(state.mode)){state.nextPlanet=nextPlanet??world;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
     state.chestReveals=mate.chestReveals||[];
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
+    state.partnerReward=mate.downed?visibleReward(run):null;
     state.partner={downed:!!run.downed,x:run.x,y:run.y,pilot:run.pilot,hp:run.hp,maxHp:run.maxHp,walkCycle:run.walkCycle,walkLeft:run.walkLeft,walking:run.walking,facing:run.facing};
     const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state,relativeMotion),events:[...networkEvents]};
     if(compressFrames){
@@ -352,11 +362,12 @@ const Coop=(()=>{
       }
       visualTime=run.t=t;
     }
-    const blend=Math.max(0,Math.min(run.mode==="play"&&!waiting&&!showingChest()?1.35:1,(now-receivedAt)/frameGap));
+    const blend=Math.max(0,Math.min(run.mode==="play"&&!run.downed&&!waiting&&!showingChest()?1.35:1,(now-receivedAt)/frameGap));
     for(const actor of movingActors){
       actor.x=actor.fromX+(actor.toX-actor.fromX)*blend;
       actor.y=actor.fromY+(actor.toY-actor.fromY)*blend;
     }
+    if(run.downed&&partner&&!partner.downed){run.x=partner.x;run.y=partner.y}
     if(run.mode!=="play"||waiting||showingChest()||run.downed){x=y=0}
     else{
       const mag=Math.hypot(x,y),pace=run.onPatch()?Galaxy.sectors[world].pace:1;
@@ -390,6 +401,6 @@ const Coop=(()=>{
     if(!browsedRoom||run)return;
     disconnect();browsedRoom="";guest=false;
   }
-  return {joinPublic,cancelPublic,selectNext,nextCrew,rewardSeconds:()=>guest?guestSeconds:seconds(run),get guest(){return guest},join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,
+  return {joinPublic,cancelPublic,selectNext,nextCrew,rewardSeconds:()=>guest?guestSeconds:seconds(run),get guest(){return guest},join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,watchedReward,
     pick:index=>send({type:"pick",mission,round,index}),chest:()=>send({type:"chest",mission,round})};
 })();
