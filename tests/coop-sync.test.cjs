@@ -69,4 +69,23 @@ test("co-op frame compression round trips large updates and leaves small updates
   const packed=await pack(text);
   assert.equal(packed[0],"~");
   assert.equal(await unpack(packed),text);
+  const binary=await pack(text,true);
+  assert.ok(binary instanceof ArrayBuffer);
+  assert.ok(binary.byteLength<packed.length);
+  assert.equal(await unpack(binary),text);
+});
+
+test("relative motion reproduces absolute updates through direction changes and enemy re-entry",()=>{
+  const absolute=encoder(),relative=encoder(),oldView=decoder(),newView=decoder();
+  const actors=[{id:19,x:1010,y:30},{id:4,x:-1140,y:503,rank:1}];
+  for(let i=0;i<40;i++){
+    for(const [n,actor] of actors.entries()){
+      actor.x+=i%8<4?15+n:-20-n;
+      actor.y+=i%5<2?-11:16;
+    }
+    const state={t:i/9,enemies:i%7===2?[actors[1]]:actors,fx:[]};
+    const packet=relative(state,true);
+    if(i===1)assert.ok(packet.v.length);
+    assert.deepEqual(newView(packet),oldView(absolute(state)));
+  }
 });

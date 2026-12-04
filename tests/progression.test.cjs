@@ -852,6 +852,32 @@ test("resuming a boss duel restores the sector's collision radius, including old
   }
 });
 
+test("a legacy checkpoint keeps one mission identity when imported on another browser",()=>{
+  const fs=require("node:fs"),vm=require("node:vm");
+  const source=fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign";
+  function browser(){
+    const storage=new Map();
+    return vm.runInNewContext(source,{Galaxy:require("../engine.js"),localStorage:{
+      getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)
+    }});
+  }
+  const a=browser(),b=browser(),run=new Run(1,2);
+  run.t=63;run.credits=47;run.level=3;run.roll();
+  a.checkpoint(run);
+  const old=a.missionSave();delete old.stamp;delete old.state.missionId;a.replaceMission(old);
+  const save=a.missionSave();assert.ok(save.stamp);assert.equal(a.missionSave().stamp,save.stamp);
+  assert.equal(b.restore(),null);b.replaceMission(save);
+  const resumed=b.restore();
+  assert.equal(resumed.missionId,a.restore().missionId);assert.equal(resumed.mode,"choice");
+  assert.deepEqual([...resumed.cards],[...run.cards]);
+  b.settle(resumed);b.settle(resumed);assert.equal(b.bank().credits,47);
+  for(let i=0;i<25;i++){
+    const id="wing-"+i.toString(16).padStart(32,"0");
+    b.guestRewards(b.profile(),{id,world:0,credits:1,recruits:[],won:false,route:false});
+  }
+  b.settle(resumed);assert.equal(b.bank().credits,72);
+});
+
 test("regular horde kills scale crystal rewards while elites retain their reward",()=>{
   for(const fast of [false,true]){
     const run=new Run(0,1,()=>.5);
@@ -1075,4 +1101,24 @@ test("the scorecard counts enemy HP removed and credits delayed attacks to their
   for(let i=0;i<100;i++)run.updateFields(1/60);
   assert.equal(run.scorecard["P2/8"].bosses,1);
   assert.equal(run.scorecard["P2/8"].weapons.seismic,10);
+});
+
+test("wingmate rewards apply cumulative credits once and unlock only earned routes and recruits",()=>{
+  const fs=require("node:fs"),vm=require("node:vm"),storage=new Map();
+  const campaign=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
+    Galaxy:require("../engine.js"),location:{hostname:"example.org"},
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+  });
+  const p=campaign.profile(),id="wing-"+"a".repeat(32);
+  const reward={world:4,id,credits:12,recruits:[8],won:false,route:false};
+  campaign.guestRewards(p,reward);
+  campaign.guestRewards(p,{...reward,credits:20,won:true,route:true});
+  campaign.guestRewards(p,reward);
+  assert.equal(campaign.bank().credits,20);
+  const saved=campaign.profile();
+  assert.deepEqual([...saved.wins],[4]);assert.deepEqual([...saved.recruits],[8]);
+  assert.equal(campaign.sectorUnlocked(5,saved),true);
+  assert.equal(campaign.sectorUnlocked(2,saved),false);
+  assert.equal(campaign.unlockHint(12,saved),"");assert.ok(campaign.unlockHint(10,saved));
+  assert.equal(campaign.restore(),null);
 });

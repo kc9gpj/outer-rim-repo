@@ -14,7 +14,7 @@ function showPlayTime(){
   const seconds=Math.floor(Campaign.playTime(sessionMs)/1000),minutes=Math.floor(seconds/60);
   $("play-time").textContent=minutes>=60?Math.floor(minutes/60)+"h "+minutes%60+"m":minutes+"m "+String(seconds%60).padStart(2,"0")+"s";
 }
-let savedMission=Campaign.restore(),checkpointAt=0,finished=false;
+let savedMission=Campaign.restore(),checkpointAt=0,cloudCheckpointAt=0,finished=false;
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function tone(freq,dur=.07,delay=0){
@@ -61,6 +61,42 @@ function shopKey(e,k){
   const list=[...$("shop").querySelectorAll("button:not(:disabled)")],index=list.indexOf(document.activeElement);
   list[index<0?0:(index+direction+list.length)%list.length]?.focus();
 }
+let lobbyPoll=null,lobbyRequest=null;
+async function refreshLobby(){
+  if(lobbyRequest||$("lobby").hidden||Coop.guest)return;
+  const controller=new AbortController();lobbyRequest=controller;
+  try{
+    const rooms=await FirebaseGame.listings();
+    if(controller.signal.aborted||Coop.guest)return;
+    if(rooms.length)FirebaseGame.prepareOffer();else FirebaseGame.discardOffer();
+    const list=$("lobby-rooms"),focused=document.activeElement?.dataset.room;
+    list.replaceChildren();
+    for(const room of rooms){
+      if(!worlds[room.world])continue;
+      const button=document.createElement("button");button.className="secondary";button.dataset.room=room.id;
+      button.textContent=worlds[room.world][0]+" · "+(room.fast?"Hurry":"Normal")+" · "+timer(room.elapsed)+" · Join";
+      button.onclick=()=>{unlockAudio();phoneLandscape();$("lobby-status").textContent="Joining mission…";for(const b of list.children)b.disabled=true;Coop.joinPublic(room.id)};
+      list.append(button);if(room.id===focused)button.focus({preventScroll:true});
+    }
+    if(!$("lobby-status").textContent.startsWith("Room closed"))$("lobby-status").textContent=rooms.length?"":"No open games right now.";
+  }catch{if(!controller.signal.aborted)$("lobby-status").textContent="Lobby unavailable. Retrying…"}
+  finally{if(lobbyRequest===controller)lobbyRequest=null}
+}
+function openLobby(message=""){
+  closeLobby();$("menu").hidden=true;$("lobby").hidden=false;
+  $("lobby-pilot").textContent="Joining as "+pilots[pilot].name;
+  $("lobby-status").textContent=message||"Finding games…";$("lobby-back").focus();
+  refreshLobby();lobbyPoll=setInterval(refreshLobby,5000);
+}
+function closeLobby(){
+  FirebaseGame.discardOffer();
+  clearInterval(lobbyPoll);lobbyRequest?.abort();lobbyRequest=null;
+  $("lobby").hidden=true;$("lobby-rooms").replaceChildren();
+}
+$("browse-games").onclick=()=>openLobby();
+$("lobby-back").onclick=()=>{Coop.cancelPublic();closeLobby();$("menu").hidden=false;$("browse-games").focus()};
+$("public-game").checked=profile.publicGame;
+$("public-game").onchange=()=>{profile.publicGame=$("public-game").checked;Campaign.saveProfile(profile)};
 function openShop(){
   shop();$("menu").hidden=true;$("shop").hidden=false;$("shop-back").focus();
 }
@@ -126,7 +162,7 @@ function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();Se
     run.equip(Campaign.bank().ranks);
   }
   if(!testing)run.seedFieldUpgrades();
-  if(!testing)run.beginRescue(profile.recruits);checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
+  if(!testing)run.beginRescue(profile.recruits);cloudCheckpointAt=checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
   if(old&&!Campaign.settle(old))return;
   start()};
@@ -134,15 +170,17 @@ $("continue").onclick=()=>{const mission=Campaign.restore();if(mission){pilot=mi
 function syncCampaign(force=false){
   if(!run||testing||finished||Coop.guest)return;
   let changed=false;
-  if((world===4?run.mode==="won":run.stageTime>=Galaxy.duration)&&profile.sector===world&&world<5){
-    profile.sector++;run.notice=world===4?"Death Star unlocked":worlds[world][2]+" inbound · "+worlds[world+1][0]+" unlocked";run.messageUntil=run.t+5;changed=true;
+  if((world===4?run.mode==="won":run.stageTime>=Galaxy.duration)&&Campaign.openRoute(profile,world)){
+    run.notice=world===4?"Death Star unlocked":worlds[world][2]+" inbound · "+worlds[world+1][0]+" unlocked";run.messageUntil=run.t+5;changed=true;
   }
   for(const camp of [run.rescue,run.secondRescue])if(camp?.state==="rescued"&&!profile.recruits.includes(camp.pilot)){profile.recruits.push(camp.pilot);changed=true}
   if(run.mode==="won"&&!profile.wins.includes(world)){profile.wins.push(world);changed=true}
   if(changed)Campaign.saveProfile(profile);
-  if(run.mode==="lost"||run.mode==="won"){if(!Campaign.settle(run))return;finished=true;Campaign.clear();savedMission=null;return}
+  if(run.mode==="lost"||run.mode==="won"){if(!Campaign.settle(run))return;finished=true;Campaign.clear();savedMission=null;window.dispatchEvent(new Event("missionchange"));return}
   if(force||run.mode!=="choice"&&(changed||run.t-checkpointAt>=5)){
-    if(Campaign.checkpoint(run)){savedMission={pilot,world,stageTime:run.stageTime,fast:run.fast};checkpointAt=run.t}
+    if(Campaign.checkpoint(run)){savedMission={pilot,world,stageTime:run.stageTime,fast:run.fast};checkpointAt=run.t;
+      if(force||run.t-cloudCheckpointAt>=30){cloudCheckpointAt=run.t;window.dispatchEvent(new Event("missionchange"))}
+    }
   }
 }
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
@@ -363,6 +401,7 @@ function dialog(){
     title="Mission paused";tag="TACTICAL SIMULATOR";body="Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
     buttons='<div class="actions"><button class="primary" data-act="resume">Resume mission</button><button class="secondary" data-act="audio">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music">Music '+(profile.music?"on":"off")+'</button><button class="secondary" data-act="home">Return to briefing</button></div>';
     if(!testing&&!Coop.guest){
+      buttons+='<button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>';
       if(!Coop.other())buttons+='<button class="secondary" data-act="invite">Invite player</button>';
       const next=Galaxy.phases[run.phaseIndex+1];
       body+=" "+(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
@@ -415,6 +454,7 @@ $("modal").onclick=e=>{
   else if(action==="music"){profile.music=!profile.music;if(!profile.music)MenuMusic.stop();Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="music"]')?.focus()}
   else if(action==="audio"){toggleSound();screen="";dialog();$("modal").querySelector('[data-act="audio"]')?.focus()}
   else if(action==="home"&&Coop.guest)Coop.leave();
+  else if(action==="visibility"){profile.publicGame=!profile.publicGame;$("public-game").checked=profile.publicGame;Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="visibility"]').focus()}
   else if(action==="invite")Coop.invite();
   else if(action==="resume")pause();
   else if(action==="restart")Coop.redeploy();
@@ -479,7 +519,7 @@ function operativeKey(e,k){
   if(next!==cards[rosterOrder.indexOf(pilot)])next.click();
   next.focus();
 }
-window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("shop").hidden){shopKey(e,k);return}if(!run){operativeKey(e,k);return}if(showingChest()){
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("lobby").hidden){if(k==="escape")$("lobby-back").click();return}if(!$("shop").hidden){shopKey(e,k);return}if(!run){operativeKey(e,k);return}if(showingChest()){
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
 }if(draftKey(e,k))return;
@@ -980,6 +1020,7 @@ function frame(now){
     const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
     const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
     if(labFocus&&pressed(1))document.activeElement.blur();
+    else if(!$("lobby").hidden&&pressed(1))$("lobby-back").click();
     else if(!$("shop").hidden&&pressed(1))closeShop();
     else if(showingChest()){if(pressed(0)||pressed(1))closeChest()}
     else if(pressed(1)&&run?.mode==="choice"&&banishMode){banishMode=false;drawChoiceMenu()}
@@ -1009,7 +1050,7 @@ function frame(now){
       else if(pressed(15))cyclePower(1);
       else if(pressed(0))demo();
     }else if(!run||run.mode!=="play"){
-      const scope=run?$("modal"):$("shop").hidden?$("menu"):$("shop"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
+      const scope=run?$("modal"):!$("lobby").hidden?$("lobby"):$("shop").hidden?$("menu"):$("shop"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
       if(pressed(0))(idx<0?list[0]:list[idx])?.click();
       else if(dir&&dir!==previousPadDirection)list[(idx+dir+list.length)%list.length]?.focus();
     }
@@ -1074,8 +1115,10 @@ fetch("build-time.txt").then(response=>response.ok?response.text():"").then(valu
 }).catch(()=>{});
 
 if(Coop.guest){
+  FirebaseGame.prepareOffer();
   $("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission");
   $("launch").textContent="Join host’s mission";$("launch").onclick=()=>{phoneLandscape();unlockAudio();Coop.join()};
+  document.querySelector(".lobby-tools").hidden=true;
   for(const id of ["continue","test-launch","sectors","fast-mode","shop-launch"])$(id).hidden=true;
   $("brief").textContent="Choose your operative and deploy into the host’s mission.";
 }

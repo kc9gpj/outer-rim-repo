@@ -7,7 +7,8 @@ const CoopSync=(()=>{
     const seenImpacts=new WeakSet();
     const crystals=new Map(),bolts=new Map();
     let boltId=0,crystalId=0,effectId=0;
-    return function encode(state){
+    return function encode(state,relativeMotion=false){
+      let previousId=0;
       const t=state.t,added=[],changed=[],moved=[],removed=[],present=new Set();
       for(const e of state.enemies){
         present.add(e.id);
@@ -34,7 +35,11 @@ const CoopSync=(()=>{
         const tolerance=e.rank||e.action||e.windup?2:8;
         if(dt>0&&Math.hypot(x-old.x-old.vx*age,y-old.y-old.vy*age)>tolerance){
           const vx=Math.round((e.x-old.lastX)/dt),vy=Math.round((e.y-old.lastY)/dt);
-          moved.push(e.id,x,y,vx,vy);Object.assign(old,{x,y,vx,vy,t});
+          if(relativeMotion){
+            moved.push(e.id-previousId,x-old.x,y-old.y,vx-old.vx,vy-old.vy);
+            previousId=e.id;
+          }else moved.push(e.id,x,y,vx,vy);
+          Object.assign(old,{x,y,vx,vy,t});
         }
         old.lastX=e.x;old.lastY=e.y;old.lastT=t;
       }
@@ -98,7 +103,7 @@ const CoopSync=(()=>{
       if(expired.length)packet.z=expired;
       if(launches.length)packet.b=launches;
       if(finished.length)packet.j=finished;
-      for(const [k,v] of [["a",added],["c",changed],["m",moved],["r",removed],["f",fresh],["u",updates],["e",ended]])if(v.length)packet[k]=v;
+      for(const [k,v] of [["a",added],["c",changed],[relativeMotion?"v":"m",moved],["r",removed],["f",fresh],["u",updates],["e",ended]])if(v.length)packet[k]=v;
       return packet;
     };
   }
@@ -137,6 +142,13 @@ const CoopSync=(()=>{
       for(let i=0;i<m.length;i+=5){
         Object.assign(enemies.get(m[i]),{x:m[i+1],y:m[i+2],vx:m[i+3],vy:m[i+4],t:state.t});
       }
+      const relative=frame.v||[];
+      let id=0;
+      for(let i=0;i<relative.length;i+=5){
+        id+=relative[i];
+        const e=enemies.get(id);
+        e.x+=relative[i+1];e.y+=relative[i+2];e.vx+=relative[i+3];e.vy+=relative[i+4];e.t=state.t;
+      }
       state.enemies=Array.from(enemies.values(),e=>{
         if(!e.actor.rank&&e.actor.mini===undefined&&Math.abs(e.vx)>3)e.actor.facingLeft=e.vx<0;
         e.actor.fromX=e.actor.x;e.actor.fromY=e.actor.y;
@@ -157,18 +169,19 @@ const CoopSync=(()=>{
       return state;
     };
   }
-  async function pack(text){
+  async function pack(text,binaryFrames=false){
     if(text.length<512||text.length>524288)return text;
     const stream=new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
     const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    if(binaryFrames&&bytes.length<=16384)return bytes.length<text.length?bytes.buffer:text;
     let binary="";
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     const packed="~"+btoa(binary);
     return packed.length<text.length?packed:text;
   }
   async function unpack(text){
-    if(text[0]!=="~")return text;
-    const bytes=Uint8Array.from(atob(text.slice(1)),c=>c.charCodeAt(0));
+    if(typeof text==="string"&&text[0]!=="~")return text;
+    const bytes=typeof text==="string"?Uint8Array.from(atob(text.slice(1)),c=>c.charCodeAt(0)):text;
     const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
     const chunks=[];let size=0;
     for(;;){

@@ -1,0 +1,32 @@
+{
+  "rules": {
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".validate": "newData.hasChildren(['revision','data']) && newData.child('revision').isNumber() && newData.child('revision').val() === (data.exists() ? data.child('revision').val()+1 : 1) && newData.child('data').isString() && newData.child('data').val().length < 64000"
+      }
+    },
+    "publicRooms": {
+      ".read": "auth != null",
+      ".indexOn": ["updated"],
+      "$room": {
+        ".write": "auth != null && (root.child('rooms').child($room).child('owner').val() === auth.uid || (data.child('owner').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['owner','ticket','world','fast','elapsed','updated']) && newData.child('owner').val() === auth.uid && newData.child('ticket').isString() && newData.child('world').isNumber() && newData.child('world').val() >= 0 && newData.child('world').val() < 7 && newData.child('fast').isBoolean() && newData.child('elapsed').isNumber() && newData.child('updated').val() === now"
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && data.child('owner').val() === auth.uid",
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid)",
+        "seat": {
+          ".write": "auth != null && root.child('rooms').child($room).child('owner').exists() && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.child('ticket').isString() && (newData.child('ticket').val() === root.child('rooms').child($room).child('invite').val() || (root.child('publicRooms').child($room).child('updated').val() > now-60000 && newData.child('ticket').val() === root.child('publicRooms').child($room).child('ticket').val()))) || (data.child('uid').val() === auth.uid && !newData.exists()))",
+          ".validate": "newData.hasChildren(['uid','session','offer','ticket']) && newData.child('offer').isString() && newData.child('offer').val().length < 32000 && newData.child('session').isString() && newData.child('session').val().length <= 64"
+        },
+        "answer": {
+          ".read": "auth != null && data.parent().child('seat').child('uid').val() === auth.uid"
+        }
+      }
+    }
+  }
+}

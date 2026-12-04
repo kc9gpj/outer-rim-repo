@@ -1,14 +1,14 @@
 const Coop=(()=>{
   const token=new URLSearchParams(location.hash.slice(1)).get("join");
-  let ws=null,url="",mate=null,returning=null,identity="",partner=null,mx=0,my=0,inputAt=0,lastFrame=0,lastInput="",round=0,lastLevel=0,ui="";
+  let connection=null,url="",mate=null,returning=null,identity="",partner=null,mx=0,my=0,inputAt=0,lastFrame=0,lastInput="",round=0,lastLevel=0,ui="";
   let encode=CoopSync.encoder(),decode=CoopSync.decoder();
-  let compressFrames=false,pendingFrame=null;
-  const guest=!!token;
+  let relativeMotion=false,binaryFrames=false,compressFrames=false,pendingFrame=null;
+  let guest=!!token,browsedRoom="",requestedInvite=false,listing=null,lastListed=0,retryAt=0;
   const rewardTimers=new Map();
   let guestSeconds=0,waiting=false,receivedAt=0,frameGap=80,correctionX=0,correctionY=0;
   let movingActors=[],motionHistory=[],inputStamp=0,appliedSeconds=0,guestWidth=960,guestHeight=600;
   let visualTime=0,baseTime=0,mission=0;
-  let nextPlanet=null,nextPilot=null,wingPilot=null;
+  let nextPlanet=null,nextPilot=null,wingPilot=null,crewRecruits=null;
   const networkEvents=new Set();
   function pendingReward(actor){
     return actor.chestReveals?.[0]??(actor.mode==="choice"?actor.level:null);
@@ -38,12 +38,12 @@ const Coop=(()=>{
     return timer?Math.max(0,Math.ceil((timer.deadline-performance.now())/1000)):0;
   }
   function guestId(){
-    const key="outer-rim-wingmate-"+token;
+    const key="outer-rim-wingmate-"+(token||browsedRoom);
     let id=sessionStorage.getItem(key);
     if(!id){id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join(".");sessionStorage.setItem(key,id)}
     return id;
   }
-  const send=data=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))};
+  const send=data=>{connection?.send(JSON.stringify(data))};
   function status(message){
     const bar=document.getElementById("coop-status");
     if(bar.textContent!==message){bar.hidden=!message;bar.textContent=message}
@@ -52,12 +52,36 @@ const Coop=(()=>{
     for(const e of r.enemies)r.scaleEnemy(e,active);
   }
   function detach(){
-    if(mate&&run){if(run.downed&&run.mode!=="won")run.mode="lost";delete run.downed;delete run.reviveChest;delete run.outsideArena;scale(run,false);delete run.wingmate;delete run.coopActive}
+    if(mate&&run){delete run.onCredit;if(run.downed&&run.mode!=="won")run.mode="lost";delete run.downed;delete run.reviveChest;delete run.outsideArena;scale(run,false);delete run.wingmate;delete run.coopActive}
     for(const actor of rewardTimers.keys())clearRewardTimer(actor);
     encode=CoopSync.encoder();decode=CoopSync.decoder();
     nextPlanet=nextPilot=wingPilot=null;pendingFrame=null;networkEvents.clear();motionHistory=[];inputStamp=appliedSeconds=0;receivedAt=0;movingActors.length=0;correctionX=correctionY=0;guestSeconds=0;mate=null;partner=null;mx=my=0;ui="";screen="";
   }
+  function rewards(){
+    const share=mate.share;
+    for(const camp of [run.rescue,run.secondRescue]){
+      if(camp?.state==="rescued"&&!mate.priorRescues.has(camp.pilot)&&!share.recruits.includes(camp.pilot)){
+        share.recruits.push(camp.pilot);
+        if(crewRecruits&&!crewRecruits.includes(camp.pilot))crewRecruits.push(camp.pilot);
+      }
+    }
+    share.won=run.mode==="won";
+    share.route=world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
+    share.credits=Math.floor(mate.creditCents/100);
+    return share;
+  }
   function attach(resume){
+    if(crewRecruits)run.beginRescue(crewRecruits);
+    mate.priorRescues=new Set([run.rescue,run.secondRescue].filter(c=>c?.state==="rescued").map(c=>c.pilot));
+    mate.beforeFinale=run.stageTime<Galaxy.duration;
+    if(!resume){
+      const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
+      mate.share={world,id:"wing-"+nonce,credits:0,recruits:[],won:false,route:false};
+      mate.creditCents=0;
+    }
+    run.onCredit=amount=>{mate.creditCents+=Math.round(amount*100)};
+    mate.onCredit=amount=>{run.credits=Math.round((run.credits+amount)*100)/100;run.onCredit(amount)};
+
     if(!resume)mate.equip({});
     if(mate.mode==="choice"&&(mate.level<run.level||run.mode!=="choice"))mate.choose(0);
     mate.chestReveals=[];mate.x=run.x+32;mate.y=run.y;run.resolveTerrain(mate,10);
@@ -73,6 +97,7 @@ const Coop=(()=>{
   function redeploy(){
     const destination=nextPlanet??world,operative=nextPilot??pilot;
     if(!mate){disconnect();world=destination;pilot=operative;start();return}
+    send({type:"rewards",reward:rewards()});
     const nextWing=wingPilot??mate.pilot;
     detach();returning=null;mission++;
     world=destination;pilot=operative;start();
@@ -91,37 +116,61 @@ const Coop=(()=>{
     return {planet:nextPlanet??world,pilot:nextPilot??pilot,wing:wingPilot??other()?.pilot};
   }
   function disconnect(){
-    const old=ws;ws=null;old?.close();detach();returning=null;url="";status("");
+    if(mate&&run)send({type:"rewards",reward:rewards()});
+    const old=connection;connection=null;listing=null;retryAt=0;requestedInvite=false;old?.close();detach();returning=null;url="";status("");
+  }
+  function advertise(now){
+    if(guest||testing||!run)return;
+    const open=!mate&&!connection?.session&&profile.publicGame&&!["lost","won"].includes(run.mode);
+    if(!connection){
+      if(open&&now>=retryAt&&/^https?:$/.test(location.protocol)){retryAt=now+15000;connect(null)}
+      return;
+    }
+    if(!url||listing===open&&(!open||now-lastListed<15000))return;
+    listing=open;lastListed=now;
+    connection.list(open?[world,!!run.fast,Math.floor(run.stageTime/(run.fast?2:1))]:null).catch(()=>status("Unable to update the public lobby"));
   }
   function connect(join){
-    const pages=location.origin==="https://kc9gpj.github.io";
-    const endpoint=new URL("room",pages?"https://outer-rim.dhoff.net/":location.href);
-    endpoint.protocol=location.protocol==="https:"?"wss:":"ws:";endpoint.hash="";
-    if(join)endpoint.searchParams.set("join",join);
-    const sock=new WebSocket(endpoint);ws=sock;
-    sock.onopen=()=>{if(join)send({type:"join",pilot,id:guestId(),deflate:typeof DecompressionStream==="function"})};
+    const sock=new FirebaseGame.Connection(join);connection=sock;
+    sock.onroom=token=>{url=new URL("#join="+token,location.href).href;advertise(performance.now());if(requestedInvite)inviteField()};
+    sock.onseat=()=>advertise(performance.now());
+    sock.onleft=()=>{if(mate){rewards();returning=mate;detach();status("Wingmate left · solo difficulty restored")}advertise(performance.now())};
+    sock.onopen=()=>{if(join)send({type:"join",pilot,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
     sock.onclose=()=>{
-      if(sock!==ws)return;
-      ws=null;detach();url="";
+      if(sock!==connection)return;
+      connection=null;listing=null;retryAt=performance.now()+15000;if(guest||mate)detach();url="";
+      if(browsedRoom){
+        const playing=!!run;
+        browsedRoom="";
+        if(playing)home();
+        guest=false;select();
+        $("pause").textContent="Ⅱ";$("pause").setAttribute("aria-label","Pause game");
+        openLobby("Room closed or filled. Choose another game.");return;
+      }
       if(guest){if(run)home();$("launch").disabled=false;$("launch").textContent="Retry invitation"}
       status(guest?"Connection closed · ask the host for an active invitation":"Co-op room closed");
     };
     let incoming=Promise.resolve();
     sock.onmessage=e=>{
-      if(sock!==ws)return;
+      if(sock!==connection)return;
       if(guest){
         incoming=incoming.then(async()=>{
-          if(sock!==ws)return;
+          if(sock!==connection)return;
           const msg=JSON.parse(await CoopSync.unpack(e.data));
-          if(sock===ws&&msg.type==="frame")receive(msg);
-        }).catch(()=>sock.close());
+          if(sock!==connection)return;
+          if(msg.type==="frame")receive(msg);
+          if(msg.type==="rewards"&&msg.reward)Campaign.guestRewards(profile,msg.reward);
+        }).catch(()=>sock.fail());
         return;
       }
-      const msg=JSON.parse(e.data);
-      if(msg.type==="room"){url=new URL("#join="+msg.token,pages?location.href:msg.publicUrl||location.href).href;inviteField();return}
-      if(msg.type==="left"){if(mate)returning=mate;detach();status("Wingmate left · solo difficulty restored");return}
+      let msg;try{msg=JSON.parse(e.data)}catch{sock.dropPeer();return}
+      if(!msg||typeof msg!=="object")return;
+      if(msg.type==="join"&&run&&["lost","won"].includes(run.mode)){sock.dropPeer();return}
       if(msg.type==="join"&&!mate&&run&&!["lost","won"].includes(run.mode)&&Number.isInteger(msg.pilot)&&pilots[msg.pilot]&&typeof msg.id==="string"&&msg.id.length<=64){
+        relativeMotion=msg.relativeMotion===true;
+        binaryFrames=msg.binaryFrames===true;
         compressFrames=msg.deflate===true&&typeof CompressionStream==="function";
+        crewRecruits=Array.isArray(msg.recruits)?msg.recruits:null;
         const resume=returning&&identity===msg.id&&returning.mode!=="lost";
         mate=resume?returning:new Run(msg.pilot,world);returning=null;identity=msg.id;
         attach(resume);
@@ -159,8 +208,8 @@ const Coop=(()=>{
     }
     status("Invite ready · share the link");
   }
-  function invite(){if(url)inviteField();else if(!ws)connect(null)}
-  function join(){if(ws)return;$("launch").disabled=true;status("Connecting to host…");connect(token)}
+  function invite(){requestedInvite=true;if(url)inviteField();else if(!connection)connect(null)}
+  function join(){if(connection)return;$("launch").disabled=true;status("Connecting to host…");connect(token)}
   function prepare(dt){
     if(!mate||mate.downed)return;
     mate.enemies=run.enemies;mate.t=run.t;mate.stageOffset=run.stageOffset;mate.boss=run.boss;
@@ -188,15 +237,16 @@ const Coop=(()=>{
     return a||null;
   }
   function snapshot(now){
+    advertise(now);
     if(!mate)return;
     after();
     if(!["lost","won"].includes(run.mode)){
       updateRewardTimer(run);updateRewardTimer(mate);
     }
     for(const ev of run.events)networkEvents.add(ev);
-    if(pendingFrame||now-lastFrame<125||ws.bufferedAmount>32768)return;
+    if(pendingFrame||now-lastFrame<105||connection.bufferedAmount>32768)return;
     lastFrame=now;
-    const state={};
+    const state={reward:rewards()};
     for(const k of ["t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
     for(const k of ["pilot","x","y","facing","walkLeft","walkCycle","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     for(const k of ["shots","fields","fx"])state[k]=run[k].concat(mate[k]);
@@ -207,18 +257,18 @@ const Coop=(()=>{
     state.drops=state.drops.filter(d=>d.v<=0||near(d));
     state.fx=state.fx.filter(f=>f.k!=="spark"&&f.k!=="damage"||near(f));
     state.mode=["lost","won"].includes(run.mode)?run.mode:mate.mode==="choice"?"choice":run.mode==="paused"?"paused":"play";
-    if(["won","lost"].includes(state.mode)){state.nextPlanet=nextPlanet??world;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=Math.floor(run.credits)}
+    if(["won","lost"].includes(state.mode)){state.nextPlanet=nextPlanet??world;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
     state.chestReveals=mate.chestReveals||[];
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
     state.partner={downed:!!run.downed,x:run.x,y:run.y,pilot:run.pilot,hp:run.hp,maxHp:run.maxHp,walkCycle:run.walkCycle,walkLeft:run.walkLeft,walking:run.walking,facing:run.facing};
-    const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state),events:[...networkEvents]};
+    const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state,relativeMotion),events:[...networkEvents]};
     if(compressFrames){
-      const text=JSON.stringify(frame),job=CoopSync.pack(text).catch(()=>text);
+      const text=JSON.stringify(frame),job=CoopSync.pack(text,binaryFrames).catch(()=>text);
       pendingFrame=job;
       job.then(payload=>{
         if(pendingFrame!==job)return;
         pendingFrame=null;
-        if(ws?.readyState===WebSocket.OPEN)ws.send(payload);
+        connection?.send(payload);
       });
     }else send(frame);
     networkEvents.clear();
@@ -237,7 +287,10 @@ const Coop=(()=>{
     const now=performance.now(),previousX=run?.x,previousY=run?.y,previousDown=run?.downed;
     const previousPartner=partner&&{x:partner.x,y:partner.y};
     msg.state=decode(msg.world);
+    if(msg.world.d?.reward)Campaign.guestRewards(profile,msg.world.d.reward);
+    if(run?.mode!==msg.state.mode&&["lost","won"].includes(msg.state.mode))window.dispatchEvent(new Event("campaignchange"));
     if(!run){
+      if(browsedRoom){closeLobby();$("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission")}
       pilot=msg.state.pilot;world=msg.state.world;run=new Run(pilot,world);run.coopActive=true;MenuMusic.stop();$("menu").hidden=true;$("game").hidden=false;$("lab").hidden=true;resize();screen="";
     }
     nextPlanet=msg.state.nextPlanet??null;wingPilot=msg.state.nextHost??null;
@@ -317,13 +370,25 @@ const Coop=(()=>{
       if(mag){run.walkCycle=((run.walkCycle||0)+Math.hypot(dx,dy)/70)%1;run.facing=Math.atan2(y,x);run.walking=true;if(Math.abs(x)>.08)run.walkLeft=x<0}
     }
     const key=x+","+y;
-    if(key!==lastInput||now-inputAt>220){send({type:"move",mission,x,y,at:Math.round(now),w:Math.round(run.halfW*2),h:Math.round(run.halfH*2)});lastInput=key;inputAt=now}
+    if(key!==lastInput||now-inputAt>350){send({type:"move",mission,x,y,at:Math.round(now),w:Math.round(run.halfW*2),h:Math.round(run.halfH*2)});lastInput=key;inputAt=now}
   }
   function leave(){
     if(!guest||!run)return;
     disconnect();home();location.hash="";location.reload();
   }
+  window.addEventListener("hashchange",()=>{
+    const invite=new URLSearchParams(location.hash.slice(1)).get("join");
+    if(!run&&invite&&invite!==token)location.reload();
+  });
   window.addEventListener("pagehide",disconnect);
-  return {selectNext,nextCrew,rewardSeconds:()=>guest?guestSeconds:seconds(run),guest,join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,
+  function joinPublic(id){
+    if(connection||run)return;
+    guest=true;browsedRoom=id;connect(id);
+  }
+  function cancelPublic(){
+    if(!browsedRoom||run)return;
+    disconnect();browsedRoom="";guest=false;
+  }
+  return {joinPublic,cancelPublic,selectNext,nextCrew,rewardSeconds:()=>guest?guestSeconds:seconds(run),get guest(){return guest},join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,
     pick:index=>send({type:"pick",mission,round,index}),chest:()=>send({type:"chest",mission,round})};
 })();

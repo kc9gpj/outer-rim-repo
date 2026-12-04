@@ -339,7 +339,8 @@ const Galaxy = (() => {
     }
     updateRescue(camp=this.rescue){
       if(!camp||camp.state==="rescued")return;
-      const distance=Math.hypot(this.x-camp.x,this.y-camp.y);
+      const mate=this.wingmate;
+      const distance=Math.min(this.downed?Infinity:Math.hypot(this.x-camp.x,this.y-camp.y),mate&&!mate.downed?Math.hypot(mate.x-camp.x,mate.y-camp.y):Infinity);
       if(camp.pilot===8){
         if(camp.state!=="duel"&&distance<325){
           this.enemies=this.enemies.filter(e=>!(e.guard&&(e.guardPilot??8)===8));
@@ -1288,7 +1289,9 @@ const Galaxy = (() => {
     }
     earnCredits(base,kill=false){
       const earned=base*(1+.15*((this.gear.luck||0)+(kill?(this.gear.ration||0):0)));
-      this.credits=Math.round((this.credits+earned)*100)/100;
+      const previous=this.credits;
+      this.credits=Math.round((previous+earned)*100)/100;
+      this.onCredit?.(Math.round((this.credits-previous)*100)/100);
       return Number(earned.toFixed(2));
     }
     chestOdds(index,luck=this.gear.luck||0){

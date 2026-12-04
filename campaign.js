@@ -3,8 +3,8 @@ const Campaign=(()=>{
   const localBuild=globalThis.location?.protocol==="file:"||["localhost","[::1]","nas","nas-tailscale","100.101.114.119"].includes(host)||host.endsWith(".localhost")||host.endsWith(".local")||/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
   const profileKey="outerrim.campaign.v1",missionKey="outerrim.mission.v1";
   function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
-  function write(key,value){
-    try{localStorage.setItem(key,JSON.stringify(value));return true}
+  function write(key,value,event="campaignchange"){
+    try{localStorage.setItem(key,JSON.stringify(value));if(key===profileKey||key===bankKey)globalThis.dispatchEvent?.(new Event(event));return true}
     catch{document.getElementById("save-status").textContent="Local saving unavailable in this browser.";return false}
   }
   const timePrefix="outerrim.playtime.",timeKey=timePrefix+(globalThis.crypto?.randomUUID?.()||Date.now()+"."+Math.random());
@@ -43,13 +43,40 @@ const Campaign=(()=>{
     const paid=data.paid&&typeof data.paid==="object"?data.paid:{};
     return {credits:Number.isFinite(data.credits)&&data.credits>0?Math.floor(data.credits):0,ranks,spent,paid};
   }
+  function recordPayment(account,id,amount){
+    const wing=id.startsWith("wing-");
+    const same=Object.keys(account.paid).filter(key=>key.startsWith("wing-")===wing&&key!==id);
+    for(const old of same.slice(0,Math.max(0,same.length-19)))delete account.paid[old];
+    delete account.paid[id];account.paid[id]=amount;
+  }
   function settle(run){
     const account=bank();
     if(Object.hasOwn(account.paid,run.missionId))return true;
     const amount=Math.max(0,Math.floor(run.credits));
-    account.credits+=amount;account.paid[run.missionId]=amount;
-    account.paid=Object.fromEntries(Object.entries(account.paid).slice(-20));
+    account.credits+=amount;recordPayment(account,run.missionId,amount);
     return write(bankKey,account);
+  }
+  function openRoute(p,world){
+    if(world>=5||p.sector>world||p.routes?.includes(world+1))return false;
+    if(p.sector===world){p.sector++;while(p.routes?.includes(p.sector+1))p.sector++}
+    else (p.routes??=[]).push(world+1);
+    return true;
+  }
+  function guestRewards(p,reward){
+    const {world,id,credits,recruits,won,route}=reward;
+    if(!Number.isInteger(world)||!Galaxy.worlds[world]||typeof id!=="string"||!/^wing-[a-f0-9]{32}$/.test(id)||!Number.isSafeInteger(credits)||credits<0||!Array.isArray(recruits))return;
+    const account=bank(),previous=account.paid[id]||0;
+    if(credits>previous){
+      account.credits+=credits-previous;recordPayment(account,id,credits);
+      write(bankKey,account,"wingcredits");
+    }
+    let changed=false;
+    for(const pilot of recruits){
+      if(((world<5&&pilot===world+4)||(world===3&&pilot===11))&&!p.recruits.includes(pilot)){p.recruits.push(pilot);changed=true}
+    }
+    if(won===true&&!p.wins.includes(world)){p.wins.push(world);changed=true}
+    if(route===true&&openRoute(p,world))changed=true;
+    if(changed)saveProfile(p);
   }
   function cost(id,rank){return upgrades[id].base*(rank+1)}
   function buy(id){
@@ -75,8 +102,8 @@ const Campaign=(()=>{
     if(id>=4&&id<=8&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[id-4][0];
     return "";
   }
-  function sectorUnlocked(id,{sector,wins}){
-    return !!Galaxy.worlds[id]&&(localBuild||(id===6?wins.includes(0):id<=sector));
+  function sectorUnlocked(id,{sector,wins,routes=[]}){
+    return !!Galaxy.worlds[id]&&(localBuild||(id===6?wins.includes(0):id<=sector||routes.includes(id)));
   }
   function profile(){
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
@@ -84,13 +111,26 @@ const Campaign=(()=>{
     const wins=ids(data.wins,0,Galaxy.worlds.length-1);
     for(let i=0;i<Galaxy.worlds.length;i++)if(!wins.includes(i)&&read("outerrim.held."+i)===1)wins.push(i);
     const legacySidious=data.legacySidious===true||(data.legacySidious===undefined&&wins.includes(4));
-    const sector=wins.includes(4)?5:ids([data.sector],0,4)[0]||0;
-    return {sector,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins})?data.world:0,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};
+    const routes=ids(data.routes,1,5);
+    let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
+    while(routes.includes(sector+1))sector++;
+    return {sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};
   }
   function saveProfile(p){
     const prev=profile();p.sector=Math.max(p.sector,prev.sector);
     for(const key of ["wins","recruits"])p[key]=[...new Set([...p[key],...prev[key]])];
+    if(p.routes||prev.routes)p.routes=[...new Set([...(p.routes||[]),...(prev.routes||[])])];
     return write(profileKey,p);
+  }
+  function progress(){
+    const {sector,routes,recruits,wins,legacySidious}=profile();
+    return {sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
+  }
+  function restoreProgress(data){
+    if(!Array.isArray(data?.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
+    const p=profile();
+    for(let i=0;i<Galaxy.worlds.length;i++)localStorage.removeItem("outerrim.held."+i);
+    if(!write(profileKey,{...p,sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
   }
   function checkpoint(run){
     if(run.downed)return false;
@@ -99,11 +139,22 @@ const Campaign=(()=>{
     state.banned=[...run.banned];state.shots=run.shots.map(s=>({...s,hit:[...s.hit],pierce:s.pierce===Infinity?-1:s.pierce}));
     state.crateDamage=[];
     for(const [key,{crate}] of cells)if(crate.hp<crate.maxHp)state.crateDamage.push([...key.split(",").map(Number),crate.hp]);
-    return write(missionKey,{version:2,enemyPace:run.enemyPace,state});
+    return write(missionKey,{version:2,stamp:newStamp(),enemyPace:run.enemyPace,state});
   }
-  function restore(){
+  function newStamp(){return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)}
+  function missionSave(){
+    const data=read(missionKey);
+    if(data&&!data.stamp){
+      const mission=restore();
+      if(!mission)return null;
+      data.state.missionId=mission.missionId;data.stamp=newStamp();
+      if(!write(missionKey,data))throw Error("Local saving unavailable");
+    }
+    return data;
+  }
+  function restore(data=read(missionKey)){
     try{
-      const data=read(missionKey),s=data?.state;
+      const s=data?.state;
       if(![1,2].includes(data?.version)||!s||!Number.isInteger(s.pilot)||!Galaxy.pilots[s.pilot]||!Number.isInteger(s.world)||!Galaxy.worlds[s.world]||!["choice","play","paused"].includes(s.mode)||s.training)return null;
       const r=new Galaxy.Run(s.pilot,s.world);
       r.missionId=s.missionId||"legacy-"+[s.pilot,s.world,s.t,s.serial].join("-");
@@ -153,5 +204,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {playTime,savePlayTime,unlockHint,sectorUnlocked,upgrades,bank,settle,cost,buy,refund,profile,saveProfile,checkpoint,restore,clear:()=>write(missionKey,null)};
+  return {progress,restoreProgress,playTime,savePlayTime,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();

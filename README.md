@@ -4,9 +4,11 @@ Survive waves across six planets and the Death Star. Normal and Hurry share the 
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
-## Two-player branch preview
+## Two-player co-op
 
-[Play public co-op](https://outer-rim.dhoff.net/). Deploy, pause, and choose **Invite player**. Copy the invite link. The guest picks an operative and joins in their browser. The host owns the mission and campaign save, and both players get upgrade choices and chest rewards. If one operative falls, follow the green revive chest marker to bring them back. After a win or loss, the host can choose **Redeploy** to restart with the same wingmate. Keep the host tab open.
+Pick an operative and choose **Join Game** to drop into a public mission. New runs are public by default. Uncheck **Public game** before deploying or switch to private in the pause menu. **Invite player** also works for private games. Both players keep the Galactic Credits, rescues, and sector unlocks earned while they are connected, including while downed. Late joins earn from that point onward. The host keeps the mission checkpoint. If one operative falls, follow the green revive chest marker to bring them back. After a win or loss, the host can choose **Redeploy** to restart with the same wingmate. Keep the host tab open.
+
+Firebase lists rooms and connects the browsers. Gameplay travels directly over WebRTC. Networks that block direct connections may prevent joining. Google sign-in is optional and syncs Galactic Credits, shop upgrades, sector clears, and rescues. Signed-in players can resume one saved mission across browsers. Checkpoints sync on pause, level-ups, chest reveals, and every 30 seconds of mission time. If two saves differ and both changed, choose which to keep. Choosing cloud remembers that preference for future conflicts on this browser and Google account. In co-op the host owns the checkpoint.
 
 ## Weapons and evolutions
 

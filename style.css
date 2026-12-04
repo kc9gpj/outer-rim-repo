@@ -483,3 +483,8 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 .mission-results details { margin-top:6px; }
 .mission-results details summary { cursor:pointer; }
 .mission-results details dl div { display:flex;justify-content:space-between;padding:2px 6px;font-size:.85rem; }
+.lobby-tools { display:flex;align-items:center;gap:12px;margin-top:6px; }
+.lobby-tools button,#lobby-rooms button { padding:6px 12px; }
+.lobby-tools label { font-size:.85rem;cursor:pointer; }
+#lobby { height:var(--play-height,85dvh);overflow:auto;padding:12px; }
+#lobby-rooms { display:grid;gap:8px;max-width:640px; }
