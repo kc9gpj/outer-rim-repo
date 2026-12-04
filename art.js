@@ -10,6 +10,16 @@ const Art=(()=>{
     for(let y=0;y<192;y++)for(let x=0;x<192;x++){
       const a=(x-95.5)/94,b=(y-95.5)/94,q=a*a+b*b;if(q>1)continue;
       const z=Math.sqrt(1-q),lon=Math.atan2(a,z),lat=Math.asin(b);
+      if(world===5){
+        const row=Math.floor((lat+1.58)*40),column=(lon+3.15)*26+hash(row,0)*9;
+        const panel=hash(row,Math.floor(column)),seam=column%1<.08||(lat+1.58)*40%1<.14;
+        const light=Math.max(0,-a*.54-b*.46+z*.55);
+        let metal=(75+panel*40+(seam?-22:0))*(.40+light*1.05);
+        if(Math.abs(y-98)<2)metal*=.26;
+        const i=(y*192+x)*4;
+        img.data.set([metal,metal*1.04,metal*1.09,255],i);
+        continue;
+      }
       const n=noise(lon*5+world*14,lat*6),n2=noise(lon*18+n,lat*21),ridge=Math.sin(lat*28+n*7+lon*2);
       let tex=world===0?.65+n*.26+ridge*.08:world===1?.64+n*.3+n2*.12:world===2?.47+(n>.48?.25:0)+n2*.24:world===3?.54+n*.31+ridge*.12:.34+(n2>.62&&n>.43?.73:0)+n*.31;
       const light=Math.max(.055,(-a*.58-b*.43+z*.34+.24)),rim=Math.pow(1-z,4),i=(y*192+x)*4;
@@ -17,12 +27,16 @@ const Art=(()=>{
       img.data[i+3]=255;
     }g.putImageData(img,0,0);
     if(world===5){
-      g.save();g.beginPath();g.arc(96,96,91,0,7);g.clip();
-      g.fillStyle="#1b2637";g.fillRect(0,95,192,4);
-      for(let i=0;i<130;i++){g.fillStyle=i%4?"#56657580":"#a1b0b680";g.fillRect(hash(i,2)*192,Math.floor(hash(i,7)*46)*4,4+hash(i,4)*14,1)}
-      if(litDish){g.shadowColor="#67ff86";g.shadowBlur=8}
-      g.fillStyle=litDish?"#39b85e":"#374652";g.beginPath();g.ellipse(122,58,22,18,-.4,0,7);g.fill();g.strokeStyle=litDish?"#b4ffb6":"#97a5ac";g.stroke();
-      g.beginPath();g.moveTo(103,60);g.lineTo(122,65);g.lineTo(139,47);g.stroke();g.restore();
+      const x=75,y=61,r=24;
+      const bowl=g.createLinearGradient(x-r,y-r,x+r,y+r);
+      bowl.addColorStop(0,"#151c22");bowl.addColorStop(.45,"#39444b");bowl.addColorStop(1,"#9ca6a7");
+      g.fillStyle=bowl;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+      g.strokeStyle=litDish?"#99e8aa":"#657277";g.lineWidth=1.3;
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        g.beginPath();g.moveTo(x+Math.cos(angle)*19,y+Math.sin(angle)*19);g.lineTo(x+2,y+2);g.stroke();
+      }
+      g.fillStyle=litDish?"#c6ffd1":"#253138";g.beginPath();g.arc(x+2,y+2,3,0,Math.PI*2);g.fill();
     }orbCache.set(key,c);return c;
   }
   function poly(g,color,coords){g.fillStyle=color;g.beginPath();g.moveTo(coords[0],coords[1]);for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);g.closePath();g.fill()}
@@ -74,9 +88,10 @@ const Art=(()=>{
     g.fillStyle="#111922";g.fillRect(0,0,W,H);
     const glow=g.createRadialGradient(716,145,30,716,145,365);glow.addColorStop(0,color+"3f");glow.addColorStop(1,"#10182000");g.fillStyle=glow;g.fillRect(0,0,W,H);
     for(let i=0;i<430;i++){const x=hash(i,1)*W,y=hash(i,2)*H,r=hash(i,3);g.fillStyle=r>.84?"#c5d1ce":"#647480";g.globalAlpha=.3+r*.65;g.fillRect(x,y,r>.94?2:1,r>.94?2:1)}g.globalAlpha=1;
-    g.save();g.translate(724,159);g.rotate(-.27);g.strokeStyle=color+"45";g.lineWidth=1;g.beginPath();g.ellipse(0,0,245,72,0,0,Math.PI*2);g.stroke();g.restore();
-    g.drawImage(orb(w),576,7,294,294);
-    g.save();g.translate(724,159);g.rotate(-.27);g.strokeStyle=color+"67";g.beginPath();g.ellipse(0,0,245,72,0,.05,Math.PI*.94);g.stroke();g.restore();
+    if(w!==5){g.save();g.translate(724,159);g.rotate(-.27);g.strokeStyle=color+"45";g.lineWidth=1;g.beginPath();g.ellipse(0,0,245,72,0,0,Math.PI*2);g.stroke();g.restore()}
+    c.classList.toggle("station-banner",w===5);
+    g.drawImage(orb(w,w===5),576,7,294,294);
+    if(w!==5){g.save();g.translate(724,159);g.rotate(-.27);g.strokeStyle=color+"67";g.beginPath();g.ellipse(0,0,245,72,0,.05,Math.PI*.94);g.stroke();g.restore()}
     for(let i=0;i<3;i++){g.save();g.translate(490+i*29,196-i*19+(i===2?23:0));g.rotate(-.38);g.scale(i===0?1.15:.65,i===0?1.15:.65);poly(g,"#839099",[-19,-6,8,-2,17,0,7,2,-19,7,-12,1]);g.fillStyle="#f3a36a";g.fillRect(-20,-2,5,3);g.restore()}
     const veil=g.createLinearGradient(0,0,610,0);veil.addColorStop(0,"#0b111bdb");veil.addColorStop(.55,"#0b111b66");veil.addColorStop(1,"#0b111b00");g.fillStyle=veil;g.fillRect(0,0,W,H);
   }

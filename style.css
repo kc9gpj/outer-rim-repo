@@ -569,3 +569,5 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
   #menu .splash { height:clamp(220px,28vh,320px); }
   #menu #phone-tabs { position:absolute; top:30px; right:14px; z-index:1; margin:0; }
 }
+
+.splash canvas.station-banner { object-fit: contain; object-position: right center; }
