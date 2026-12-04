@@ -144,13 +144,29 @@ g.save();g.translate(0,15-25*B.h+bob+10);HEAD[id](g,B);g.restore();
 g.save();g.translate(0,15);g.scale(B.w,B.h);g.translate(0,b-15);frontArm(g,B,id,armed,sw,wave);g.restore();
 g.restore();
 }
-function portrait(c,id){
+function spritePortrait(c,id){
 c.width=102;c.height=66;const g=c.getContext("2d"),col=Galaxy.pilots[id].color,B=H[id],sc=1.9;
 g.fillStyle="#121a22";g.fillRect(0,0,102,66);
 D(g,col+"2a",[0,66,0,40,70,0,102,0,102,14,30,66]);D(g,col+"18",[56,66,102,30,102,66]);
 for(let k=0;k<26;k++){g.fillStyle=k%3?"#2a3742":col+"66";g.fillRect(Art.hash(k,id)*102,Art.hash(id,k)*66,1,1)}
 Art.hero(g,id,50,5-(15-25*B.h-12)*sc,sc,true,null,true);
 D(g,"#0b1117",[0,63,102,59,102,66,0,66]);
+}
+const portraitTiles=[0,1,6,8,3,5,7,9,11,2,13,10,12,4];
+let portraitAtlas;
+function portrait(canvas,id){
+  spritePortrait(canvas,id);
+  if(!portraitAtlas){
+    portraitAtlas=new Image();
+    portraitAtlas.src="media/operative-portraits.webp";
+  }
+  const paint=()=>{
+    const tile=portraitTiles[id],size=portraitAtlas.naturalWidth/7;
+    canvas.width=canvas.height=size;
+    canvas.getContext("2d").drawImage(portraitAtlas,(tile%7)*size,Math.floor(tile/7)*size,size,size,0,0,size,size);
+  };
+  if(portraitAtlas.complete){if(portraitAtlas.naturalWidth)paint()}
+  else portraitAtlas.addEventListener("load",paint,{once:true});
 }
 function rat(g,p,ac){const a=Math.sin(p*1.6)*2.2;limb(g,"#6e5236",0,-8,0,-13,-3+a*.6,1,.25);limb(g,"#5c4329",0,-5,1,-6-a,7.6,1.1,.7);limb(g,"#5c4329",0,6,1,7+a,7.6,1.1,.7);F(g,"#b38c5d",[-10,1,-7,-4,-1,-6,5,-5,9,-3,13,0,12,2,8,2.6,3,3,-5,3,-9,3]);D(g,"#7a5c3d",[-10,1,-9,3,-5,3,3,3,8,2.6,5,.8,-3,.8]);D(g,"#5c4329",[-7,-4,-6,-7.5,-4.4,-5.3,-3,-8.4,-1,-6,1,-7.8,2,-5.6]);F(g,"#b38c5d",[4,-5,3.6,-9,6.6,-4.6]);D(g,ac,[4.4,-5.4,4.2,-7.6,5.6,-5.2]);limb(g,"#d3ac78","#7a5c3d",-3,1,-4+a,7.6,1.1,.7);limb(g,"#d3ac78","#7a5c3d",8,1,9-a,7.6,1.1,.7);D(g,"#ff5c50",[9,-2.8,10.6,-2.6,10.2,-1.8,9.2,-2]);D(g,"#f1e7cf",[11,1.6,12,1.4,11.6,3.2])}
 function tusken(g,p,ac){const a=Math.sin(p)*2.4,ga=-1.25+Math.sin(p*.9)*.45,hx=5,hy=-7,cx=Math.cos(ga),sy=Math.sin(ga),tx=hx+cx*11,ty=hy+sy*11;limb(g,"#6b5a44",0,-1.5,2,-2-a,8,1.2,.9);limb(g,"#a68f6b","#6b5a44",1.5,2,2+a,8,1.2,.9);F(g,"#cbb58c",[-5,-11,4,-11,5,-4,5.5,3,3,4.6,.6,3.4,-2,4.6,-5,3.6,-5.6,-4]);D(g,"#91795a",[-5,-11,-1,-11,-1.6,4,-2,4.6,-5,3.6,-5.6,-4]);D(g,"#5a4a38",[-5,-10,-3.6,-11,4.6,-3.6,3.6,-2.4]);D(g,"#5a4a38",[-5.4,-2.6,5.2,-3.2,5.2,-2,-5.4,-1.4]);F(g,"#d9c7a1",[-3.6,-11.5,-3.6,-16.5,-1,-19,2.6,-18.4,4.2,-15.6,4,-12,1.6,-10.6]);D(g,"#a68f6b",[-3.6,-11.5,-3.6,-16.5,-1.4,-18.6,-.8,-10.8]);D(g,"#b39d76",[-3.6,-14.6,4.2,-15,4.2,-14.2,-3.6,-13.8]);F(g,"#8e959a",[2.2,-17.4,6,-17,6,-15.6,2.2,-15.8]);D(g,ink,[5.2,-17,6,-17,6,-15.6,5.2,-15.6]);F(g,"#7f878c",[2,-13.6,5,-13.4,4.6,-11.6,2.2,-11.8]);limb(g,"#7a5f40","#4a3826",hx-cx*3,hy-sy*3,tx,ty,.6,.6);F(g,"#a7aeb2",[tx-sy*3.4,ty+cx*3.4,tx+cx*1.6,ty+sy*1.6,tx+sy*2.6,ty-cx*2.6,tx-cx*1.2,ty-sy*1.2]);limb(g,"#cbb58c","#91795a",2.4,-9,hx,hy,1.3,1);hand(g,"#5a4a38",hx,hy);D(g,ac,[-4.6,-.4,-3.4,-.6,-3.4,.6,-4.6,.8])}

@@ -2,8 +2,9 @@ const Art=(()=>{
   const hash=(x,y)=>{const z=Math.sin(x*127.1+y*311.7)*43758.5453;return z-Math.floor(z)};
   const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v};
   const orbCache=new Map();
-  function orb(world){
-    if(orbCache.has(world))return orbCache.get(world);
+  function orb(world,litDish=false){
+    const key=world===5&&litDish?"death-star-lit":world;
+    if(orbCache.has(key))return orbCache.get(key);
     const c=document.createElement("canvas");c.width=c.height=192;
     const g=c.getContext("2d"),img=g.createImageData(192,192),color=Galaxy.worlds[world][3].match(/../g).map(s=>parseInt(s,16));
     for(let y=0;y<192;y++)for(let x=0;x<192;x++){
@@ -19,9 +20,10 @@ const Art=(()=>{
       g.save();g.beginPath();g.arc(96,96,91,0,7);g.clip();
       g.fillStyle="#1b2637";g.fillRect(0,95,192,4);
       for(let i=0;i<130;i++){g.fillStyle=i%4?"#56657580":"#a1b0b680";g.fillRect(hash(i,2)*192,Math.floor(hash(i,7)*46)*4,4+hash(i,4)*14,1)}
-      g.fillStyle="#374652";g.beginPath();g.ellipse(122,58,22,18,-.4,0,7);g.fill();g.strokeStyle="#97a5ac";g.stroke();
+      if(litDish){g.shadowColor="#67ff86";g.shadowBlur=8}
+      g.fillStyle=litDish?"#39b85e":"#374652";g.beginPath();g.ellipse(122,58,22,18,-.4,0,7);g.fill();g.strokeStyle=litDish?"#b4ffb6":"#97a5ac";g.stroke();
       g.beginPath();g.moveTo(103,60);g.lineTo(122,65);g.lineTo(139,47);g.stroke();g.restore();
-    }orbCache.set(world,c);return c;
+    }orbCache.set(key,c);return c;
   }
   function poly(g,color,coords){g.fillStyle=color;g.beginPath();g.moveTo(coords[0],coords[1]);for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);g.closePath();g.fill()}
   function hero(g,id,x,y,s=1,armed=true,motion=null,reduce=false){

@@ -5,6 +5,8 @@
   const binding=()=>JSON.parse(localStorage.getItem(key)||"null");
   const missionChoices=$("mission-conflict");
   let cloud=null,busy=false,pending=false,timer,creditTimer,choice=null,missionChoice=null;
+  let resetting=false,syncDone=Promise.resolve();
+  const resetKey="outerrim.progressReset";
   const stamp=m=>m?.stamp||"";
   function schedule(){clearTimeout(creditTimer);creditTimer=null;clearTimeout(timer);timer=setTimeout(sync,300)}
   window.addEventListener("wingcredits",()=>{
@@ -35,9 +37,9 @@
   }
   async function sync(){
     const user=cloud?.auth.currentUser;
-    if(!user||user.isAnonymous)return;
+    if(resetting||!user||user.isAnonymous)return;
     if(busy){pending=true;return}
-    busy=true;
+    busy=true;let done;syncDone=new Promise(resolve=>done=resolve);
     try{
       const {dbSdk,ref}=cloud,uid=user.uid,path=ref("profiles/"+uid);
       const remote=(await dbSdk.get(path)).val(),rev=remote?.revision||0,local=snapshot(),base=binding();
@@ -46,6 +48,7 @@
       const unchanged=()=>active()&&snapshot()===local&&stamp(Campaign.missionSave())===token;
       if(!active())return;
       const same=base?.uid===uid;
+      const stale=!!remote?.reset&&same&&base.reset!==remote.reset;
       const preferenceKey="outerrim.preferCloud."+uid;
       const conflict=localStorage.getItem(preferenceKey)==="1"?"remote":"choose";
       function rememberCloud(side){
@@ -53,7 +56,7 @@
       }
       const decision=(c,value)=>c?.uid===uid&&c.rev===rev&&c.value===value?c.side:null;
       const progressDecision=decision(choice,local);
-      const profileSide=base&&!same&&!remote&&!progressDecision?"choose":side(local,remote?.data,same?base.data:undefined,!base&&blank(),!!remote,progressDecision,conflict);
+      const profileSide=stale?"remote":base&&!same&&!remote&&!progressDecision?"choose":side(local,remote?.data,same?base.data:undefined,!base&&blank(),!!remote,progressDecision,conflict);
       choices.hidden=true;missionChoices.hidden=true;
       if(profileSide==="choose"){
         choices.hidden=false;$("cloud-remote").hidden=!remote;
@@ -66,7 +69,7 @@
       const own=current&&!Object.hasOwn(paid,current.state.missionId)?current:null;
       const theirs=other&&!Object.hasOwn(paid,other.id)?other:null;
       const missionDecision=decision(missionChoice,token);
-      const missionSide=base&&!same&&own&&!other&&!missionDecision?conflict:side(stamp(own),stamp(theirs),same?base.mission:undefined,!own,!!theirs,missionDecision,conflict);
+      const missionSide=stale?"remote":base&&!same&&own&&!other&&!missionDecision?conflict:side(stamp(own),stamp(theirs),same?base.mission:undefined,!own,!!theirs,missionDecision,conflict);
       if(missionSide==="choose"){
         const fromCloud=await decodeMission(theirs);
         if(!unchanged()){pending=true;return}
@@ -88,7 +91,7 @@
       let revision=rev;
       if(data!==remote?.data||nextStamp!==stamp(other)){
         revision++;
-        const record={revision,data};if(next)record.mission=next;
+        const record={revision,data};if(remote?.reset)record.reset=remote.reset;if(next)record.mission=next;
         const result=await dbSdk.runTransaction(path,old=>(!old||old.revision===rev)?record:undefined,{applyLocally:false});
         if(!result.committed){pending=true;return}
       }
@@ -97,14 +100,43 @@
       if(profileSide==="remote"){Campaign.restoreProgress(JSON.parse(data));Object.assign(profile,Campaign.profile());pilot=profile.pilot;world=profile.world}
       if(replace){if(!Campaign.replaceMission(restored))throw Error("Local saving unavailable");savedMission=Campaign.restore()}
       if(replace||profileSide==="remote")select();
-      localStorage.setItem(key,JSON.stringify({uid,revision,data,mission:nextStamp}));
+      localStorage.setItem(key,JSON.stringify({uid,revision,data,mission:nextStamp,reset:remote?.reset}));
       choice=missionChoice=null;
       status.textContent="Campaign synced.";
     }catch{status.textContent="Cloud sync unavailable. Progress saves here."}
-    finally{busy=false;if(pending){pending=false;schedule()}}
+    finally{busy=false;done();if(pending){pending=false;schedule()}}
   }
   async function load(){return cloud=await FirebaseGame.init()}
   function connected(){if(!localStorage.getItem(key))localStorage.setItem(key,"null");button.textContent="Sign out";schedule()}
+  function reloadAfterReset(){
+    run=null;activeSince=null;sessionMs=lastTimeSave=0;
+    location.reload();
+  }
+  window.addEventListener("storage",e=>{if(e.key===resetKey&&e.newValue)reloadAfterReset()});
+  $("clear-progress").onclick=async()=>{
+    if(resetting||run)return;
+    const menu=$("menu");resetting=true;menu.inert=true;
+    try{
+      await syncDone;
+      if(localStorage.getItem(key)&&!cloud)await load();
+      const user=cloud?.auth.currentUser,account=user&&!user.isAnonymous?user:null;
+      const target=account?"this browser and the Google save for "+(account.email||"your signed-in account"):"this browser. To also clear a Google save, cancel and sign in first";
+      if(!window.confirm("Clear all progress? This permanently erases unlocks, credits, upgrades and the saved mission from "+target+". This cannot be undone."))return;
+      const reset=crypto.randomUUID?.()||Date.now()+"."+Math.random();
+      if(account){
+        if(!navigator.onLine)throw Error("offline");
+        const data=JSON.stringify({sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}}});
+        const result=await cloud.dbSdk.runTransaction(cloud.ref("profiles/"+account.uid),old=>
+          cloud.auth.currentUser?.uid===account.uid?{revision:(old?.revision||0)+1,reset,data}:undefined,{applyLocally:false});
+        if(!result.committed)throw Error("reset canceled");
+        localStorage.setItem(key,JSON.stringify({uid:account.uid,revision:result.snapshot.val().revision,reset,data,mission:""}));
+      }else localStorage.removeItem(key);
+      Campaign.clearProgress();
+      localStorage.setItem(resetKey,reset);
+      reloadAfterReset();
+    }catch{status.textContent="Could not finish clearing progress. Check your connection and try again."}
+    finally{resetting=false;menu.inert=false}
+  };
   button.onclick=async()=>{
     button.disabled=true;
     try{

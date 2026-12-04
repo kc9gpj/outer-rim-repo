@@ -119,7 +119,7 @@ function select(){
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
   $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);b.disabled=!!hint;b.querySelector(".role").textContent=hint||pilots[i].role});
-  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled&&i===6?"Clear Tatooine":b.disabled&&i===5?"Clear Mustafar":b.disabled?missionTime(Galaxy.duration,profile.fast)+" on "+worlds[i-1][0]:"";b.title=b.disabled&&i===6?"Clear Tatooine":b.disabled&&i===5?"Defeat the Mustafar bosses":b.disabled?"Unlock by surviving "+(profile.fast?"15":"30")+" minutes on "+worlds[i-1][0]:worlds[i][0]});
+  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled&&i===6?"Clear Tatooine":b.disabled&&i===5?"Clear Mustafar":b.disabled?missionTime(Galaxy.duration,profile.fast)+" on "+worlds[i-1][0]:"";b.title=b.disabled&&i===6?"Clear Tatooine":b.disabled&&i===5?"Defeat the Mustafar bosses":b.disabled?"Unlock by surviving "+(profile.fast?"15":"30")+" minutes on "+worlds[i-1][0]:worlds[i][0]});
   $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss waves every "+missionTime(300,profile.fast)+" through "+missionTime(1500,profile.fast)+". Survive "+missionTime(Galaxy.duration,profile.fast)+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat the remaining bosses. "+(world===4?" Secure Mustafar to unlock Anakin and the Death Star.":world===5?" Secure the station to unlock Darth Sidious.":"")+(world>=5||profile.recruits.includes(world+4)?"": world===4?"Follow Vader’s signal and defeat him to recruit him.":"Follow the rescue signal to "+pilots[world+4].name+".")+(world===3&&!profile.recruits.includes(11)?" Grievous has a separate rescue signal to the northeast.":"")+(profile.wins.includes(world)?" Sector cleared.":"");
   if(world===6)$("brief").textContent="Gungans and droids attack you from opposite sides. When you’re ready, enter the generator east of spawn. Defeat Maul to unlock his Saberstaff.";
   $("continue").hidden=!savedMission;
@@ -127,7 +127,7 @@ function select(){
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+missionTime(savedMission.stageTime,savedMission.fast)+(savedMission.fast?" · HURRY":"");
 }
 rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{profile.pilot=pilot=i;Campaign.saveProfile(profile);select();tone(280)};$("pilots").append(b)});
-sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.firstChild.getContext("2d").drawImage(Art.orb(i),0,0,48,48);b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();tone(350)};$("sectors").append(b)});
+sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();tone(350)};$("sectors").append(b)});
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
 select();
 $("pilots").children[rosterOrder.indexOf(pilot)].focus({preventScroll:true});
@@ -325,7 +325,7 @@ function missionResults(){
 }
 function redeployOptions(){
   const next=Coop.nextCrew();
-  const button=(key,id,name,selected)=>'<button class="secondary" data-next="'+key+'" data-id="'+id+'" aria-pressed="'+(id===selected)+'">'+name+'</button>';
+  const button=(key,id,name,selected)=>'<button class="secondary" data-next="'+key+'" data-id="'+id+'" aria-pressed="'+(id===selected)+'">'+(key==="planet"?'<canvas width="32" height="32" aria-hidden="true"></canvas>':'')+name+'</button>';
   const planets=Coop.guest?'':'<fieldset><legend>Next planet</legend>'+sectorOrder.filter(i=>Campaign.sectorUnlocked(i,profile)).map(i=>button("planet",i,worlds[i][0],next.planet)).join("")+'</fieldset>';
   return '<section class="redeploy-options">'+planets+'<details><summary>Your operative · <b data-next-name></b></summary><div>'+rosterOrder.filter(i=>!Campaign.unlockHint(i,profile)).map(i=>button("pilot",i,pilots[i].name,next.pilot)).join("")+'</div></details><small data-next-crew></small></section>';
 }
@@ -429,7 +429,10 @@ function dialog(){
   }
   if(mode==="won"||mode==="lost")buttons='<div class="result-scroll">'+missionResults()+(testing?"":redeployOptions())+'</div>'+buttons;
   modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+((mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
-  if(mode==="won"||mode==="lost")refreshRedeploy();
+  if(mode==="won"||mode==="lost"){
+    for(const canvas of modal.querySelectorAll('[data-next="planet"] canvas'))canvas.getContext("2d").drawImage(Art.orb(Number(canvas.parentElement.dataset.id),true),0,0,32,32);
+    refreshRedeploy();
+  }
   if(mode==="chest"){
     const button=modal.querySelector('[data-act="close-chest"]');
     const animations=modal.querySelector("li:last-child")?.getAnimations()||[];

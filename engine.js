@@ -1438,7 +1438,7 @@ const Galaxy = (() => {
           if(e.mini!==undefined&&e.chestLeader!==false&&!(this.rewardedWaves||[]).includes(e.mini)){
             (this.rewardedWaves??=[]).push(e.mini);this.drops.push(drop);
           }
-          this.events.add("elite");
+          if(e.mini===undefined)this.events.add("elite");
           if(!this.training&&this.random()<.09)this.drops.push({kind:rareKinds[Math.floor(this.random()*rareKinds.length)],v:0,x:e.x-16,y:e.y});
           this.fx.push({k:"elite",x:e.x+10,y:e.y,r:36,life:.55});
         }

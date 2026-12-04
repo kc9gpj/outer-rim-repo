@@ -126,6 +126,15 @@ const Campaign=(()=>{
     const {sector,routes,recruits,wins,legacySidious}=profile();
     return {sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
   }
+  function clearProgress(){
+    const {publicGame,fast,music,sound}=profile();
+    localStorage.setItem(profileKey,JSON.stringify({publicGame,fast,music,sound}));
+    localStorage.removeItem(bankKey);localStorage.removeItem(missionKey);
+    for(let i=localStorage.length-1;i>=0;i--){
+      const key=localStorage.key(i);
+      if(key?.startsWith(timePrefix)||key?.startsWith("outerrim.held."))localStorage.removeItem(key);
+    }
+  }
   function restoreProgress(data){
     if(!Array.isArray(data?.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
     const p=profile();
@@ -204,5 +213,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {progress,restoreProgress,playTime,savePlayTime,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {progress,restoreProgress,clearProgress,playTime,savePlayTime,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();
