@@ -53,12 +53,12 @@ function shop(){
   $("refund").disabled=!refund;
   $("refund").textContent=refund?"Refund all upgrades · +"+refund.toLocaleString()+" CR":"Refund all upgrades";
 }
-function shopKey(e,k){
-  if(k==="escape"){e.preventDefault();closeShop();return}
+function screenKey(e,k,scope,back){
+  if(k==="escape"){e.preventDefault();back();return}
   const direction={arrowleft:-1,arrowup:-1,arrowright:1,arrowdown:1}[k];
   if(!direction)return;
   e.preventDefault();
-  const list=[...$("shop").querySelectorAll("button:not(:disabled)")],index=list.indexOf(document.activeElement);
+  const list=[...$(scope).querySelectorAll("button:not(:disabled)")],index=list.indexOf(document.activeElement);
   list[index<0?0:(index+direction+list.length)%list.length]?.focus();
 }
 let lobbyPoll=null,lobbyRequest=null;
@@ -73,12 +73,15 @@ async function refreshLobby(){
     list.replaceChildren();
     for(const room of rooms){
       if(!worlds[room.world])continue;
-      const button=document.createElement("button");button.className="secondary";button.dataset.room=room.id;
-      button.textContent=worlds[room.world][0]+" · "+(room.fast?"Hurry":"Normal")+" · "+timer(room.elapsed)+" · Join";
+      const button=document.createElement("button");button.className="secondary lobby-room";button.dataset.room=room.id;
+      const orb=document.createElement("canvas"),part=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+      orb.width=orb.height=40;orb.setAttribute("aria-hidden","true");orb.getContext("2d").drawImage(Art.orb(room.world),0,0,40,40);
+      button.append(orb,part("strong",worlds[room.world][0]),part("small",(room.fast?"Hurry":"Normal")+" · "+timer(room.elapsed)+" in"),part("b","Join ▸"));
+      button.setAttribute("aria-label","Join "+worlds[room.world][0]+", "+(room.fast?"Hurry":"Normal")+" mode, "+timer(room.elapsed)+" elapsed");
       button.onclick=()=>{unlockAudio();phoneLandscape();$("lobby-status").textContent="Joining mission…";for(const b of list.children)b.disabled=true;Coop.joinPublic(room.id)};
       list.append(button);if(room.id===focused)button.focus({preventScroll:true});
     }
-    if(!$("lobby-status").textContent.startsWith("Room closed"))$("lobby-status").textContent=rooms.length?"":"No open games right now.";
+    if(!$("lobby-status").textContent.startsWith("Room closed"))$("lobby-status").textContent=rooms.length?"":"No open games right now. Deploy with Public game on to host one.";
   }catch{if(!controller.signal.aborted)$("lobby-status").textContent="Lobby unavailable. Retrying…"}
   finally{if(lobbyRequest===controller)lobbyRequest=null}
 }
@@ -398,13 +401,14 @@ function dialog(){
         '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button></div>';
     }
   }else if(mode==="paused"){
-    title="Mission paused";tag="TACTICAL SIMULATOR";body="Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
-    buttons='<div class="actions"><button class="primary" data-act="resume">Resume mission</button><button class="secondary" data-act="audio">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music">Music '+(profile.music?"on":"off")+'</button><button class="secondary" data-act="home">Return to briefing</button></div>';
+    title="Mission paused";tag=worlds[world][0]+" · "+pilots[run.pilot].name+" · "+missionTime(run.stageTime);body="";
+    const controls="Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
+    buttons='<div class="actions pause-mission"><button class="primary" data-act="resume">Resume mission</button><button class="secondary" data-act="home">Return to briefing</button></div>'+
+      '<div class="actions pause-audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div>';
     if(!testing&&!Coop.guest){
-      buttons+='<button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>';
-      if(!Coop.other())buttons+='<button class="secondary" data-act="invite">Invite player</button>';
+      buttons+='<div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div>';
       const next=Galaxy.phases[run.phaseIndex+1];
-      body+=" "+(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
+      body=(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
@@ -412,6 +416,7 @@ function dialog(){
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
       }).join("")+'</details>';
     }
+    buttons+='<details class="evolutionlog"><summary>Controls and terrain</summary><p>'+controls+'</p></details>';
   }else{
     syncCampaign(true);
     title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
@@ -420,9 +425,9 @@ function dialog(){
   }
   if(Coop.guest&&["lost","won","paused"].includes(mode)){
     body=mode==="paused"?"The host paused the mission.":"";
-    buttons='<div class="actions"><button data-act="home">Leave mission</button></div>';
+    buttons='<div class="actions"><button class="primary" data-act="home">Leave mission</button></div>';
   }
-  if(mode==="won"||mode==="lost")buttons=missionResults()+(testing?"":redeployOptions())+buttons;
+  if(mode==="won"||mode==="lost")buttons='<div class="result-scroll">'+missionResults()+(testing?"":redeployOptions())+'</div>'+buttons;
   modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+((mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2><p>'+body+'</p>'+buttons+'</div>';
   if(mode==="won"||mode==="lost")refreshRedeploy();
   if(mode==="chest"){
@@ -519,7 +524,16 @@ function operativeKey(e,k){
   if(next!==cards[rosterOrder.indexOf(pilot)])next.click();
   next.focus();
 }
-window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("lobby").hidden){if(k==="escape")$("lobby-back").click();return}if(!$("shop").hidden){shopKey(e,k);return}if(!run){operativeKey(e,k);return}if(showingChest()){
+$("modal").addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||e.ctrlKey||e.metaKey||e.altKey)return;
+  const items=[...$("modal").querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.checkVisibility());
+  const edge=e.shiftKey?items[0]:items.at(-1);
+  if(!edge||document.activeElement===edge){
+    e.preventDefault();e.stopPropagation();
+    (e.shiftKey?items.at(-1):items[0])?.focus();
+  }
+});
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
 }if(draftKey(e,k))return;
@@ -561,6 +575,7 @@ document.addEventListener("fullscreenchange",restorePhone);
 document.addEventListener("webkitfullscreenchange",restorePhone);
 window.screen?.orientation?.addEventListener("change",resize);
 document.addEventListener("pointerup",phoneLandscape);
+document.addEventListener("pointerdown",()=>document.body.classList.remove("pad-nav"));
 document.addEventListener("keydown",phoneLandscape);
 resize();
 function ground(g,W,H,ox,oy,s){
@@ -1018,6 +1033,7 @@ function frame(now){
   if(pad){
     const held=Array.from(pad.buttons,b=>b.pressed),pressed=i=>held[i]&&!previousPadButtons[i];
     const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
+    if(dir!==previousPadDirection&&dir||held.some((b,i)=>b&&!previousPadButtons[i]))document.body.classList.add("pad-nav");
     const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
     if(labFocus&&pressed(1))document.activeElement.blur();
     else if(!$("lobby").hidden&&pressed(1))$("lobby-back").click();
@@ -1119,6 +1135,6 @@ if(Coop.guest){
   $("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission");
   $("launch").textContent="Join host’s mission";$("launch").onclick=()=>{phoneLandscape();unlockAudio();Coop.join()};
   document.querySelector(".lobby-tools").hidden=true;
-  for(const id of ["continue","test-launch","sectors","fast-mode","shop-launch"])$(id).hidden=true;
+  for(const id of ["continue","test-launch","sectors","pace-option","shop-launch"])$(id).hidden=true;
   $("brief").textContent="Choose your operative and deploy into the host’s mission.";
 }

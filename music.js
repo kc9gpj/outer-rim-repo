@@ -56,7 +56,7 @@ const MenuMusic=(()=>{
   let el=null,wanted=false,armed=false;
   function ensure(){
     if(typeof Audio==="undefined")return null;
-    if(!el){el=new Audio("audio/music/menu-theme.mp3");el.loop=true;el.preload="auto";el.volume=0}
+    if(!el){el=new Audio("audio/music/menu-theme.mp3?v=jedi1");el.loop=true;el.preload="auto";el.volume=0}
     return el;
   }
   function fade(to,ms,done){

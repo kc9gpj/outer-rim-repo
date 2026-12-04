@@ -190,25 +190,26 @@ const Coop=(()=>{
     };
   }
   function inviteField(){
-    if(!url||mate)return;
+    const trigger=$("modal").querySelector('[data-act="invite"]');
+    if(!url||mate||!trigger||$("modal").hidden)return;
     let field=$("coop-invite");
-    if(!field){field=document.createElement("input");field.id="coop-invite";field.readOnly=true;field.setAttribute("aria-label","Share this invite link");$("modal").querySelector(".actions")?.after(field)}
-    field.value=url;field.focus();field.select();
-    if(!$("coop-copy")){
-      const actions=document.createElement("div");actions.className="actions";
-      const copy=document.createElement("button");
-      copy.id="coop-copy";copy.textContent="Copy link";
-      async function copyText(text){
-        try{await navigator.clipboard.writeText(text);return true}catch{
-          field.value=text;field.select();const copied=document.execCommand("copy");field.value=url;return copied;
-        }
-      }
-      copy.onclick=async e=>{e.stopPropagation();status(await copyText(url)?"Invite link copied":"Select and copy the invite link")};
-      actions.append(copy);field.after(actions);
+    if(!field){
+      const group=document.createElement("div");
+      group.className="invite-link";group.setAttribute("role","group");group.setAttribute("aria-label","Mission invite");
+      field=document.createElement("input");field.id="coop-invite";field.readOnly=true;field.setAttribute("aria-label","Share this invite link");
+      const copy=document.createElement("button");copy.className="secondary";copy.id="coop-copy";copy.textContent="Copy link";
+      copy.onclick=async e=>{
+        e.stopPropagation();
+        let copied;
+        try{await navigator.clipboard.writeText(field.value);copied=true}catch{field.focus();field.select();copied=document.execCommand("copy")}
+        copy.textContent=copied?"Link copied":"Copy link";
+        status(copied?"Invite link copied":"Select and copy the invite link");
+      };
+      group.append(field,copy);trigger.after(group);
     }
-    status("Invite ready · share the link");
+    field.value=url;field.focus();field.select();status("Invite ready · share the link");
   }
-  function invite(){requestedInvite=true;if(url)inviteField();else if(!connection)connect(null)}
+  function invite(){requestedInvite=true;if(url)inviteField();else{status("Preparing invite link…");if(!connection)connect(null)}}
   function join(){if(connection)return;$("launch").disabled=true;status("Connecting to host…");connect(token)}
   function prepare(dt){
     if(!mate||mate.downed)return;
