@@ -24,31 +24,29 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 </details>
 
-Rebel Air Wing fires paired red lasers into its two rotating target zones.
-
-<details><summary>Operative loadouts and evolution recipes</summary>
+<details open><summary>Operative loadouts and evolution recipes</summary>
 
 | Operative | Character template | Starting weapon | Weapon template | HP | Evolution partner |
 | --- | --- | --- | --- | ---: | --- |
-| Mace Windu | Antonio | Saber sweep | Whip | 120 | Shield core |
-| Luke Skywalker | Krochi | Saber throw | Cross | 100 | Sabacc charm |
-| Yoda | Poe | Force pulse | Garlic | 70 | Bacta pump |
-| Stormtrooper | Imelda | E-11 blaster | Magic Wand | 100 | Energy cell |
-| Ahsoka Tano | Gennaro | Fulcrum Blades | Knife | 120 | Galven accelerator |
-| Leia Organa | Clerici | Incendiary Grenade | Santa Water | 150 | Tractor coil |
-| Chewbacca | Pasqualina | Wookiee bowcaster | Runetracer | 100 | Beskar weave |
-| Boba Fett | Arca | Wrist Rockets | Fire Wand | 100 | Focus lens |
-| Darth Vader | Dommario | Voltaic Orbit | King Bible | 100 | Stasis chamber |
-| Kit Fisto | Poppea | Force Push | Song of Mana | 100 | Imperial beacon |
-| Darth Sidious | Porta | Force Lightning | Lightning Ring | 100 | Volley coupler |
-| General Grievous | Lama | Saber Rotors | Axe | 110 | Wide-aperture emitter |
-| Anakin Skywalker | Zi'Assunta | Divided Blades | Vento Sacro | 100 | Shatterpoint |
-| Darth Maul | Concetta | Saberstaff | Shadow Pinion | 100 | Repulsor boots |
-| Han Solo | Pugnala | DL-44 and Hold-out Blaster | Phiera Der Tuphello and Eight the Sparrow | 100 | Both blasters VIII and Rescue beacon |
-| Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
-| Captain Rex | Mortaccio | Ricochet Disc | Bone | 100 | Beskar weave |
-| Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
-| Jar Jar Binks | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
+| <img src="media/guide/operatives/mace-windu.webp" width="48" height="48" alt=""> Mace Windu | Antonio | Saber sweep | Whip | 120 | Shield core |
+| <img src="media/guide/operatives/luke-skywalker.webp" width="48" height="48" alt=""> Luke Skywalker | Krochi | Saber throw | Cross | 100 | Sabacc charm |
+| <img src="media/guide/operatives/yoda.webp" width="48" height="48" alt=""> Yoda | Poe | Force pulse | Garlic | 70 | Bacta pump |
+| <img src="media/guide/operatives/stormtrooper.webp" width="48" height="48" alt=""> Stormtrooper | Imelda | E-11 blaster | Magic Wand | 100 | Energy cell |
+| <img src="media/guide/operatives/ahsoka-tano.webp" width="48" height="48" alt=""> Ahsoka Tano | Gennaro | Fulcrum Blades | Knife | 120 | Galven accelerator |
+| <img src="media/guide/operatives/leia-organa.webp" width="48" height="48" alt=""> Leia Organa | Clerici | Incendiary Grenade | Santa Water | 150 | Tractor coil |
+| <img src="media/guide/operatives/chewbacca.webp" width="48" height="48" alt=""> Chewbacca | Pasqualina | Wookiee bowcaster | Runetracer | 100 | Beskar weave |
+| <img src="media/guide/operatives/boba-fett.webp" width="48" height="48" alt=""> Boba Fett | Arca | Wrist Rockets | Fire Wand | 100 | Focus lens |
+| <img src="media/guide/operatives/darth-vader.webp" width="48" height="48" alt=""> Darth Vader | Dommario | Voltaic Orbit | King Bible | 100 | Stasis chamber |
+| <img src="media/guide/operatives/kit-fisto.webp" width="48" height="48" alt=""> Kit Fisto | Poppea | Force Push | Song of Mana | 100 | Imperial beacon |
+| <img src="media/guide/operatives/darth-sidious.webp" width="48" height="48" alt=""> Darth Sidious | Porta | Force Lightning | Lightning Ring | 100 | Volley coupler |
+| <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Lama | Saber Rotors | Axe | 110 | Wide-aperture emitter |
+| <img src="media/guide/operatives/anakin-skywalker.webp" width="48" height="48" alt=""> Anakin Skywalker | Zi'Assunta | Divided Blades | Vento Sacro | 100 | Shatterpoint |
+| <img src="media/guide/operatives/darth-maul.webp" width="48" height="48" alt=""> Darth Maul | Concetta | Saberstaff | Shadow Pinion | 100 | Repulsor boots |
+| <img src="media/guide/operatives/han-solo.webp" width="48" height="48" alt=""> Han Solo | Pugnala | DL-44 and Hold-out Blaster | Phiera Der Tuphello and Eight the Sparrow | 100 | Both blasters VIII and Rescue beacon |
+| <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
+| <img src="media/guide/operatives/captain-rex.webp" width="48" height="48" alt=""> Captain Rex | Mortaccio | Ricochet Disc | Bone | 100 | Beskar weave |
+| <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
+| <img src="media/guide/operatives/jar-jar-binks.webp" width="48" height="48" alt=""> Jar Jar Binks | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
 
 </details>
 
@@ -79,27 +77,33 @@ The four Kyber Signet pickups each have a Sith sentinel. [Wave tables](survivor-
 
 Choose **Browse Public Games** or send **Invite Player** from Pause. Both operatives earn progress. The host can redeploy the pair together. Optional Google sign-in syncs solo checkpoints and permanent progress.
 
-## Credits
-
-Expansion menu portraits use illustrated *Star Wars: Destiny* cards. [Han](https://swdb.coruscant-initiative.org/card/01046) · [Obi-Wan](https://swdb.coruscant-initiative.org/card/05032) · [Rex](https://swdb.coruscant-initiative.org/card/07074) · [Jar Jar Binks](https://swdb.coruscant-initiative.org/card/05047) · [Jango, illustrated by Adam Lane](https://swdb.coruscant-initiative.org/card/01021)
-
 ## Unlocks
 
 Times use the mission clock. Hurry advances it twice as fast. Once eligible, recruit operatives with Galactic Credits. Maul joins when defeated.
 
-<details><summary>Operatives</summary>
+<details open><summary>Operatives</summary>
 
 | Operative | Requirement |
 | --- | --- |
-| Mace | Start unlocked |
-| Stormtrooper / Chewbacca / Ahsoka | Available to recruit from the start |
-| Luke / Leia / Vader | Defeat 100,000 enemies / recover 1,000 HP / earn 5,000 credits in one run |
-| Yoda / Boba / Sidious / Obi-Wan | Force Pulse VII / Wrist Rockets IV / Force Lightning IV / Mind Trick VII |
-| Han / Kit / Anakin | Open the rescue pod on Tatooine / Endor / Mustafar |
-| Maul | Defeat him in Naboo’s eastern generator |
-| Grievous | Survive 20 mission minutes with at least 10% Curse |
-| Rex / Jar Jar Binks | Defeat 3,000 skeletal infantry / 3,000 horned sentries |
-| Jango | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
+| <img src="media/guide/operatives/mace-windu.webp" width="48" height="48" alt=""> Mace Windu | Start unlocked |
+| <img src="media/guide/operatives/stormtrooper.webp" width="48" height="48" alt=""> Stormtrooper | Available to recruit from the start |
+| <img src="media/guide/operatives/chewbacca.webp" width="48" height="48" alt=""> Chewbacca | Available to recruit from the start |
+| <img src="media/guide/operatives/ahsoka-tano.webp" width="48" height="48" alt=""> Ahsoka Tano | Available to recruit from the start |
+| <img src="media/guide/operatives/luke-skywalker.webp" width="48" height="48" alt=""> Luke Skywalker | Defeat 100,000 enemies |
+| <img src="media/guide/operatives/leia-organa.webp" width="48" height="48" alt=""> Leia Organa | Recover 1,000 HP |
+| <img src="media/guide/operatives/darth-vader.webp" width="48" height="48" alt=""> Darth Vader | Earn 5,000 credits in one run |
+| <img src="media/guide/operatives/yoda.webp" width="48" height="48" alt=""> Yoda | Force Pulse VII |
+| <img src="media/guide/operatives/boba-fett.webp" width="48" height="48" alt=""> Boba Fett | Wrist Rockets IV |
+| <img src="media/guide/operatives/darth-sidious.webp" width="48" height="48" alt=""> Darth Sidious | Force Lightning IV |
+| <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Mind Trick VII |
+| <img src="media/guide/operatives/han-solo.webp" width="48" height="48" alt=""> Han Solo | Open the rescue pod on Tatooine |
+| <img src="media/guide/operatives/kit-fisto.webp" width="48" height="48" alt=""> Kit Fisto | Open the rescue pod on Endor |
+| <img src="media/guide/operatives/anakin-skywalker.webp" width="48" height="48" alt=""> Anakin Skywalker | Open the rescue pod on Mustafar |
+| <img src="media/guide/operatives/darth-maul.webp" width="48" height="48" alt=""> Darth Maul | Defeat him in Naboo’s eastern generator |
+| <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Survive 20 mission minutes with at least 10% Curse |
+| <img src="media/guide/operatives/captain-rex.webp" width="48" height="48" alt=""> Captain Rex | Defeat 3,000 skeletal infantry |
+| <img src="media/guide/operatives/jar-jar-binks.webp" width="48" height="48" alt=""> Jar Jar Binks | Defeat 3,000 horned sentries |
+| <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
 </details>
 
