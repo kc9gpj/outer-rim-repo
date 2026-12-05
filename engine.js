@@ -1425,7 +1425,8 @@ const Galaxy = (() => {
         if(key)row.weapons[key]=(row.weapons[key]||0)+dealt;
         if(n>=e.hp){row.kills++;if(e.mini!==undefined||e.rank===2)row.bosses++}
       }
-      e.hp-=n;e.hit=.16;
+      e.hp-=n;
+      if(n>0){e.hit=.12;if(e.hp>0&&!e.crate)e.lastHitAt=this.t}
       if(e.crate){if(e.hp<=0)this.breakCache(e);else this.events.add("hit");return}
       if(n>0)e.hitAngle=push||weapon?a:Math.atan2(e.y-this.y,e.x-this.x);
       if(n>0&&!(e.vader&&e.hp<=0)&&typeof Splatter!=="undefined")Splatter.hit(this,e,incoming,weapon);
@@ -1436,7 +1437,7 @@ const Galaxy = (() => {
       }
       if(push){const force=push*(e.knockback??1)*(e.walker||e.aat||e.fambaa?1.4:e.rank===2?1.1:e.rank===1?4:8);e.kx=Math.cos(a)*force;e.ky=Math.sin(a)*force}
       if(n>0){
-        this.events.add("impact");
+        this.events.add(this.survivor&&e.hp>0?"enemyHit":"impact");
         const heavyBossHit=(e.mini!==undefined||e.rank===2)&&n>=e.maxHp*.08;
         if(!e.ewok&&(heavyBossHit||(e.hp<=0&&(this.kills+1)%5===0)))this.events.add("enemy-"+(e.walker?"droid":e.boar?"beast":(e.voice||enemyVoices[sectorTheme(this.world)][e.rank===2?3:e.role])));
       }

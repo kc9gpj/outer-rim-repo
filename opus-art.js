@@ -485,21 +485,23 @@ function enemyBody(w,role,boss,phase,flash,mini,variant){
   else if(duelist)darkDuelist(ctx,frame*TAU/poses,mini===4);
   else (boss?BOSSES[Galaxy.sectorTheme(w)]:FOES[Galaxy.sectorTheme(w)*3+role])(ctx,frame*TAU/poses,"#"+Galaxy.worlds[w][3]);
   if(flash){
-    ctx.globalCompositeOperation="source-atop";ctx.fillStyle="#fff4dbad";ctx.fillRect(-40,-40,80,64);
+    ctx.globalCompositeOperation="source-atop";ctx.fillStyle=softHitFlash?"#fff4db70":"#fff9ed";ctx.fillRect(-40,-40,80,64);
   }
   bodyFrames.set(key,canvas);return canvas;
 }
+const softHitFlash=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const enemyArtScale=1.6;
 function enemyScale(e){return enemyArtScale*(e.aat?1.68:e.fambaa?1.3:e.walker==="atat"?2.35:e.walker==="atst"?1.65:e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):e.rank===2?2.1*e.r/28:e.rank===1?1.45:1)}
 function enemy(g,w,e){
 if(e.vader){
-  hero(g,8,e.x,e.y-4-14*1.42*(enemyArtScale-1),1.42*enemyArtScale,true,{walking:!e.strikeAt,walkCycle:e.x*.012,walkLeft:e.facingLeft});return;
+  g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(3)";
+  hero(g,8,e.x,e.y-4-14*1.42*(enemyArtScale-1),1.42*enemyArtScale,true,{walking:!e.strikeAt,walkCycle:e.x*.012,walkLeft:e.facingLeft});g.restore();return;
 }
 const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],p=(e.phase||0)+e.x*.035,f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
 const groundY=e.y-8*sc*(1-1/enemyArtScale);
 if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   useSector(w);
-  const flash=e.hit>.075;
+  const flash=e.hit>0;
   const key=(Number.isInteger(e.form)?8+e.form:e.specialist?3:role)*2+Number(flash);
   let sheet=troopSheets.get(key);
   if(!sheet){
@@ -517,7 +519,7 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
 }
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
-g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>.075,e.mini,e.form??(e.walker||(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":null))),-40,-40,80,64);
+g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0,e.mini,e.form??(e.walker||(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":null))),-40,-40,80,64);
 if(e.mini!==undefined&&((w===0||w===4)&&role===0||w===1&&role===1)){
   D(g,"#e5c69d",[-6,-7,-3,-11,-4,-6,-1,-9,-2,-5]);
 }else if(e.mini!==undefined){

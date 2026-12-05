@@ -888,7 +888,7 @@ function draw(){
       }
       g.restore();
     }
-    const recoil=!reducedMotion&&e.hit>0?Math.sin(Math.PI*Math.min(1,e.hit/.16))*(e.rank===2?2:4):0;
+    const recoil=!reducedMotion&&e.hit>0?Math.sin(Math.PI*Math.min(1,e.hit/.12))*(e.rank===2?2:4):0;
     if(recoil){g.save();g.translate(Math.cos(e.hitAngle||0)*recoil,Math.sin(e.hitAngle||0)*recoil)}
     const grip=gripMarks.get(e.id);
     if(grip){

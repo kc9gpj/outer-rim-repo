@@ -365,6 +365,7 @@ const Coop=(()=>{
     if(!waiting&&run.mode==="play"&&!showingChest()){
       const t=Math.max(visualTime,baseTime+Math.min(.2,Math.max(0,(now-receivedAt)/1000)));
       const elapsed=Math.max(0,t-visualTime);
+      for(const e of run.enemies)if(e.hit>0)e.hit=Math.max(0,e.hit-elapsed);
       for(const f of run.fx)f.life=Math.max(0,f.life-elapsed);
       for(const shot of run.shots){
         if(shot.delay>0||shot.k==="thermal")continue;

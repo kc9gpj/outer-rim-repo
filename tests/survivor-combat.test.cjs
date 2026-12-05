@@ -161,3 +161,22 @@ test("Jango evolves six-rank gauntlets twice from ordinary chests and leaves dam
   const e=r.spawnUnit("SKELETON",false,0,r.zones[0]);const hp=e.hp;
   r.t+=.26;r.advanceWeapons(.01);assert.ok(e.hp<hp);
 });
+
+test("Mace's visible slash bounds agree with contact at the tip, flanks and rear",()=>{
+  for(const rank of [1,8,9])for(const left of [false,true])for(const i of [0,1]){
+    const r=new Survivor(0,0,()=>.9);r.gear={saber:rank};r.walkLeft=left;
+    const unit=150/.825,dir=(left?-1:1)*(i?-1:1);
+    const area=r.weaponStats("saber").area*r.stats.area;
+    const reach=1.47*unit*area,h=.11*unit*area,origin=dir*(.64*unit-reach/2),cy=-.16*unit*(1+i);
+    const probes=[[reach+1,0,true],[reach+3,0,false],[-1,0,true],[-3,0,false],
+      [reach/2,h+1,true],[reach/2,h+3,false],[reach/2,-h-1,true],[reach/2,-h-3,false],
+      [reach+1.8,h+1.8,false]];
+    const targets=probes.map(([x,y])=>{
+      const e=r.spawnUnit("BAT1");Object.assign(e,{x:origin+dir*x,y:cy+y,bodyR:2,bodyX:0,bodyY:0,hp:100});return e;
+    });
+    r.attack({id:"saber",i,count:2});
+    const f=r.fx.find(effect=>effect.k==="saber");
+    assert.ok(Math.abs(f.halfHeight-h)<1e-8&&Math.abs(f.r-reach)<1e-8);
+    assert.deepEqual(targets.map(e=>e.hp<100),probes.map(p=>p[2]));
+  }
+});

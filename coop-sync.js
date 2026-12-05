@@ -9,7 +9,7 @@ const CoopSync=(()=>{
     let boltId=0,crystalId=0,effectId=0;
     return function encode(state,relativeMotion=false){
       let previousId=0;
-      const t=state.t,added=[],changed=[],moved=[],removed=[],present=new Set();
+      const t=state.t,added=[],changed=[],moved=[],removed=[],struck=[],present=new Set();
       for(const e of state.enemies){
         present.add(e.id);
         const old=enemies.get(e.id),meta={};
@@ -22,15 +22,16 @@ const CoopSync=(()=>{
           if(v!==undefined)meta[k]=rounded(k,v);
         }
         const x=Math.round(e.x),y=Math.round(e.y);
+        if(!e.rank&&e.mini===undefined&&Number.isFinite(e.lastHitAt)&&e.lastHitAt!==old?.lastHitAt&&(old||t-e.lastHitAt<=.12))struck.push(e.id);
         if(!old){
           added.push([e.id,x,y,meta]);
-          enemies.set(e.id,{meta,x,y,t,vx:0,vy:0,lastX:e.x,lastY:e.y,lastT:t});
+          enemies.set(e.id,{meta,lastHitAt:e.lastHitAt,x,y,t,vx:0,vy:0,lastX:e.x,lastY:e.y,lastT:t});
           continue;
         }
         const patch={};
         for(const k of visualKeys)if(old.meta[k]!==meta[k])patch[k]=meta[k]??null;
         if(Object.keys(patch).length)changed.push([e.id,patch]);
-        old.meta=meta;
+        old.meta=meta;old.lastHitAt=e.lastHitAt;
         const age=t-old.t,dt=t-old.lastT;
         const tolerance=e.rank||e.action||e.windup?2:8;
         if(dt>0&&Math.hypot(x-old.x-old.vx*age,y-old.y-old.vy*age)>tolerance){
@@ -99,6 +100,7 @@ const CoopSync=(()=>{
       }
       const packet={d:delta};
       if(hits.length)packet.h=hits;
+      if(struck.length)packet.struck=struck;
       if(crystalChanges.length)packet.g=crystalChanges;
       if(expired.length)packet.z=expired;
       if(launches.length)packet.b=launches;
@@ -138,6 +140,7 @@ const CoopSync=(()=>{
         const actor=enemies.get(id).actor;
         for(const [k,v] of Object.entries(patch))if(v===null)delete actor[k];else actor[k]=v;
       }
+      for(const id of frame.struck||[]){const e=enemies.get(id);if(e)e.flashUntil=state.t+.12}
       const m=frame.m||[];
       for(let i=0;i<m.length;i+=5){
         Object.assign(enemies.get(m[i]),{x:m[i+1],y:m[i+2],vx:m[i+3],vy:m[i+4],t:state.t});
@@ -151,6 +154,7 @@ const CoopSync=(()=>{
       }
       state.enemies=Array.from(enemies.values(),e=>{
         if(!e.actor.rank&&e.actor.mini===undefined&&Math.abs(e.vx)>3)e.actor.facingLeft=e.vx<0;
+        if(e.flashUntil)e.actor.hit=Math.max(0,e.flashUntil-state.t);
         e.actor.fromX=e.actor.x;e.actor.fromY=e.actor.y;
         e.actor.x=e.x+e.vx*(state.t-e.t);e.actor.y=e.y+e.vy*(state.t-e.t);return e.actor;
       });

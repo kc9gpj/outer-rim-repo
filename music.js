@@ -52,11 +52,11 @@ const SectorMusic=(()=>{
   return {update,stop,pause,setMuted(value){for(const el of players)if(el)el.muted=value}};
 })();
 const MenuMusic=(()=>{
-  const level=.20;
+  const level=.34;
   let el=null,wanted=false,armed=false;
   function ensure(){
     if(typeof Audio==="undefined")return null;
-    if(!el){el=new Audio("audio/music/menu-theme.mp3?v=jedi1");el.loop=true;el.preload="auto";el.volume=0}
+    if(!el){el=new Audio("audio/music/menu-theme.mp3?v=peaceful1");el.loop=true;el.preload="auto";el.volume=0}
     return el;
   }
   function fade(to,ms,done){
@@ -72,18 +72,18 @@ const MenuMusic=(()=>{
     if(armed)return;armed=true;
     const go=()=>{
       armed=false;
-      document.removeEventListener("pointerdown",go);
+      document.removeEventListener("click",go,true);
       document.removeEventListener("keydown",go);
       attempt();
     };
-    document.addEventListener("pointerdown",go);
+    document.addEventListener("click",go,true);
     document.addEventListener("keydown",go);
   }
   function attempt(){
     if(!wanted)return;
     const player=ensure();
     if(!player)return;
-    player.play().then(()=>fade(level,1100)).catch(arm);
+    player.play().then(()=>{if(wanted&&!document.hidden)fade(level,450)}).catch(arm);
   }
   function start(){
     if(wanted)return;

@@ -89,3 +89,18 @@ test("relative motion reproduces absolute updates through direction changes and 
     assert.deepEqual(newView(packet),oldView(absolute(state)));
   }
 });
+
+test("a surviving troop flashes once on the guest even if the hit ended between snapshots",()=>{
+  const encode=encoder(),decode=decoder();
+  const e={id:4,x:0,y:0,rank:0,hp:20,maxHp:20};
+  const state={t:0,enemies:[e],fx:[]};
+  decode(encode(state));
+  e.lastHitAt=.01;e.hp=15;state.t=.2;
+  const packet=encode(state);
+  assert.deepEqual(packet.struck,[4]);
+  assert.equal(decode(packet).enemies[0].hit,.32-.2);
+  state.t=.4;
+  const next=encode(state);
+  assert.equal(next.struck,undefined);
+  assert.equal(decode(next).enemies[0].hit,0);
+});
