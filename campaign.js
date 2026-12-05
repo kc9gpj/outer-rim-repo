@@ -112,7 +112,8 @@ const Campaign=(()=>{
     account.ranks={};account.spent={};return write(bankKey,account);
   }
   const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666];
-  const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Defeat Vader on Mustafar or earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
+  const lukeKillGoal=100000;
+  const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Defeat Vader on Mustafar or earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
   const sectorHints=["","Reach level 20 on Tatooine","Reach level 40 on Hoth","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
@@ -121,7 +122,9 @@ const Campaign=(()=>{
   function grant(list,id){if(list.includes(id))return false;list.push(id);return true}
   function unlockHint(id,p){
     if(localBuild||p.journal.owned.includes(id)||bank().crew.includes(id))return "";
-    return p.journal.eligible.includes(id)?"Recruit · "+crewPrice(id)+" credits":pilotHints[id];
+    if(p.journal.eligible.includes(id))return "Recruit · "+crewPrice(id)+" credits";
+    if(id===1)return (p.journal.totals[0]||0).toLocaleString("en-US")+" / "+lukeKillGoal.toLocaleString("en-US")+" enemies defeated";
+    return pilotHints[id];
   }
   function crewPrice(id,account=bank()){return Math.round(pilotPrices[id]*(10+account.crew.length)/10)}
   function recruit(p,id){
@@ -203,7 +206,7 @@ const Campaign=(()=>{
     if(!j.vaultUnlocked&&(v.foundVault||Object.entries(v.gear||{}).filter(([k,n])=>Galaxy.evolvedWeapon(k,n)).length>=6)){j.vaultUnlocked=true;changed=true}
     if(j.collection.filter(k=>!k.startsWith("supply/")).length>=50)add(j.relics,10);
     if(j.relics.length===11)add(j.maps,13);
-    if(j.totals[0]>=100000)add(j.eligible,1);
+    if(j.totals[0]>=lukeKillGoal)add(j.eligible,1);
     if(v.gear?.pulse>=7)add(j.eligible,2);
     if(j.totals[1]>=1000)add(j.eligible,5);
     if(v.gear?.rockets>=4)add(j.eligible,7);

@@ -56,3 +56,13 @@ test('a stale four-counter mission preserves newer supply counters',()=>{
   a.record(current,'shared',0,{counts:[10,0,0,0,20,5]});a.saveProfile(current);
   assert.equal(a.profile().journal.totals[4],20);assert.equal(a.profile().journal.totals[5],5);
 });
+
+test("Luke's unlock shows saved campaign kills until he can be recruited",()=>{
+  const [a,b]=tabs(),p=a.profile();
+  assert.equal(a.unlockHint(1,p),"0 / 100,000 enemies defeated");
+  a.record(p,"first",0,evidence(99999));a.saveProfile(p);
+  const saved=b.profile();
+  assert.equal(b.unlockHint(1,saved),"99,999 / 100,000 enemies defeated");
+  b.record(saved,"second",0,evidence(1));
+  assert.equal(b.unlockHint(1,saved),"Recruit · 500 credits");
+});
