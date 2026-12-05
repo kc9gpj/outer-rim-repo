@@ -111,8 +111,8 @@ const Campaign=(()=>{
     for(const amount of Object.values(account.spent))account.credits+=amount;
     account.ranks={};account.spent={};return write(bankKey,account);
   }
-  const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000];
-  const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 skeletal infantry","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon"];
+  const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666];
+  const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
   const sectorHints=["","Reach level 20 on Tatooine","Reach level 40 on Hoth","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
@@ -157,7 +157,7 @@ const Campaign=(()=>{
   }
   function evidence(run){
     const pod=[run.rescue,run.secondRescue].find(c=>c?.state==="rescued"&&c.pilot===[14,null,9,null,12][run.world]);
-    return {singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.skeletonKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
+    return {singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
   }
   function record(p,id,world,v){
     if(!id||!v||!p.journal)return false;
@@ -191,6 +191,7 @@ const Campaign=(()=>{
     if(v.banished>=10)add(honors,"seal1");
     if(v.banished>=20)add(honors,"seal2");
     for(const kind of Object.keys(finds))if(finds[kind]>0)add(j.collection,"supply/"+kind);
+    if(world===5&&v.mara)add(j.eligible,19);
     if(world===11&&v.time>=900&&v.singleWeapon===true)add(j.eligible,18);
     const stage=[0,1,2,3,4,1,0][world];
     if(stage<4&&v.level>=[20,40,60,80][stage]){add(j.maps,stage+1);if(stage===0)add(j.maps,5)}
@@ -220,6 +221,8 @@ const Campaign=(()=>{
     if(journal)return !!Galaxy.worlds[id]&&(localBuild||journal.maps.includes(id)&&(id!==12||!journal.relics.includes(7)));
     return !!Galaxy.worlds[id]&&(localBuild||(id===6?wins.includes(0):id<=sector||routes.includes(id)));
   }
+  const profileBases=new WeakMap(),resetKey="outerrim.v2.progressReset";
+  function resetStamp(){try{return localStorage.getItem(resetKey)}catch{return null}}
   function profile(){
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
     const recruits=ids(data.recruits,4,Galaxy.pilots.length-1);
@@ -229,26 +232,63 @@ const Campaign=(()=>{
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
     const log=data.journal||freshJournal();
-    return {journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
+    const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
+    profileBases.set(result,{journal:JSON.parse(JSON.stringify(log)),ref:log,reset:resetStamp()});
+    return result;
+  }
+  function mergeJournal(local,previous,base){
+    const merged={...previous,...local};
+    for(const key of new Set([...Object.keys(previous),...Object.keys(local)]))if(Array.isArray(previous[key])||Array.isArray(local[key]))merged[key]=[...new Set([...(previous[key]||[]),...(local[key]||[])])];
+    merged.vaultUnlocked=!!(local.vaultUnlocked||previous.vaultUnlocked);
+    const missions={...previous.missions};
+    for(const [id,counts] of Object.entries(local.missions||{})){
+      const before=base?.missions?.[id]||[];
+      if(!missions[id]&&base&&!counts.some((n,i)=>n>(before[i]||0)))continue;
+      missions[id]=Array.from({length:Math.max(counts.length,missions[id]?.length||0)},(_,i)=>Math.max(counts[i]||0,missions[id]?.[i]||0));
+    }
+    merged.totals=Array.from({length:Math.max(local.totals.length,previous.totals.length)},(_,i)=>{
+      if(!base)return Math.max(local.totals[i]||0,previous.totals[i]||0);
+      let covered=0;
+      for(const [id,counts] of Object.entries(local.missions||{})){
+        const before=base.missions?.[id]?.[i]||0;
+        covered+=Math.min(Math.max(0,(counts[i]||0)-before),Math.max(0,(previous.missions?.[id]?.[i]||0)-before));
+      }
+      return (previous.totals[i]||0)+Math.max(0,(local.totals[i]||0)-(base.totals[i]||0)-covered);
+    });
+    for(const id of Object.keys(missions).slice(0,Math.max(0,Object.keys(missions).length-48)))delete missions[id];
+    merged.missions=missions;
+    return merged;
   }
   function saveProfile(p){
-    const prev=profile();p.sector=Math.max(p.sector,prev.sector);
-    for(const key of ["wins","recruits"])p[key]=[...new Set([...p[key],...prev[key]])];
-    if(p.routes||prev.routes)p.routes=[...new Set([...(p.routes||[]),...(prev.routes||[])])];
-    return write(profileKey,p);
+    const prev=profile(),base=profileBases.get(p),reset=resetStamp();
+    if(base&&base.reset!==reset){
+      for(const key of ["journal","sector","wins","recruits","routes","legacySidious"])p[key]=prev[key];
+    }else{
+      p.sector=Math.max(p.sector,prev.sector);
+      for(const key of ["wins","recruits","routes"])p[key]=[...new Set([...(p[key]||[]),...(prev[key]||[])])];
+      p.legacySidious=p.legacySidious||prev.legacySidious;
+      p.journal=mergeJournal(p.journal,prev.journal,base&&base.ref!==p.journal?prev.journal:base?.journal);
+    }
+    if(!write(profileKey,p))return false;
+    profileBases.set(p,{journal:JSON.parse(JSON.stringify(p.journal)),ref:p.journal,reset});
+    return true;
   }
   function progress(){
     const {sector,routes,recruits,wins,legacySidious,journal}=profile();
     return {journal,sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
   }
-  function clearProgress(){
+  function clearProgress(reset=newStamp()){
     const {publicGame,fast,music,sound}=profile();
     localStorage.setItem(profileKey,JSON.stringify({publicGame,fast,music,sound}));
     localStorage.removeItem(bankKey);localStorage.removeItem(missionKey);
+    localStorage.setItem(resetKey,reset);
     for(let i=localStorage.length-1;i>=0;i--){
       const key=localStorage.key(i);
       if(key?.startsWith(timePrefix))localStorage.removeItem(key);
     }
+  }
+  function freshProgress(){
+    return {journal:freshJournal(),sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}}};
   }
   function restoreProgress(data){
     if(!data?.journal||!Array.isArray(data.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
@@ -327,5 +367,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {merchantOpen,merchantWeapon,shopCap,progress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {merchantOpen,merchantWeapon,shopCap,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();

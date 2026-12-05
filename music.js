@@ -1,7 +1,8 @@
 const SectorMusic=(()=>{
   const tracks=["tatooine-ep1","hoth-full","endor-full","geonosis-full","mustafar-full","death-star-detention","naboo-invasion","theed-duel-of-the-fates"];
+  const loudness=[-17.4,-16.3,-16.4,-16.7,-15.8,-16.2,-18.7,-16.6];
   const players=[];
-  const level=.4;
+  const level=index=>10**((-25-loudness[index])/20);
   let current=-1,lastTry=0;
 
   function ensure(index){
@@ -39,20 +40,20 @@ const SectorMusic=(()=>{
       const next=ensure(world);
       next.volume=0;
       next.play().catch(()=>{});
-      fade(next,level,900);
+      fade(next,level(world),900);
       if(previous)fade(previous,0,650,()=>{previous.pause();previous.currentTime=0});
       return;
     }
     const el=players[current];
     if(el.paused){
       const now=performance.now();
-      if(now-lastTry>1200){lastTry=now;el.play().catch(()=>{});fade(el,level,500)}
+      if(now-lastTry>1200){lastTry=now;el.play().catch(()=>{});fade(el,level(current),500)}
     }
   }
   return {update,stop,pause,setMuted(value){for(const el of players)if(el)el.muted=value}};
 })();
 const MenuMusic=(()=>{
-  const level=.34;
+  const level=10**((-31+23.4)/20);
   let el=null,wanted=false,armed=false;
   function ensure(){
     if(typeof Audio==="undefined")return null;

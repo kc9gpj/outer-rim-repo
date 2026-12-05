@@ -78,8 +78,8 @@ const Coop=(()=>{
       mate.nextEvidence=run.t+5;
       const personal=Campaign.evidence(mate);
       personal.counts[0]=run.kills;
-      personal.counts[2]=run.skeletonKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
-      share.evidence={...personal,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
+      personal.counts[2]=run.trooperKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
+      share.evidence={...personal,mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
     }
     share.won=run.mode==="won";
     share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
@@ -252,7 +252,7 @@ const Coop=(()=>{
     run.updateCoopRevival();
     if(run.level!==lastLevel&&mate.mode!=="choice"){lastLevel=run.level;mate.level=run.level;if(mate.survivor)mate.refreshStats();if(!mate.downed)mate.roll();round++}
   }
-  const blocked=()=>!!mate&&(mate.mode==="choice"||!!mate.chestReveals?.length);
+  const blocked=()=>guest?waiting:!!mate&&(mate.mode==="choice"||!!mate.chestReveals?.length);
   function other(){
     const a=guest?partner:mate;
     return a||null;
@@ -352,7 +352,12 @@ const Coop=(()=>{
     run.t=visualTime;receivedAt=now;
     const id=[run.mode,run.level,run.cards.join(),JSON.stringify(run.chestReveals),round].join("/");
     if(ui!==id){ui=id;screen=""}
-    if(sound&&audio&&!showingChest())for(const ev of msg.events)CombatAudio.play(audio,ev,run);
+    setSeismicQuiet(run.fields.some(f=>f.k==="seismic"&&!f.sounded));
+    if(sound&&audio&&!showingChest()){
+      for(const ev of msg.events)run.events.add(ev);
+      for(const ev of run.events)CombatAudio.play(audio,ev,run);
+      run.events.clear();
+    }
     status(run.downed?"Operative down · spectating wingmate":run.reviveChest?"Recover the revive chest":msg.wait?"Waiting for host…":"Co-op · P2 "+pilots[pilot].name);
     hud();dialog();
   }

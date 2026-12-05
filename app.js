@@ -20,7 +20,7 @@ const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
 function pilotCue(id){
   unlockAudio();
-  menuCue(({14:"hanReady",15:"obiReady",16:"rexReady",17:"jarJarReady"})[id]);
+  menuCue(({14:"hanReady",15:"obiReady",16:"kyleReady",19:"maraReady",17:"jarJarReady"})[id]);
 }
 function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});CombatAudio.loadLightning(audio)}catch{}}
 function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}
@@ -139,7 +139,7 @@ $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
 const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13];
-const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18];
+const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19];
 function select(){
   showPlayTime();shop();
   $("fast-mode").checked=profile.fast;
@@ -683,14 +683,17 @@ function resize(){
 window.addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
 window.visualViewport?.addEventListener("scroll",resize);
-function restorePhone(){resize();phoneLandscape()}
+function resumeMissionAudio(){
+  if(run&&sound&&!document.hidden&&audio&&(audio.state==="suspended"||audio.state==="interrupted"))audio.resume().catch(()=>{});
+}
+function restorePhone(){resize();phoneLandscape();resumeMissionAudio()}
 window.addEventListener("focus",restorePhone);
 window.addEventListener("pageshow",restorePhone);
 document.addEventListener("fullscreenchange",restorePhone);
 document.addEventListener("webkitfullscreenchange",restorePhone);
 window.screen?.orientation?.addEventListener("change",resize);
 document.addEventListener("pointerup",phoneLandscape);
-document.addEventListener("pointerdown",()=>document.body.classList.remove("pad-nav"));
+document.addEventListener("pointerdown",()=>{document.body.classList.remove("pad-nav");resumeMissionAudio()});
 document.addEventListener("keydown",phoneLandscape);
 resize();
 function ground(g,W,H,ox,oy,s){
@@ -763,7 +766,7 @@ function drawMinimap(){
     g.font="bold 14px monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(symbol,x,y);
   }
   for(const c of run.lightSources||[])if(c.hp>0&&Math.hypot(c.x-run.x,c.y-run.y)<=range*1.5)pin(c,"#ffd178","□");
-  for(const d of run.drops)if(d.v<=0)pin(d,d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":d.kind==="bacta"?"+":"◆");
+  for(const d of run.drops)if(d.v<=0)pin(d,d.maraKey||d.kind==="codeCylinder"?"#83dcff":d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":d.kind==="bacta"?"+":"◆");
   if(world===6||!run.survivor&&!run.landmark.claimed)pin(Galaxy.landmarks[Galaxy.sectorTheme(run.world)],"#83cafa","◇");
   if(run.courier)pin(run.courier,"#ffce70","◆");
   if(run.reviveChest)pin(run.reviveChest,"#83ffc3","+");
@@ -829,6 +832,9 @@ function draw(){
       g.save();g.translate(d.x,y);g.scale(16*Galaxy.spritePixel/18,Galaxy.spritePixel);g.translate(-d.x,-y);
       g.fillStyle="#15342f";g.fillRect(d.x-8,y-7,16,14);g.strokeStyle="#91ffba";g.lineWidth=2;g.strokeRect(d.x-8,y-7,16,14);
       g.fillStyle="#d8ffe5";g.fillRect(d.x-2,y-5,4,10);g.fillRect(d.x-5,y-2,10,4);g.restore();
+    }else if(d.kind==="codeCylinder"){
+      g.fillStyle="#bacada";g.fillRect(d.x-3,d.y-8,6,16);g.fillStyle="#83dcff";g.fillRect(d.x-4,d.y-7,8,3);
+      g.textAlign="center";g.font="bold 11px monospace";g.fillText("Code cylinder",d.x,d.y-13);
     }else if(d.kind==="relic"){
       Art.poly(g,"#e9cf83",[d.x,d.y-11,d.x+10,d.y,d.x,d.y+11,d.x-10,d.y]);
       g.fillStyle="#fcebc4";g.textAlign="center";g.font="bold 11px monospace";g.fillText(Galaxy.relicNames[d.relic],d.x,d.y-17);
@@ -837,7 +843,7 @@ function draw(){
       g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 16px monospace";if(Galaxy.sheet(d.id)?.[0].isSpecialOnly){
         const [color,path]=powerGlyphs[d.id];g.save();g.translate(d.x-10,d.y-10);g.scale(.85,.85);g.strokeStyle=color;g.lineWidth=2;g.stroke(new Path2D(path));g.restore();
       }else g.fillText("+",d.x,d.y+5);
-      g.font="bold 11px monospace";g.fillText(gear[d.id][0],d.x,d.y-15);
+      g.font="bold 11px monospace";g.fillText((d.maraKey?"Cipher · ":"")+gear[d.id][0],d.x,d.y-15);
     }else if(d.kind&&d.kind!=="xp"){TerrainArt.pickup(g,d)}else{
       const bright=d.v>2?"#dc9fff":d.v>1?"#8fd9ff":"#57f4ee";
       const y=d.y+(reducedMotion?0:Math.sin(run.t*4+d.x*.13)*1.5);
@@ -1199,6 +1205,22 @@ function setSeismicQuiet(quiet){
   seismicQuiet=quiet;
   CombatAudio.setQuiet(quiet);SectorMusic.setMuted(quiet);MenuMusic.setMuted(quiet);
 }
+function lightningVolume(effects){
+  let level=0;
+  for(const f of effects){
+    if(f.life<=0)continue;
+    if(f.k==="lightning")return 1;
+    if(f.k==="reckoningBolt")level=.35;
+  }
+  return level;
+}
+function updateMissionAudio(){
+  setSeismicQuiet(run.fields.some(f=>f.k==="seismic"&&!f.sounded));
+  const playing=sound&&!document.hidden&&run.mode==="play"&&!showingChest()&&!Coop.blocked();
+  const lightningLevel=playing?Math.max(lightningVolume(run.fx),run.wingmate?lightningVolume(run.wingmate.fx):0):0;
+  CombatAudio.syncLightning(audio,lightningLevel);
+  SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
+}
 function frame(now){
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.12,elapsed);previous=now;
   let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
@@ -1245,7 +1267,7 @@ function frame(now){
     previousPadButtons=held;previousPadDirection=dir;
   }else{previousPadButtons=[];previousPadDirection=0}
   if(Coop.guest&&run){
-    Coop.guestInput(now,pad,dt);draw();requestAnimationFrame(frame);return;
+    Coop.guestInput(now,pad,dt);updateMissionAudio();draw();requestAnimationFrame(frame);return;
   }
   if(run){
     if((!document.hidden||Coop.other())&&run.mode==="play"&&!showingChest()&&!Coop.blocked()){
@@ -1264,16 +1286,7 @@ function frame(now){
       carry=0;
       if(run.mode==="won")run.fx=run.fx.filter(f=>f.k!=="rupture"||(f.life-=dt)>0);
     }
-    setSeismicQuiet(run.fields.some(f=>f.k==="seismic"&&!f.sounded));
-    let lightningLevel=0;
-    if(sound&&!document.hidden&&run.mode==="play"&&!showingChest()){
-      for(const f of run.fx){
-        if(f.k==="lightning"){lightningLevel=1;break}
-        if(f.k==="reckoningBolt")lightningLevel=.35;
-      }
-    }
-    CombatAudio.syncLightning(audio,lightningLevel);
-    SectorMusic.update(audio,sound&&profile.music&&!testing&&!seismicQuiet&&!document.hidden&&run.mode==="play"&&!showingChest()?run.world:null,run.boss);
+    updateMissionAudio();
     if(sound&&audio&&!showingChest())for(const event of run.events){
       if((event==="pickup"||event==="meter")&&run.events.has("level"))continue;
       CombatAudio.play(audio,event,run);

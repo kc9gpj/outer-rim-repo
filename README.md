@@ -12,15 +12,16 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | --- | --- |
 | **Saber sweep → Shatterpoint**<br>![Saber sweep → Shatterpoint](media/guide/saber.gif) | **Saber throw → Returning Star**<br>![Saber throw → Returning Star](media/guide/throw.gif) |
 | **Force pulse → Force Maelstrom**<br>![Force pulse → Force Maelstrom](media/guide/pulse.gif) | **E-11 blaster → Heavy Repeater**<br>![E-11 blaster → Heavy Repeater](media/guide/bolt.gif) |
-| **Fulcrum Blades → Fulcrum Reversal**<br>![Fulcrum Blades → Fulcrum Reversal](media/guide/twins.gif) | **Incendiary Grenade → Firestorm**<br>![Incendiary Grenade → Firestorm](media/guide/remote.gif) |
+| **Shoto Throw → Shoto Flurry**<br>![Shoto Throw → Shoto Flurry](media/guide/twins.gif) | **Incendiary Grenade → Firestorm**<br>![Incendiary Grenade → Firestorm](media/guide/remote.gif) |
 | **Wookiee bowcaster → Siege Bowcaster**<br>![Wookiee bowcaster → Siege Bowcaster](media/guide/caster.gif) | **Wrist Rockets → Bounty Barrage**<br>![Wrist Rockets → Bounty Barrage](media/guide/rockets.gif) |
 | **Voltaic Orbit → Crimson Cyclone**<br>![Voltaic Orbit → Crimson Cyclone](media/guide/choke.gif) | **Force Push → Force Repulse**<br>![Force Push → Force Repulse](media/guide/fault.gif) |
 | **Force Lightning → Emperor’s Wrath**<br>![Force Lightning → Emperor’s Wrath](media/guide/lightning.gif) | **Saber Rotors → Four-Armed Onslaught**<br>![Saber Rotors → Four-Armed Onslaught](media/guide/rotors.gif) |
 | **Divided Blades → Reckoning**<br>![Divided Blades → Reckoning](media/guide/sundering.gif) | **Saberstaff → Duel of the Fates**<br>![Saberstaff → Duel of the Fates](media/guide/staff.gif) |
 | **DL-44 Blaster → Crossfire**<br>![DL-44 Blaster → Crossfire](media/guide/dl44.gif) | **Hold-out Blaster → Crossfire**<br>![Hold-out Blaster → Crossfire](media/guide/holdout.gif) |
-| **Jedi Mind Trick → Force Harmony**<br>![Jedi Mind Trick → Force Harmony](media/guide/mind.gif) | **Ricochet Disc → Shrapnel Disc**<br>![Ricochet Disc → Shrapnel Disc](media/guide/disc.gif) |
+| **Jedi Mind Trick → Force Harmony**<br>![Jedi Mind Trick → Force Harmony](media/guide/mind.gif) | **FC-1 Flechette Launcher → Shrapnel Barrage**<br>![FC-1 Flechette Launcher → Shrapnel Barrage](media/guide/disc.gif) |
 | **Gungan Booma**<br>![Gungan Booma](media/guide/booma.gif) | **Gold Squadron Beacon → Rebel Air Wing**<br>![Gold Squadron Beacon → Rebel Air Wing](media/guide/goldWing.gif) |
 | **Red Squadron Beacon → Rebel Air Wing**<br>![Red Squadron Beacon → Rebel Air Wing](media/guide/redWing.gif) | **Kamino Saberdarts → Flechette Salvo → Plasma Salvo**<br>![Kamino Saberdarts → Flechette Salvo → Plasma Salvo](media/guide/darts.gif) |
+| **Emperor’s Hand**<br>![Emperor’s Hand](media/guide/handBlades.gif) | |
 
 </details>
 
@@ -32,7 +33,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | <img src="media/guide/operatives/luke-skywalker.webp" width="48" height="48" alt=""> Luke Skywalker | Krochi | Saber throw | Cross | 100 | Sabacc charm |
 | <img src="media/guide/operatives/yoda.webp" width="48" height="48" alt=""> Yoda | Poe | Force pulse | Garlic | 70 | Bacta pump |
 | <img src="media/guide/operatives/stormtrooper.webp" width="48" height="48" alt=""> Stormtrooper | Imelda | E-11 blaster | Magic Wand | 100 | Energy cell |
-| <img src="media/guide/operatives/ahsoka-tano.webp" width="48" height="48" alt=""> Ahsoka Tano | Gennaro | Fulcrum Blades | Knife | 120 | Galven accelerator |
+| <img src="media/guide/operatives/ahsoka-tano.webp" width="48" height="48" alt=""> Ahsoka Tano | Gennaro | Shoto Throw | Knife | 120 | Galven accelerator |
 | <img src="media/guide/operatives/leia-organa.webp" width="48" height="48" alt=""> Leia Organa | Clerici | Incendiary Grenade | Santa Water | 150 | Tractor coil |
 | <img src="media/guide/operatives/chewbacca.webp" width="48" height="48" alt=""> Chewbacca | Pasqualina | Wookiee bowcaster | Runetracer | 100 | Beskar weave |
 | <img src="media/guide/operatives/boba-fett.webp" width="48" height="48" alt=""> Boba Fett | Arca | Wrist Rockets | Fire Wand | 100 | Focus lens |
@@ -44,9 +45,10 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | <img src="media/guide/operatives/darth-maul.webp" width="48" height="48" alt=""> Darth Maul | Concetta | Saberstaff | Shadow Pinion | 100 | Repulsor boots |
 | <img src="media/guide/operatives/han-solo.webp" width="48" height="48" alt=""> Han Solo | Pugnala | DL-44 and Hold-out Blaster | Phiera Der Tuphello and Eight the Sparrow | 100 | Both blasters VIII and Rescue beacon |
 | <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
-| <img src="media/guide/operatives/captain-rex.webp" width="48" height="48" alt=""> Captain Rex | Mortaccio | Ricochet Disc | Bone | 100 | Beskar weave |
+| <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Mortaccio | FC-1 Flechette Launcher | Bone | 100 | Beskar weave |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
 | <img src="media/guide/operatives/jar-jar-binks.webp" width="48" height="48" alt=""> Jar Jar Binks | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
+| <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Boon Marrabbio | Emperor’s Hand | Thousand Edge | 120 | Starts evolved |
 
 </details>
 
@@ -101,7 +103,8 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/anakin-skywalker.webp" width="48" height="48" alt=""> Anakin Skywalker | Open the rescue pod on Mustafar |
 | <img src="media/guide/operatives/darth-maul.webp" width="48" height="48" alt=""> Darth Maul | Defeat him in Naboo’s eastern generator |
 | <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Survive 20 mission minutes with at least 10% Curse |
-| <img src="media/guide/operatives/captain-rex.webp" width="48" height="48" alt=""> Captain Rex | Defeat 3,000 skeletal infantry |
+| <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Defeat 3,000 Imperial troopers |
+| <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Collect both cyan-marked upgrades on the Death Star, follow three code cylinders, then defeat Mara. Base price 666 credits |
 | <img src="media/guide/operatives/jar-jar-binks.webp" width="48" height="48" alt=""> Jar Jar Binks | Defeat 3,000 horned sentries |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
@@ -126,7 +129,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | --- | --- |
 | Find a sector purge, tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
 | Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
-| Defeat 5,000 enemies / 3,000 skeletal infantry / 3,000 horned sentries | Force Lightning / Rex’s disc / Jar Jar’s booma |
+| Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 horned sentries | Force Lightning / Kyle’s FC-1 / Jar Jar’s booma |
 | Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Mind Trick |
 | Reach operative level 5 / 10 | Repulsor Boots / Jedi Archives |
 | Hold six different weapons | Energy Cell |
@@ -143,9 +146,9 @@ Find the Salvage Contract on the ground to add it to drafts. Hold six evolved we
 
 <details><summary>Shop and relics</summary>
 
-Max the Sith Vault for Jedi Mastery. Reach level 80 with Rex or Jar Jar Binks for redraw ranks. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
+Max the Sith Vault for Jedi Mastery. Reach level 80 with Kyle or Jar Jar Binks for redraw ranks. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
 
-Near spawn on Kamino, pause to buy Rex’s disc or Jar Jar’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
+Near spawn on Kamino, pause to buy Kyle’s FC-1 or Jar Jar’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
 
 | Outer Rim upgrade | Vampire Survivors counterpart | Mission ranks | Shop ranks | First purchase (CR) |
 | --- | --- | ---: | ---: | ---: |

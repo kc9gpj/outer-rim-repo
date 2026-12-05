@@ -64,7 +64,8 @@
         for(const side of ["local","remote"])$("cloud-"+side).onclick=()=>{rememberCloud(side);choice={uid,rev,value:local,side};schedule()};
         return;
       }
-      const data=profileSide==="remote"?remote.data:local;
+      let data=profileSide==="remote"?remote.data:local;
+      if(profileSide==="remote"&&remote.reset&&!JSON.parse(data).journal)data=JSON.stringify(Campaign.freshProgress());
       const paid=JSON.parse(data).bank.paid;
       const own=current&&!Object.hasOwn(paid,current.state.missionId)?current:null;
       const theirs=other&&!Object.hasOwn(paid,other.id)?other:null;
@@ -125,14 +126,13 @@
       const reset=crypto.randomUUID?.()||Date.now()+"."+Math.random();
       if(account){
         if(!navigator.onLine)throw Error("offline");
-        const data=JSON.stringify({sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}}});
+        const data=JSON.stringify(Campaign.freshProgress());
         const result=await cloud.dbSdk.runTransaction(cloud.ref("profilesV2/"+account.uid),old=>
           cloud.auth.currentUser?.uid===account.uid?{revision:(old?.revision||0)+1,reset,data}:undefined,{applyLocally:false});
         if(!result.committed)throw Error("reset canceled");
         localStorage.setItem(key,JSON.stringify({uid:account.uid,revision:result.snapshot.val().revision,reset,data,mission:""}));
       }else localStorage.removeItem(key);
-      Campaign.clearProgress();
-      localStorage.setItem(resetKey,reset);
+      Campaign.clearProgress(reset);
       reloadAfterReset();
     }catch{status.textContent="Could not finish clearing progress. Check your connection and try again."}
     finally{resetting=false;menu.inert=false}

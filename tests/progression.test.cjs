@@ -1278,3 +1278,34 @@ test("a new campaign ignores all previous browser save keys",()=>{
   assert.equal(c.missionSave(),null);
   assert.equal(c.playTime(0),0);
 });
+
+test("Death Star cipher pickups survive a checkpoint and unlock Mara after her defeat",()=>{
+  const fs=require("node:fs"),vm=require("node:vm"),G=require("../engine.js"),storage=new Map();
+  const campaign=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
+    Galaxy:G,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+  });
+  let run=new G.Survivor(16,5,()=>.5);
+  run.seedFieldUpgrades();
+  const collect=drop=>{assert.ok(drop);run.x=drop.x;run.y=drop.y;run.step(.016,0,0);assert.ok(!run.drops.includes(drop))};
+  collect(run.drops.find(d=>d.maraKey));
+  assert.ok(!run.drops.some(d=>d.kind==="codeCylinder"));
+  assert.ok(campaign.checkpoint(run));run=campaign.restore();assert.ok(run);
+  collect(run.drops.find(d=>d.maraKey));
+  for(let i=0;i<3;i++)collect(run.drops.find(d=>d.kind==="codeCylinder"));
+  run.step(.016,0,0);
+  const mara=run.enemies.find(e=>e.mara);assert.ok(mara);assert.equal(mara.pathAngle,undefined);
+  const profile=campaign.profile();
+  campaign.record(profile,"hunt",5,campaign.evidence(run));assert.ok(!profile.journal.eligible.includes(19));
+  run.damage(mara,mara.hp,0,0,"disc");
+  campaign.record(profile,"hunt",5,campaign.evidence(run));assert.ok(profile.journal.eligible.includes(19));
+  assert.equal(campaign.crewPrice(19),666);assert.equal(G.starter(19),"handBlades");
+  const operative=new G.Survivor(19,5);operative.attack({id:"handBlades",i:0,count:6});
+  assert.ok(operative.shots[0].vx<0);assert.equal(operative.shots[0].pierce,3);
+});
+
+test("Kyle counts Imperial trooper species independently of the wave template",()=>{
+  const run=new (require("../engine.js").Survivor)(16,5);
+  for(const species of ["womp rat","snowtrooper","stormtrooper","scout trooper"])
+    run.rewardKill({refID:"SKELETON",species,x:0,y:0,gemXP:0});
+  assert.equal(run.trooperKills,3);
+});

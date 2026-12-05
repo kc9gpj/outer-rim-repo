@@ -3,7 +3,7 @@ function createSurvivorRules(Galaxy,data){
   const {equipment,weaponIDs,passiveIDs}=data;
   const byPassive=Object.fromEntries(Object.entries(passiveIDs).map(([id,key])=>[key,id]));
   const byWeapon=Object.fromEntries(Object.entries(weaponIDs).map(([id,key])=>[key,id]));
-  function evolvedWeapon(id,rank){return !!weaponIDs[id]&&(rank===9||id==="flechettes"||id==="plasmaDarts")}
+  function evolvedWeapon(id,rank){return !!weaponIDs[id]&&(rank===9||id==="flechettes"||id==="plasmaDarts"||id==="handBlades")}
   function starter(pilot){return byWeapon[data.characters[data.pilotIDs[pilot]][0].startingWeapon]}
   const startingDraft=["saber","bolt","twins","rotors","choke","remote","lens","plating"];
   const slotCount=6,worldUnits=baseSpeed/.825;
@@ -19,7 +19,7 @@ function createSurvivorRules(Galaxy,data){
   const equipmentText={
     darts:"Fire three Kamino saberdarts at random foes.",flechettes:"Fire longer, piercing flechette salvos.",plasmaDarts:"Salvos leave burning plasma at the end of their flight.",
     dl44:"Red blaster bolts cross four diagonals.",holdout:"Blue bolts fire through the gaps in Han’s spread.",
-    mind:"Clear the screen. Luck and ranks help preserve XP.",disc:"Bounce a cutting disc between enemies.",
+    mind:"Clear the screen. Luck and ranks help preserve XP.",disc:"Bounce a flechette canister between enemies.",handBlades:"Throw six violet blades in rapid succession.",
     booma:"Lob a bouncing plasma ball with a chance to detonate.",goldWing:"Bombard a clockwise target zone.",redWing:"Bombard a counterclockwise target zone.",
     saber:"Slash horizontally. A second strike covers the opposite side.",throw:"Throw a lightsaber at the nearest foe. It sweeps back through the pack.",
     pulse:"A close Force aura damages enemies around you.",bolt:"Fire at the nearest enemy.",twins:"Throw white blade strikes in the direction of travel.",
@@ -250,6 +250,7 @@ function createSurvivorRules(Galaxy,data){
     get sustain(){return this.stats.duration}
     slotCount(weapon){return Object.keys(this.gear).filter(k=>!!weaponIDs[k]===weapon&&!this.fieldBonuses.includes(k)).length}
     canUpgrade(k){
+      if(k==="handBlades")return false;
       if(!this.gear[k]&&["darts","flechettes","plasmaDarts"].includes(k)&&["darts","flechettes","plasmaDarts"].some(id=>this.gear[id]))return false;
       if(!this.training&&!this.gear[k]){
         if(sheet(k)?.[0].isSpecialOnly)return false;
@@ -352,6 +353,10 @@ function createSurvivorRules(Galaxy,data){
     }
     chest(miniboss,elite){
       const id=(elite||this.pilot===18)&&Object.keys(this.gear).find(k=>weaponIDs[k]&&sheet(k)[0].evoInto&&this.gear[k]===sheet(k).length&&!this.banned.has(k)&&recipe(k).every(p=>p==="saber"?this.gear.saber===9:weaponIDs[p]?this.gear[p]===sheet(p).length:this.gear[p]));
+      if(id){
+        const signature=this.pilot===12&&id==="sundering"?"anakinReckoning":this.pilot===10&&id==="lightning"?"quote:unlimited":null;
+        this.pendingEvolutionVoice=signature||this.pendingEvolutionVoice||"quote:power";
+      }
       if(id==="darts"||id==="flechettes"){
         const next=byWeapon[sheet(id)[0].evoInto];delete this.gear[id];this.gear[next]=1;
         this.notice=Galaxy.gear[next][0]+" evolved";return next;
@@ -369,7 +374,29 @@ function createSurvivorRules(Galaxy,data){
       const pod={0:[14,5300,-3900],2:[9,-4300,3700],4:[12,2100,-4700]}[this.world];
       if(pod&&!recruits.includes(pod[0]))this.rescue={pilot:pod[0],x:pod[1],y:pod[2],state:"hidden"};
     }
-    updateLandmark(){}
+    advanceMaraTrail(drop){
+      if(this.world!==5||this.maraDefeated)return;
+      if(drop.maraKey){
+        this.maraKeys??=[];
+        if(!this.maraKeys.includes(drop.id))this.maraKeys.push(drop.id);
+        if(this.maraKeys.length<2){this.notice="Imperial cipher 1/2 · recover the other marked upgrade";this.messageUntil=this.t+5;return}
+      }
+      const step=this.maraStep||0;
+      if(step<3){
+        const site=this.openGround({x:drop.x+420,y:drop.y},12);
+        this.drops.push({...site,kind:"codeCylinder",v:0});
+        this.notice="Follow the stolen code cylinders";this.messageUntil=this.t+5;
+      }else this.maraSite=this.openGround({x:drop.x+120,y:drop.y},16);
+      this.maraStep=step+1;
+    }
+    updateLandmark(){
+      if(!this.maraSite)return;
+      const e=this.spawnUnit("SKETAMARI",true,0,this.maraSite);
+      if(!e)return;
+      delete e.pathAngle;
+      Object.assign(e,{species:"Mara Jade",mara:true,remainingLives:1,hp:900,maxHp:900,contact:18,speed:58,firePeriod:2});
+      this.maraSite=null;this.notice="Mara Jade intercepted";this.messageUntil=this.t+4;
+    }
     placeRelic(id,x,y){
       if(this.knownRelics?.includes(id)||this.foundRelics?.includes(id)||this.drops.some(d=>d.kind==="relic"&&d.relic===id))return;
       const pos=this.openGround({x,y},14);
@@ -390,6 +417,11 @@ function createSurvivorRules(Galaxy,data){
         const drop={kind,id,x,y,v:key==="GEM"?5:0,coinValue:key==="COINBAG1"?10:1};
         this.openGround(drop,12);
         this.drops.push(drop);
+      }
+      if(this.world===5){
+        for(const [id,x] of [["cell",-1100],["archive",1100]]){
+          this.drops.push({...this.openGround({x,y:0},12),id,kind:"fieldUpgrade",maraKey:true,v:0});
+        }
       }
       const sites={1:[[0,-1900,0]],5:[[0,-1900,0]],2:[[1,900,-1400],[2,0,2400]],3:[[3,0,2300],[4,0,-2400]],8:[[5,2100,-1400]],12:[[7,2400,0]]};
       for(const [id,x,y] of sites[this.world]||[])this.placeRelic(id,x,y);
@@ -425,12 +457,19 @@ function createSurvivorRules(Galaxy,data){
       if(id==="ration")this.foundStoneMask=true;
       this.refreshStats();
     }
-    nearbySupplySite(heading,range){
-      let best={x:this.x,y:this.y},furthest=0;
+    revivalSite(survivor,angle,distance){
+      if(this.world===11||this.world===13)return this.nearbySupplySite(angle,this.tileSize*12,survivor);
+      const horizontal=this.world===12||this.stage.axis==="HORIZONTAL",vertical=this.stage.axis==="VERTICAL";
+      const dx=horizontal?Math.sign(Math.cos(angle))||1:vertical?0:Math.cos(angle);
+      const dy=horizontal?0:vertical?Math.sign(Math.sin(angle))||1:Math.sin(angle);
+      return this.openGround({x:survivor.x+dx*distance,y:survivor.y+dy*distance},18);
+    }
+    nearbySupplySite(heading,range,origin=this){
+      let best={x:origin.x,y:origin.y},furthest=0;
       for(let i=0;i<16;i++){
         const angle=heading+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8;
         for(let distance=12;distance<=range;distance+=12){
-          const pos={x:this.x+Math.cos(angle)*distance,y:this.y+Math.sin(angle)*distance};
+          const pos={x:origin.x+Math.cos(angle)*distance,y:origin.y+Math.sin(angle)*distance};
           if(this.resolveTerrain(pos,this.playerRadius))break;
           if(distance>furthest){best=pos;furthest=distance}
           if(distance+12>range)return pos;
@@ -504,8 +543,17 @@ function createSurvivorRules(Galaxy,data){
       }
       this.events.add("supply");
     }
-    rewardKill(e){
-      if(e.refID==="SKELETON")this.skeletonKills=(this.skeletonKills||0)+1;
+    rewardKill(e,weapon,owner){
+      if(e.prize&&(e.remainingLives||1)===1){
+        this.events.add("minibossDefeated");
+        const pilot=owner&&owner===this.wingmate?.scoreOwner?this.wingmate.pilot:this.pilot;
+        if(pilot===6&&weapon==="caster")this.events.add("chewieRoar");
+        if(pilot===11&&weapon==="rotors")this.events.add("grievousCough");
+        if(pilot===3&&!this.enemies.some(other=>other.prize&&other.hp>0))this.events.add("areaSecure");
+        if(weapon==="remote"||weapon==="rockets")this.events.add("quote:wilhelm");
+      }
+      if(/trooper$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
+      if(e.mara){this.maraDefeated=true;this.notice="Mara Jade can now be recruited";this.messageUntil=this.t+6;this.events.add("level")}
       if(e.refID==="BUER")this.buerKills=(this.buerKills||0)+1;
       if(e.unlockHyper)this.hyperEarned=true;
       if(e.eclipse){this.eclipseCleared=true;this.mode="won";this.notice="The Ilum passage is open";this.messageUntil=this.t+6}
@@ -823,6 +871,9 @@ function createSurvivorRules(Galaxy,data){
       return equipmentText[id]+" "+Number((w.interval/1000).toFixed(2))+" s cooldown · "+w.amount+" per attack.";
     }
     advanceWeapons(dt){
+      if(this.pendingEvolutionVoice&&!this.chestReveals?.length){
+        this.events.add(this.pendingEvolutionVoice);this.pendingEvolutionVoice=null;
+      }
       if(this.gear.sundering){
         if(this.walking){this.bladeTravel=(this.bladeTravel||0)+baseSpeed*this.stats.moveSpeed*dt;this.bladeStop=0}
         else if((this.bladeStop=(this.bladeStop||0)+dt)>.5)this.bladeTravel=0;
@@ -880,7 +931,7 @@ function createSurvivorRules(Galaxy,data){
           }
           s.x+=s.vx*dt;s.y+=s.vy*dt;
           const bounces=["caster","disc","booma"].includes(s.id);
-          if(bounces||s.id==="bolt"||s.id==="twins"||s.id==="rockets"&&!s.evolved){
+          if(bounces||s.id==="bolt"||s.id==="handBlades"||s.id==="twins"||s.id==="rockets"&&!s.evolved){
             const wall=this.shotWall(fromX,fromY,s.x-fromX,s.y-fromY);
             if(wall){
               s.x=fromX+(s.x-fromX)*wall.t;s.y=fromY+(s.y-fromY)*wall.t;
@@ -1040,7 +1091,7 @@ function createSurvivorRules(Galaxy,data){
       if(!i)this.events.add(evolved?"airWing":id==="goldWing"?"goldStrike":"redStrike");
     }
     attack({id,i,count}){
-      const w=this.weaponStats(id),evolved=this.gear[id]===9;
+      const w=this.weaponStats(id),evolved=this.gear[id]===9||id==="handBlades";
       const limit=w.poolLimit*2;
       const pool=id==="remote"?this.fields:id==="fault"?this.zones:this.shots;
       if(pool?.length>=limit){
@@ -1084,7 +1135,7 @@ function createSurvivorRules(Galaxy,data){
         for(let j=0;j<beams;j++)this.zones.push({id,beam:true,evolved:true,angle:j*tau/beams,r:9*area,reach,damage:power,until:this.t+1,interval:w.hitBoxDelay/1000,tick:this.t});
         this.events.add("crossfireVolley");return;
       }
-      const sound={darts:"holdoutShot",flechettes:"hanBlaster",plasmaDarts:"crossfireVolley",dl44:"hanBlaster",holdout:"holdoutShot",disc:"discThrow",booma:"playerBoomaLaunch",saber:"saber",staff:"staff",sundering:"sundering",throw:"saberFlight",pulse:"pulse",choke:evolved?"crimsonCyclone":"voltaicOrbit",fault:"forcePush",rotors:"rotorSweep",lightning:"arc",bolt:"bolt",twins:"fulcrumCut",caster:"caster",rockets:"rocketLaunch",remote:"grenadeToss"}[id];
+      const sound={darts:"holdoutShot",flechettes:"hanBlaster",plasmaDarts:"crossfireVolley",dl44:"hanBlaster",holdout:"holdoutShot",disc:"discThrow",booma:"playerBoomaLaunch",saber:"saber",staff:"staff",sundering:"sundering",throw:"saberFlight",pulse:"pulse",choke:evolved?"crimsonCyclone":"voltaicOrbit",fault:"forcePush",rotors:"rotorSweep",lightning:"arc",bolt:"bolt",handBlades:"handBladeCast",twins:"fulcrumCut",caster:"caster",rockets:"rocketLaunch",remote:"grenadeToss"}[id];
       if(!i)this.events.add(sound);
       if(id==="staff"){
         if(!this.walking)return;
@@ -1119,12 +1170,12 @@ function createSurvivorRules(Galaxy,data){
         a=Math.PI/4+(id==="holdout"?Math.PI/2:0);
       }
       if(id==="disc"||id==="booma")a=this.random()*tau;
-      if(id==="twins")a=this.facing+(this.random()-.5)*.09;
+      if(id==="twins"||id==="handBlades")a=this.facing+(this.random()-.5)*.09;
       if(id==="caster"&&!target)a=this.random()*tau;
       if(id==="rotors")a=evolved?i*tau/count:-Math.PI/2+(this.random()-.5)*1.1;
       const speed=worldUnits*(evolved?1:shotSpeed[id]||1)*(w.speed||1)*Math.min(5,this.stats.speed)*this.stage.mods.ProjectileSpeed,life=["choke","caster","disc","booma","darts","flechettes","plasmaDarts"].includes(id)?(w.duration||3000)*Math.min(5,this.stats.duration)/1000:2.6;
       const radius=(evolved&&["rockets","rotors"].includes(id)?16:shotRadius[id]||8)*worldUnits/100;
-      const s={id,radius,reference:true,k:["throw","rotors","choke","twins"].includes(id)?"throw":id==="caster"?"caster":"bolt",x:this.x,y:this.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life,max:life,hit:new Set(),pierce:w.penetrating||(["throw","choke","caster"].includes(id)||evolved?999:1),angle:i*tau/count,orbit:.5*worldUnits*Math.min(4.5,area),size:area,damage:power,push:w.knockback??1,evolved,rehit:(w.hitBoxDelay||0)/1000,refresh:this.t+(w.hitBoxDelay||0)/1000};
+      const s={id,radius,reference:true,k:["throw","rotors","choke","twins","handBlades"].includes(id)?"throw":id==="caster"?"caster":"bolt",x:this.x,y:this.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life,max:life,hit:new Set(),pierce:w.penetrating||(["throw","choke","caster"].includes(id)||evolved?999:1),angle:i*tau/count,orbit:.5*worldUnits*Math.min(4.5,area),size:area,damage:power,push:w.knockback??1,evolved,rehit:(w.hitBoxDelay||0)/1000,refresh:this.t+(w.hitBoxDelay||0)/1000};
       if(id==="throw"){
         s.launchFactor=evolved?2:1.5+.1*i;s.aimX=s.vx;s.aimY=s.vy;
         if(evolved&&i){s.x+=(this.random()-.5)*i*.2*worldUnits*area;s.y-=(this.random()-.5)*i*.2*worldUnits*area}

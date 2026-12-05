@@ -1,0 +1,58 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const Galaxy=require('../engine.js');
+function tabs(){
+  const data=new Map(),localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size}};
+  const make=()=>vm.runInNewContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';Campaign',{Galaxy,localStorage});
+  return [make(),make()];
+}
+const evidence=kills=>({time:900,level:20,gear:{saber:1},counts:[kills,0,0,0,0,0]});
+test('saving a stale preference preserves new unlocks and campaign totals',()=>{
+  const [a,b]=tabs(),pa=a.profile(),pb=b.profile();
+  a.record(pa,'one',0,evidence(5000));a.saveProfile(pa);
+  pb.sound=false;b.saveProfile(pb);
+  const saved=a.profile();
+  assert.equal(saved.sound,false);assert.equal(saved.journal.totals[0],5000);
+  assert.ok(saved.journal.maps.includes(1));assert.ok(saved.journal.draftUnlocks.includes('lightning'));
+});
+test('concurrent missions add new counts while overlapping checkpoints count once',()=>{
+  const [a,b]=tabs(),pa=a.profile(),pb=b.profile();
+  a.record(pa,'shared',0,evidence(10));b.record(pb,'shared',0,evidence(15));
+  a.saveProfile(pa);b.saveProfile(pb);assert.equal(a.profile().journal.totals[0],15);
+  a.record(pa,'unique-a',0,evidence(7));b.record(pb,'unique-b',0,evidence(9));
+  a.saveProfile(pa);b.saveProfile(pb);assert.equal(a.profile().journal.totals[0],31);
+  b.saveProfile(pb);a.saveProfile(pa);assert.equal(a.profile().journal.totals[0],31);
+});
+test('stale tabs do not resurrect progress after a reset',()=>{
+  const [a,b]=tabs(),pa=a.profile(),pb=b.profile();
+  a.record(pa,'before',0,evidence(5000));a.saveProfile(pa);
+  b.clearProgress();pb.music=false;b.saveProfile(pb);a.saveProfile(pa);
+  assert.equal(a.profile().journal.totals[0],0);assert.deepEqual([...a.profile().journal.maps],[0,6]);
+});
+test('merged mission history stays capped without reintroducing stale entries',()=>{
+  const [a,b]=tabs(),pa=a.profile();
+  for(let i=0;i<48;i++)a.record(pa,'old-'+i,0,evidence(1));a.saveProfile(pa);
+  const stale=b.profile();
+  for(let i=0;i<48;i++)a.record(pa,'new-'+i,0,evidence(1));a.saveProfile(pa);
+  b.saveProfile(stale);const j=a.profile().journal;
+  assert.equal(Object.keys(j.missions).length,48);assert.ok(!Object.hasOwn(j.missions,'old-0'));assert.equal(j.totals[0],96);
+});
+test('a cloud-restored profile rebases its counters before earning more progress',()=>{
+  const [a]=tabs(),p=a.profile(),remote=a.freshProgress();
+  remote.journal.totals[0]=10000;remote.journal.missions.recent=[10,0,0,0,0,0];
+  a.restoreProgress(remote);Object.assign(p,a.profile());
+  a.record(p,'new',0,evidence(3));a.saveProfile(p);
+  assert.equal(a.profile().journal.totals[0],10003);
+});
+test('a stale four-counter mission preserves newer supply counters',()=>{
+  const [a,b]=tabs(),pa=a.profile();
+  a.record(pa,'shared',0,{counts:[10,0,0,0]});a.saveProfile(pa);
+  const pb=b.profile();
+  a.record(pa,'shared',0,{counts:[10,0,0,0,20,5]});a.saveProfile(pa);b.saveProfile(pb);
+  const current=a.profile();
+  assert.deepEqual([...current.journal.missions.shared],[10,0,0,0,20,5]);
+  a.record(current,'shared',0,{counts:[10,0,0,0,20,5]});a.saveProfile(current);
+  assert.equal(a.profile().journal.totals[4],20);assert.equal(a.profile().journal.totals[5],5);
+});

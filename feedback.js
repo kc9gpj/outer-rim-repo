@@ -19,7 +19,60 @@ const CombatAudio=(()=>{
     revive:["triangle",250,980,.5,.11,2600],
     evolve:["triangle",330,1320,.65,.105,3000]
   };
-  let bus,mapBus,noise,master,quiet=false,mapPlayback=false;
+  let bus,mapBus,noise,master,context,quiet=false,mapPlayback=false;
+  const clipLUFS={
+    "aat-cannon":-18.4, "air-wing-pass":-33.7, "arc-eaw":-16.6, "arc":-15.4,
+    "bacta-use":-18.4, "battle-blaster":-18.4, "blast-eaw":-20.4, "blast":-15.3,
+    "boba-pain25":-14.5, "boba-pain50":-15.9, "boba-pain75":-12.6, "boba-rocket-impact":-14.1,
+    "boba-rocket-launch":-11.9, "bolt-eaw":-16.1, "bolt-jka":-20.4, "bolt":-15.4,
+    "booma-plasma-bounce":-20.0, "booma-plasma-impact":-15.0, "break-eaw":-22.7, "break":-15.4,
+    "cache":-15.5, "caster-eaw":-18.9, "caster-jka":-20.4, "caster":-15.4,
+    "chewie-victory":-10.2, "choke":-15.4, "credit-counter":-37.3, "crossfire-shot":-18.4,
+    "crush":-15.5, "cryo-eaw":-20.8, "cryo":-15.8, "deflect-eaw":-19.4,
+    "desann-arrival":-18.4, "divided-cut":-18.4, "echo":-15.5, "enemy-acolyte-1":-35.9,
+    "enemy-acolyte-2":-19.4, "enemy-acolyte-3":-19.4, "enemy-acolyte-4":-20.4, "enemy-beast-1":-19.4,
+    "enemy-beast-2":-19.4, "enemy-beast-3":-19.5, "enemy-droid-1":-19.4, "enemy-droid-2":-19.4,
+    "enemy-droid-3":-19.4, "enemy-droid-4":-20.4, "enemy-galak-1":-18.7, "enemy-raider-1":-19.4,
+    "enemy-raider-2":-19.4, "enemy-seeker-1":-21.4, "enemy-trooper-1":-19.4, "enemy-trooper-2":-19.4,
+    "enemy-trooper-3":-19.4, "enemy-trooper-4":-20.5, "enemy-wampa-1":-19.4, "enemy-wampa-2":-19.4,
+    "enemy-wampa-3":-19.5, "enemy-wampa-4":-20.4, "enemy-womprat-1":-20.2, "enemy-womprat-2":-22.0,
+    "enemybolt-eaw":-16.9, "evolve-eaw":-16.9, "evolve":-15.7, "fambaa-shield":-14.7,
+    "fault":-15.4, "fc1-bounce1":-32.1, "fc1-bounce2":-31.9, "fc1-burst":-13.5,
+    "fc1-fire":-13.4, "force-harmony":-18.4, "fulcrum-cut":-18.4, "gauntlet":-15.4,
+    "gold-pass":-18.4, "grievous-cough":-21.1, "gungan-call1":-18.4, "gungan-call2":-18.4,
+    "gungan-call3":-18.4, "gungan-call4":-18.4, "gungan-call5":-18.4, "gungan-call6":-18.4,
+    "han-dl44":-18.4, "han-ready":-18.4, "hit":-15.4, "holdout-shot":-18.4,
+    "hurt-ahsoka-1":-17.8, "hurt-ahsoka-2":-17.9, "hurt-ahsoka-3":-17.8, "hurt-anakin":-18.4,
+    "hurt-chewie-1":-17.9, "hurt-chewie-2":-17.9, "hurt-chewie-3":-17.9, "hurt-han":-18.4,
+    "hurt-kit":-18.4, "hurt-leia-1":-17.9, "hurt-leia-2":-17.9, "hurt-leia-3":-17.9,
+    "hurt-luke-1":-19.7, "hurt-luke-2":-17.9, "hurt-luke-3":-17.9, "hurt-mace-1":-18.4,
+    "hurt-mace-2":-17.9, "hurt-mace-3":-17.8, "hurt-maul":-18.5, "hurt-obi":-18.4,
+    "hurt-sidious":-18.4, "hurt-trooper-1":-16.6, "hurt-trooper-2":-17.9, "hurt-trooper-3":-17.9,
+    "hurt-vader-1":-17.9, "hurt-vader-2":-17.9, "hurt-vader-3":-17.9, "hurt-yoda-1":-17.2,
+    "hurt-yoda-2":-17.9, "hurt-yoda-3":-17.8, "ion-discharge":-18.4, "jarjar-hurt":-13.0,
+    "jarjar-ready":-16.1, "jka-cache":-12.1, "jka-credit":-18.1, "jka-force-push":-12.8,
+    "jka-grenade-burst":-12.9, "jka-grenade-toss":-20.5, "jka-impact":-18.2, "jka-menu":-20.4,
+    "jka-rank":-12.3, "jka-sand-creature":-11.3, "kyber-pickup":-13.6, "kyle-pain25":-13.3,
+    "kyle-pain50":-14.0, "kyle-pain75":-12.2, "kyle-ready1":-15.2, "kyle-ready2":-14.6,
+    "leia-rescue":-18.9, "level":-14.3, "lightning-impact":-11.1, "lightning-storm":-13.4,
+    "mara-cast":-14.6, "mara-hurt":-13.0, "mara-ignite":-10.1, "maul-ignition":-18.4,
+    "maul-spin1":-18.4, "maul-spin2":-30.3, "maul-spin3":-18.4, "mind-trick":-18.4,
+    "mouse-courier":-17.7, "obi-ready":-18.4, "oom-command1":-18.4, "oom-command3":-18.4,
+    "parry-eaw":-12.4, "parry":-15.4, "proton-impact":-33.7, "pulse-eaw":-16.9,
+    "pulse":-15.5, "quote-fun":-20.7, "quote-ground":-21.4, "quote-hello":-20.4,
+    "quote-landing":-20.6, "quote-odds":-20.4, "quote-podracing":-21.5, "quote-power":-20.5,
+    "quote-sand":-20.4, "quote-trap":-20.4, "quote-unlimited":-21.4, "quote-wilhelm":-20.5,
+    "r2d2-chest":-11.3, "red-laser":-25.4, "remote":-15.4, "revive-eaw":-16.3,
+    "revive":-14.5, "rotor-sweep":-18.4, "saber-eaw":-16.9, "saber-flight":-18.4,
+    "saber-swing2":-20.4, "saber-swing5":-20.4, "saber":-15.4, "scrap-eaw":-26.9,
+    "scrap":-15.7, "seismic":-15.2, "shatter-jka":-16.8, "shatter":-15.4,
+    "sidious-cackle-1":-25.8, "sidious-cackle-2":-32.5, "siphon-jka":-16.8, "siphon":-15.4,
+    "splat":-12.3, "stationCannon":-12.2, "superlaser":-20.4, "tavion-arrival":-14.9,
+    "thermal":-15.4, "throw":-15.5, "tiebomber":-18.9, "tk421-post":-19.9,
+    "tractor-power-down":-20.8, "vader-breath":-17.2, "well-jka":-13.2, "well":-15.4,
+    "yoda-pulse":-16.5, "ywing":-20.3
+  };
+  const gainFor=(name,level)=>Math.min(4,10**((level-(clipLUFS[name]??-18))/20));
   const mapEvents=new Set(["enemyBolt","stationCannon","iceStomp","roar","elite","aatCannon","fambaaShield","boomaLaunch","boomaImpact","gunganCall","oomCommand","battleBlaster","maulIgnition","mouseCourier","tavion-arrival","desann-arrival"]);
   function output(audio){
     if(!master){master=audio.createGain();master.connect(audio.destination)}
@@ -30,7 +83,7 @@ const CombatAudio=(()=>{
     quiet=value;
     if(mapBus)mapBus.gain.value=value?0:1;
     if(value)pool("seismic");
-    for(const list of Object.values(clips))for(const el of list)if(el.mapEffect)el.muted=value;
+    for(const list of Object.values(clips))for(const el of list)if(el.mapEffect){el.muted=value;if(el.route)el.route.gain.value=value?0:el.level}
   }
   const lightningClips=["lightning-impact","lightning-storm"];
   const lightningSamples=[],lightningLoads=[];
@@ -62,11 +115,11 @@ const CombatAudio=(()=>{
       return;
     }
     const t=audio.currentTime,gain=audio.createGain();
-    let lightningSample;
+    let lightningSample,lightningName;
     for(let offset=0;offset<lightningClips.length;offset++){
       const index=(nextLightning+offset)%lightningClips.length;
       if(lightningSamples[index]){
-        lightningSample=lightningSamples[index];nextLightning=(index+1)%lightningClips.length;break;
+        lightningSample=lightningSamples[index];lightningName=lightningClips[index];nextLightning=(index+1)%lightningClips.length;break;
       }
     }
     const source=lightningSample?audio.createBufferSource():audio.createOscillator();
@@ -75,7 +128,7 @@ const CombatAudio=(()=>{
     }else{
       source.type="sawtooth";source.frequency.value=140;
     }
-    const volume=lightningSample?.85:.085;
+    const volume=lightningSample?gainFor(lightningName,-28):.085;
     gain.gain.setValueAtTime(.0001,t);gain.gain.setTargetAtTime(volume*level,t,level<1?.014:.004);
     source.connect(gain);gain.connect(output(audio));
     source.onended=()=>{source.disconnect();gain.disconnect()};
@@ -154,10 +207,10 @@ const CombatAudio=(()=>{
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
   const clips={},alias={rotors:"saber",cleave:"saber"},files={rocketLaunch:"boba-rocket-launch",rocketImpact:"boba-rocket-impact",saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
-    rocketLaunch:.37,rocketImpact:.49,sundering:.54,stationCannon:.5,"tavion-arrival":.62,"desann-arrival":.62,seismic:.95,tiebomber:.55,ywing:.58,superlaser:.57,"proton-impact":.46,"r2d2-chest":.48,bolt:.5,enemyBolt:.4,blast:.6,thermal:.7,crush:.7,well:.6,siphon:.55,arc:.5,pulse:.55,
-    saber:.5,throw:.5,caster:.5,parry:.5,deflect:.55,
-    cryo:.5,echo:.5,remote:.35,evolve:.7,elite:.65,
-    revive:.6,scrap:.4,break:.4,shatter:.45
+    rocketLaunch:-27,rocketImpact:-25,stationCannon:-23,"tavion-arrival":-20,"desann-arrival":-20,seismic:-15,tiebomber:-20,ywing:-20,superlaser:-20,"proton-impact":-28,"r2d2-chest":-22,bolt:-28,enemyBolt:-29,blast:-25,thermal:-25,crush:-25,well:-25,siphon:-27,arc:-27,pulse:-26,
+    saber:-28,throw:-27,caster:-28,parry:-25,deflect:-26,
+    cryo:-27,echo:-28,remote:-28,evolve:-21,elite:-24,
+    revive:-21,scrap:-31,break:-29,shatter:-27
   },hurtClips=[
     {clips:["hurt-mace-1","hurt-mace-2","hurt-mace-3"],rate:.9},
     {clips:["hurt-luke-1","hurt-luke-2","hurt-luke-3"],rate:1},
@@ -171,7 +224,7 @@ const CombatAudio=(()=>{
     {clip:"hurt-kit"}, {clip:"hurt-sidious"},
     {clips:["enemy-droid-1","enemy-droid-2","enemy-droid-3"],rate:.86},
     {clip:"hurt-anakin"}, {clip:"hurt-maul"}, {clip:"hurt-han"},
-    {clip:"hurt-obi"}, {clip:"hurt-rex"}, {clip:"jarjar-hurt"}
+    {clip:"hurt-obi"}, {clip:["kyle-pain25","kyle-pain50","kyle-pain75"]}, {clip:"jarjar-hurt"}, {clips:["boba-pain25","boba-pain50","boba-pain75"],rate:1}, {clip:"mara-hurt"}
   ];
   const enemyTakes={galak:1,seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
   const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
@@ -187,20 +240,20 @@ const CombatAudio=(()=>{
     }
     return clips[name];
   }
-  function fire(name,volume,rate=1,onFailure,position){
+  function fire(name,targetLoudness,rate=1,onFailure,position){
     if(typeof Audio==="undefined"||unavailable.has(name))return false;
     const list=pool(name);
     let el=list.find(node=>node.paused||node.ended);
     if(!el)el=list[Math.floor(Math.random()*list.length)];
-    el.mapEffect=mapPlayback;el.muted=quiet&&mapPlayback;
-    if(position&&position.audio.createStereoPanner){
-      if(!el.panNode){
-        el.panNode=position.audio.createStereoPanner();
-        position.audio.createMediaElementSource(el).connect(el.panNode).connect(output(position.audio));
-      }
-      el.panNode.pan.value=position.pan;
+    el.mapEffect=mapPlayback;el.muted=quiet&&mapPlayback;el.level=gainFor(name,targetLoudness);
+    if(!el.route&&context?.createMediaElementSource&&(el.level>1.122||position)){
+      el.route=context.createGain();el.pan=context.createStereoPanner?.();
+      context.createMediaElementSource(el).connect(el.route).connect(el.pan||output(context));
+      el.pan?.connect(output(context));
     }
-    try{el.pause();el.currentTime=0;el.volume=volume;if(name==="kyber-pickup")el.preservesPitch=false;el.playbackRate=rate;el.play().catch(error=>{
+    if(el.pan)el.pan.pan.value=position?.pan||0;
+    if(el.route)el.route.gain.value=el.muted?0:el.level;
+    try{el.pause();el.currentTime=0;el.volume=el.route?1:Math.min(1,el.level);if(name==="kyber-pickup")el.preservesPitch=false;el.playbackRate=rate;el.play().catch(error=>{
         if(error.name==="NotSupportedError"||el.error){unavailable.add(name);onFailure?.()}
       })}
     catch{return false}
@@ -208,32 +261,33 @@ const CombatAudio=(()=>{
   }
   const quotes={rescue:"hello",evolve:"power",minibossDefeated:"ground",revive:"odds"};
   const characterClips={nabooPodracing:"quote-podracing",chewieRoar:"chewie-victory",grievousCough:"grievous-cough",anakinReckoning:"quote-fun",yodaYell:"yoda-pulse",areaSecure:"tk421-post",leiaRescue:"leia-rescue"};
-  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",rexReady:"rex-ready",jarJarReady:"jarjar-ready"};
+  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",jarJarReady:"jarjar-ready"};
   const battleSounds={
-    saberFlight:[["saber-flight"],.36,.38],rotorSweep:[["rotor-sweep"],.36,.4],
-    fulcrumCut:[["fulcrum-cut","saber-swing2"],.33,.32],sundering:[["divided-cut","saber-swing5"],.38,.32],
-    hanBlaster:[["han-dl44"],.33,.24],holdoutShot:[["holdout-shot"],.26,.25],
-    crossfireVolley:[["crossfire-shot"],.36,.55],
-    mindTrick:[["mind-trick"],.46,1],forceHarmony:[["force-harmony"],.48,1],
-    discThrow:[["rex-disc"],.26,.35],discRebound:[["disc-rebound"],.15,.65],shrapnelBurst:[["disc-burst"],.26,.60],
-    playerBoomaLaunch:[["booma-plasma-bounce"],.34,.42],playerBoomaBurst:[["booma-plasma-impact"],.45,.55],
-    goldStrike:[["gold-pass"],.24,2.1],redStrike:[["red-laser"],.28,.8],airWing:[["air-wing-pass"],.33,2.1],
-    aatCannon:[["aat-cannon"],.6,.38],fambaaShield:[["fambaa-shield"],.67,2],
-    boomaLaunch:[["booma-plasma-bounce"],.34,.48],
-    boomaImpact:[["booma-plasma-impact"],.56,.62],
-    gunganCall:[["gungan-call1","gungan-call2","gungan-call3","gungan-call4","gungan-call5","gungan-call6"],.68,5],
-    oomCommand:[["oom-command1","oom-command2","oom-command3"],.57,5],
-    battleBlaster:[["battle-blaster","enemybolt-eaw"],.25,.50],
-    staff:[["saber-swing5","saber-swing2"],.49,.33],
-    "enemy-gungan":[["gungan-call1","gungan-call3","gungan-call6"],.27,3],
-    forcePush:[["jka-force-push"],.43,.48],voltaicOrbit:[["arc-eaw"],.30,.65],crimsonCyclone:[["lightning-impact"],.36,.75],
-    grenadeToss:[["jka-grenade-toss"],.32,.35],grenadeBurst:[["jka-grenade-burst"],.27,.58],
-    staffPivot:[["maul-spin1","maul-spin2","maul-spin3"],.58,.5],
-    maulIgnition:[["maul-ignition"],.70,2]
+    saberFlight:[["saber-flight"],-27,.38],rotorSweep:[["rotor-sweep"],-27,.4],
+    handBladeCast:[["mara-cast"],-28,.55],fulcrumCut:[["fulcrum-cut","saber-swing2"],-28,.32],sundering:[["divided-cut","saber-swing5"],-27,.32],
+    hanBlaster:[["han-dl44"],-28,.24],holdoutShot:[["holdout-shot"],-29,.25],
+    crossfireVolley:[["crossfire-shot"],-27,.55],
+    mindTrick:[["mind-trick"],-25,1],forceHarmony:[["force-harmony"],-24,1],
+    discThrow:[["fc1-fire"],-28,.35],discRebound:[["fc1-bounce1","fc1-bounce2"],-32,.65],shrapnelBurst:[["fc1-burst"],-26,.60],
+    playerBoomaLaunch:[["booma-plasma-bounce"],-29,.42],playerBoomaBurst:[["booma-plasma-impact"],-25,.55],
+    goldStrike:[["gold-pass"],-25,2.1],redStrike:[["red-laser"],-26,.8],airWing:[["air-wing-pass"],-24,2.1],
+    aatCannon:[["aat-cannon"],-24,.38],fambaaShield:[["fambaa-shield"],-24,2],
+    boomaLaunch:[["booma-plasma-bounce"],-29,.48],
+    boomaImpact:[["booma-plasma-impact"],-25,.62],
+    gunganCall:[["gungan-call1","gungan-call2","gungan-call3","gungan-call4","gungan-call5","gungan-call6"],-28,5],
+    oomCommand:[["oom-command1","oom-command3"],-24,5],
+    battleBlaster:[["battle-blaster","enemybolt-eaw"],-29,.50],
+    staff:[["saber-swing5","saber-swing2"],-27,.33],
+    "enemy-gungan":[["gungan-call1","gungan-call3","gungan-call6"],-32,3],
+    forcePush:[["jka-force-push"],-25,.48],voltaicOrbit:[["arc-eaw"],-28,.65],crimsonCyclone:[["lightning-impact"],-25,.75],
+    grenadeToss:[["jka-grenade-toss"],-29,.35],grenadeBurst:[["jka-grenade-burst"],-25,.58],
+    staffPivot:[["maul-spin1","maul-spin2","maul-spin3"],-27,.5],
+    maulIgnition:[["maul-ignition"],-22,2]
   };
   const battleTake={};
   function play(audio,id,run){
     if(!audio)return;
+    context=audio;
     const isMap=mapEvents.has(id)||id.startsWith("enemy-");
     if(quiet&&isMap)return;
     mapPlayback=isMap;
@@ -242,33 +296,36 @@ const CombatAudio=(()=>{
   function playEvent(audio,id,run){
     if(["elite","meter"].includes(id))return;
     if(id==="navigation"||readyClips[id]){
-      for(const name of Object.values(readyClips))for(const el of clips[name]||[])if(!el.paused)el.pause();
-      if(readyClips[id]){fire(readyClips[id],.47);return}
+      for(const name of Object.values(readyClips).flat())for(const el of clips[name]||[])if(!el.paused)el.pause();
+      if(readyClips[id]){const options=[readyClips[id]].flat();fire(options[(battleTake[id]=(battleTake[id]??-1)+1)%options.length],-21);return}
     }
-    if(id==="navigation"){fire("jka-menu",.16);return}
+    if(id==="navigation"){fire("jka-menu",-33);return}
     if(run?.survivor&&(id==="impact"||id==="hit"||id==="enemyHit")){
-      if(audio.currentTime-(last.impact??-5)>.15){last.impact=audio.currentTime;fire("jka-impact",id==="enemyHit"?.22:.10,.91+Math.random()*.18)}
+      if(audio.currentTime-(last.impact??-5)>.15){last.impact=audio.currentTime;fire("jka-impact",id==="enemyHit"?-32:-36,.91+Math.random()*.18)}
       return;
     }
-    const interfaceClips={level:"jka-rank",credit:"jka-credit",cache:"jka-cache",supply:"jka-cache",bacta:"bacta-use",ionCharge:"ion-discharge",creditRush:"credit-counter","enemy-sand":"jka-sand-creature"};
+    const interfaceClips={level:["jka-rank",-23],credit:["jka-credit",-34],cache:["jka-cache",-25],supply:["jka-cache",-25],bacta:["bacta-use",-26],ionCharge:["ion-discharge",-26],creditRush:["credit-counter",-28],"enemy-sand":["jka-sand-creature",-29]};
     if(id==="pickup"){
       if(audio.currentTime-(last.pickup??-10)<.17)return;
       last.pickup=audio.currentTime;
       const fallback=()=>synthesize(audio,id,run);
-      if(!fire("kyber-pickup",.24,pickupRate(run),fallback))fallback();
+      if(!fire("kyber-pickup",-31,pickupRate(run),fallback))fallback();
       return;
     }
     if(interfaceClips[id]){
       const gap=id==="credit"?.35:.22;
       if(audio.currentTime-(last[id]??-10)>=gap){
         last[id]=audio.currentTime;
-        fire(interfaceClips[id],id==="credit"?.12:id==="ionCharge"?.48:.32);
+        fire(...interfaceClips[id]);
       }
       return;
     }
     if(battleSounds[id]){
       const [samples,volume,delay]=battleSounds[id];
+      const gunganVoice=run?.world===6&&(id==="gunganCall"||id==="enemy-gungan");
+      if(gunganVoice&&audio.currentTime<(last.gunganVoiceUntil??0))return;
       if(audio.currentTime-(last[id]??-10)>=delay){
+        if(gunganVoice)last.gunganVoiceUntil=audio.currentTime+45+Math.random()*30;
         last[id]=audio.currentTime;
         const previous=battleTake[id];
         const take=previous===undefined?Math.floor(Math.random()*samples.length):(previous+1+Math.floor(Math.random()*Math.max(1,samples.length-1)))%samples.length;
@@ -277,27 +334,27 @@ const CombatAudio=(()=>{
       return;
     }
     if(id==="mouseCourier"){
-      if(run.courier)fire("mouse-courier",.72,1,null,{audio,pan:Math.max(-.9,Math.min(.9,(run.courier.x-run.x)/240))});
+      if(run.courier)fire("mouse-courier",-23,1,null,{audio,pan:Math.max(-.9,Math.min(.9,(run.courier.x-run.x)/240))});
       return;
     }
-    if(characterClips[id]){fire(characterClips[id],.85);return}
-    if(id==="tractorBeacon"){fire("tractor-power-down",.85);return}
-    if(id==="vaderBreath"){fire("vader-breath",.60);return}
+    if(characterClips[id]){fire(characterClips[id],-20);return}
+    if(id==="tractorBeacon"){fire("tractor-power-down",-22);return}
+    if(id==="vaderBreath"){fire("vader-breath",-23);return}
     if(id==="sidiousCackle"){
-      if(!run.events.has("quote:unlimited"))fire("sidious-cackle-"+(Math.random()<.5?1:2),.85);
+      if(!run.events.has("quote:unlimited"))fire("sidious-cackle-"+(Math.random()<.5?1:2),-21);
       return;
     }
     const quoteOnly=id.startsWith("quote:");
     const quote=quoteOnly?id.slice(6):quotes[id];
     if(quote&&run&&!run.training&&!Object.keys(characterClips).some(key=>run.events.has(key))){
       if(quote==="unlimited"){
-        fire("quote-unlimited",.85);
+        fire("quote-unlimited",-20);
         run.nextQuoteAt=run.t+120;
       }else if(!run.events.has("quote:unlimited")&&run.t>=(run.nextQuoteAt||0)&&!run.heardQuotes?.includes(quote)){
         const scream=quote==="wilhelm";
         if(!scream)run.memeMap??=Math.random()<.5;
         const eligible=scream||run.memeMap&&!run.memePlayed;
-        if(eligible&&Math.random()<(scream?.005:.5)&&fire("quote-"+quote,.85)){
+        if(eligible&&Math.random()<(scream?.005:.5)&&fire("quote-"+quote,-20)){
           if(!scream)run.memePlayed=true;
           (run.heardQuotes??=[]).push(quote);
           run.nextQuoteAt=run.t+120;
@@ -313,7 +370,7 @@ const CombatAudio=(()=>{
       const take=previous===undefined?Math.floor(Math.random()*count):(previous+1+Math.floor(Math.random()*(count-1)))%count;
       lastEnemyTake[kind]=take;last.enemyHit=now;
       const fallback=()=>synthesize(audio,"hit",run,0,0);
-      if(!fire(id+"-"+(take+1),.38,.95+Math.random()*.1,fallback))fallback();
+      if(!fire(id+"-"+(take+1),-29,.95+Math.random()*.1,fallback))fallback();
       return;
     }
     const now=audio.currentTime,gap=id==="pickup"?.065:id==="enemyBolt"?.24:id==="scrap"?.18:["meter","level","bacta"].includes(id)?.12:id==="impact"?.16:id==="hit"?.085:.055;
@@ -326,18 +383,22 @@ const CombatAudio=(()=>{
       const key="voice:"+pilot;
       if(now-(last[key]??-20)>=8){
         last[key]=now;
-        if(fire(personalHurt,.42,1,()=>fire("jka-impact",.12)))return;
+        if(fire(Array.isArray(personalHurt)?personalHurt[(battleTake[key]=(battleTake[key]??-1)+1)%personalHurt.length]:personalHurt,-22,1,()=>fire("jka-impact",-35)))return;
       }
-      fire("jka-impact",.12);return;
+      fire("jka-impact",-35);return;
     }
     if(id==="hurt"&&pilot===8){
       if(run.t<(run.vaderHurtVoiceAt||0)){synthesize(audio,"impact",run,pilot,0);return}
       run.vaderHurtVoiceAt=run.t+20;
     }
+    if(id==="hurt"&&pilot!==8){
+      if(now-(last["voice:"+pilot]??-20)<2.5){fire("jka-impact",-35);return}
+      last["voice:"+pilot]=now;
+    }
     const take=id==="hurt"?reactionTake(pilot):0;
     if(id==="hurt"){
       const set=hurtClips[pilot]||hurtClips[0];
-      if(fire(set.clips[take],pilot===8?.38:.55,set.rate,()=>synthesize(audio,id,run,pilot,take)))return;
+      if(fire(set.clips[take],pilot===8?-23:-22,set.rate,()=>synthesize(audio,id,run,pilot,take)))return;
     }
     const name=alias[id]||id,volume=gains[name];
     const rate=1+(Math.random()-.5)*.05;
@@ -718,21 +779,33 @@ const CombatArt=(()=>{
       g.beginPath();g.moveTo(-10,-2);g.lineTo(5,0);g.lineTo(-10,2);g.lineTo(-7,0);g.fill();
       g.fillStyle="#ecf6ff";g.fillRect(-3,-.75,9,1.5);g.restore();return;
     }
-    if(b.id==="disc"||b.id==="booma"){
+    if(b.id==="disc"){
+      g.rotate(Math.atan2(b.vy,b.vx));g.scale(coreScale,coreScale);
+      Art.poly(g,"#606573",[-8,-3,4,-4,9,-1,9,1,4,4,-8,3]);g.fillStyle="#d8ac65";g.fillRect(-5,-3,2,6);
+      g.fillStyle=b.evolved?"#ff944e":"#a9e8ff";g.fillRect(1,-3,3,6);g.restore();return;
+    }
+    if(b.id==="booma"){
       g.rotate(reduce?0:t*6);g.scale(coreScale,coreScale);
-      if(b.id==="disc")facets(g,4,4,b.evolved?13:10,2,0,"#c8efff");
-      else{g.strokeStyle="#b6d8ff";g.lineWidth=1.4;g.beginPath();g.ellipse(0,0,10,4,.5,0,5.6);g.stroke()}
-      g.fillStyle=b.id==="disc"?"#567181":"#457ee0";g.strokeStyle=b.id==="disc"?"#d1f3fb":"#acf0ff";g.lineWidth=2;
-      g.beginPath();g.ellipse(0,0,7,b.id==="disc"?3:7,0,0,Math.PI*2);g.fill();g.stroke();
+      g.strokeStyle="#b6d8ff";g.lineWidth=1.4;g.beginPath();g.ellipse(0,0,10,4,.5,0,5.6);g.stroke();
+      g.fillStyle="#457ee0";g.strokeStyle="#acf0ff";g.lineWidth=2;
+      g.beginPath();g.arc(0,0,7,0,Math.PI*2);g.fill();g.stroke();
       g.beginPath();g.moveTo(-4,1);g.lineTo(0,-2);g.lineTo(4,0);g.stroke();g.restore();return;
     }
-    if(b.reference&&["staff","rotors","twins"].includes(b.id)){
-      g.rotate(b.id==="twins"?Math.atan2(b.vy,b.vx):reduce?.6:t*14);g.scale(b.size,b.size);
-      const count=b.id==="rotors"&&b.evolved?4:b.id==="twins"?1:2;
+    if(b.reference&&(b.id==="twins"||b.id==="handBlades")){
+      g.rotate(Math.atan2(b.vy,b.vx));g.scale(b.size,b.size);
+      const violet=b.id==="handBlades",tip=18;
+      Art.poly(g,violet?"#8951cd":"#9de7f6",[0,-2,tip-3,-1.4,tip,0,tip-3,1.4,0,2]);
+      line(g,0,0,tip-1,0,violet?"#ebc9ff":"#ffffff",1.5);
+      line(g,-5,0,0,0,"#475b69",3);line(g,-1,-1.5,-1,1.5,"#d8e2e8",1.6);
+      g.restore();return;
+    }
+    if(b.reference&&["staff","rotors"].includes(b.id)){
+      g.rotate(reduce?.6:t*14);g.scale(b.size,b.size);
+      const count=b.id==="rotors"&&b.evolved?4:2;
       for(let i=0;i<count;i++){
-        g.strokeStyle=b.id==="staff"?"#ff435a75":b.id==="twins"?"#a4ecff99":"#81e4a885";
+        g.strokeStyle=b.id==="staff"?"#ff435a75":"#81e4a885";
         g.lineWidth=b.evolved?4:2;g.beginPath();g.arc(0,0,b.evolved?19:16,-1.28,-.07);g.stroke();
-        blade(g,b.id==="twins"?18:16,b.id==="staff"?"#ff3d48":b.id==="twins"?"#dcfaff":i%2?"#62bdff":"#82ff73");
+        blade(g,16,b.id==="staff"?"#ff3d48":i%2?"#62bdff":"#82ff73");
         g.rotate(Math.PI*2/count);
       }
       g.restore();return;

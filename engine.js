@@ -16,9 +16,10 @@ const Galaxy = (() => {
     {name:"Darth Maul",clearSector:6,role:"Sith Apprentice",color:"#ff534b",weapon:"staff",hp:110,speed:189,detail:"The leading blade brands enemies. Pass them to cash the brand with the trailing blade."},
     {name:"Han Solo",role:"Smuggler",color:"#edbd78",weapon:"dl44",hp:100,speed:150,detail:"Two blasters cover opposing diagonals. Gain 1% damage per level."},
     {name:"Obi-Wan Kenobi",role:"Jedi General",color:"#86ccff",weapon:"mind",hp:50,speed:195,detail:"Start with a bonus level. Jedi Mind Trick clears nearby enemies."},
-    {name:"Captain Rex",role:"501st Captain",color:"#79abeb",weapon:"disc",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
+    {name:"Kyle Katarn",role:"Rebel commando",color:"#79abeb",weapon:"disc",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
     {name:"Jar Jar Binks",role:"Gungan General",color:"#8ed79b",weapon:"booma",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
-    {name:"Jango Fett",role:"Mandalorian bounty hunter",color:"#88bfff",weapon:"darts",hp:300,speed:150,detail:"Two revives, 30% extra damage and +1% enemy strength each level. Any chest can evolve a ready weapon."}
+    {name:"Jango Fett",role:"Mandalorian bounty hunter",color:"#88bfff",weapon:"darts",hp:300,speed:150,detail:"Two revives, 30% extra damage and +1% enemy strength each level. Any chest can evolve a ready weapon."},
+    {name:"Mara Jade",role:"Emperor’s Hand",color:"#d99aff",weapon:"handBlades",hp:120,speed:195,detail:"Fast on foot. Slow violet blades hang behind her as she moves."}
   ];
   const worlds = [
     ["Tatooine","Dune Sea","Sandcrawler","f9b373","574031",["womp rat","Tusken raider","scavenger droid"]],
@@ -60,7 +61,8 @@ const Galaxy = (() => {
     dl44:["DL-44 Blaster","Fires red bolts across four diagonals.","holdout","Crossfire"],
     holdout:["Hold-out Blaster","Fires blue bolts between DL-44 lanes.","dl44","Crossfire"],
     mind:["Jedi Mind Trick","Sweeps the screen. Early ranks can erase XP.","archive","Force Harmony"],
-    disc:["Ricochet Disc","Bounces off enemies and walls.","plating","Shrapnel Disc"],
+    handBlades:["Emperor’s Hand","Leave a stream of violet blades in your wake.",null,"Emperor’s Hand"],
+    disc:["FC-1 Flechette Launcher","Bank canisters off enemies and walls.","plating","Shrapnel Barrage"],
     booma:["Gungan Booma","Bounces through a pack and can explode.",null,null],
     goldWing:["Gold Squadron Beacon","Bombards a clockwise target zone.","redWing","Rebel Air Wing"],
     redWing:["Red Squadron Beacon","Bombards a counterclockwise target zone.","goldWing","Rebel Air Wing"],
@@ -70,7 +72,7 @@ const Galaxy = (() => {
     gauntlet:["Sith Gauntlet","Periodically brace to block one incoming hit and repel nearby attackers. The evolution blocks twice.","plating","Dark Bastion"],
     saber:["Saber sweep","A wide arc cuts through nearby enemies.","lens","Shatterpoint"],
     sundering:["Divided Blades","Slash forward with a blue and a red saber. Both blades hit directly ahead.","boots","Reckoning"],
-    twins:["Fulcrum Blades","Cross two white blades in front of you. Enemies caught by both cuts take both hits.","boots","Fulcrum Reversal"],
+    twins:["Shoto Throw","Send white shoto blades in your direction of travel.","boots","Shoto Flurry"],
     throw:["Saber throw","Throw a blade roughly toward nearby enemies, piercing the entire pack. The first target takes full damage and later targets take 75%.","magnet","Returning Star"],
     pulse:["Force pulse","A shockwave damages and repels nearby enemies.","cell","Force Maelstrom"],
     bolt:["E-11 blaster","Rapid bolts seek the nearest enemy.","core","Heavy Repeater"],
@@ -135,7 +137,7 @@ const Galaxy = (() => {
     gauntlet:["Extend the guard window and counter harder.","Increase counter radius and recharge sooner.","Brace longer. Evolve for two blocks per guard."],
     saber:["Widen the sweep and strike harder.","Cut a wider lane through the pack.","Reach and damage increase again. Pair with Focus lens to evolve."],
     sundering:["Both blades reach farther.","Widen both cutting arcs.","Cut a broader lane. Reckoning widens the overlap and bolts a random nearby enemy."],
-    twins:["Extend both cuts.","Cut farther and strike sooner.","Increase reach and damage. Fulcrum Reversal repeats the crossing behind you."],
+    twins:["Extend both cuts.","Cut farther and strike sooner.","Increase reach and damage. Shoto Flurry repeats the crossing behind you."],
     throw:["Throw a larger, harder-hitting blade.","Throw a second blade per volley.","Increase blade size and damage. Evolve to hit enemies again on the return."],
     bolt:["Larger bolts hit harder and recharge faster.","Add another bolt to the volley.","Both bolts grow and gain damage."],
     pulse:["The wave gains 12 reach and 4 damage.","A wider wave fires more frequently.","Increase the wave’s reach and strength again."],
@@ -827,6 +829,10 @@ const Galaxy = (() => {
         else this.mode=this.reaperTime?"won":"lost";
       }
     }
+    revivalSite(survivor,angle,distance){
+      const pos={x:survivor.x+Math.cos(angle)*distance,y:survivor.y+Math.sin(angle)*distance};
+      this.resolveTerrain(pos,18);return pos;
+    }
     updateCoopRevival(){
       const mate=this.wingmate;
       if(!mate||this.mode==="won"||this.mode==="lost")return;
@@ -835,8 +841,7 @@ const Galaxy = (() => {
       const survivor=this.downed?mate:this, fallen=this.downed?this:mate;
       if(!this.reviveChest){
         const angle=this.random()*tau,distance=11000+this.random()*8000;
-        const pod={x:survivor.x+Math.cos(angle)*distance,y:survivor.y+Math.sin(angle)*distance};
-        this.resolveTerrain(pod,18);
+        const pod=this.revivalSite(survivor,angle,distance);
         this.reviveChest=pod;
         this.events.add("supply");
       }
@@ -1270,7 +1275,7 @@ const Galaxy = (() => {
     get signatureCards(){return this.pilot===8?disciplines:this.pilot===0?techniques:null}
     get signatureDraft(){return this.level===2&&this.signatureCards?.every(k=>this.cards.includes(k))}
     draftPool(){
-      return Object.keys(gear).filter(k=>!["darts","flechettes","plasmaDarts","vault","silverFocus","goldFocus","wardShard","wrathShard"].includes(k)&&(this.pilot===0||k===pilots[this.pilot].weapon||!techniques.includes(k))&&(this.pilot===8||!disciplines.includes(k))&&(!this.signature||!this.signatureCards?.includes(k)||k===this.signature||this.gear[k])&&this.canUpgrade(k));
+      return Object.keys(gear).filter(k=>!["handBlades","darts","flechettes","plasmaDarts","vault","silverFocus","goldFocus","wardShard","wrathShard"].includes(k)&&(this.pilot===0||k===pilots[this.pilot].weapon||!techniques.includes(k))&&(this.pilot===8||!disciplines.includes(k))&&(!this.signature||!this.signatureCards?.includes(k)||k===this.signature||this.gear[k])&&this.canUpgrade(k));
     }
     roll(signature=true,previous=[]){
       if(signature&&this.signatureCards&&this.level===2){this.cards=[...this.signatureCards];this.canRedraw=false;this.mode="choice";return}
@@ -1458,7 +1463,7 @@ const Galaxy = (() => {
           this.events.add(this.pilot===8?"vaderBreath":"sidiousCackle");
           this.killVoiceReadyAt=this.t+(this.pilot===8?180:60);
         }
-        if(this.survivor)this.rewardKill(e);
+        if(this.survivor)this.rewardKill(e,weapon,owner);
         else{
         const bounty=e.rank?8:this.kills<=40?2:this.kills<=250?.5:.05;
         this.earnCredits(bounty,true);
@@ -2209,12 +2214,13 @@ const Galaxy = (() => {
           const p=Math.min(1,dt*g.speed/(d||1));g.x+=(collector.x-g.x)*p;g.y+=(collector.y-g.y)*p;
         }
         if(g.collectRadius?d<=g.collectRadius:d<18){
-          if(this.survivor&&g.kind&&!["xp","fieldUpgrade","relic"].includes(g.kind)){
+          if(this.survivor&&g.kind&&!["xp","fieldUpgrade","relic","codeCylinder"].includes(g.kind)){
             const finds=collector.supplyFinds??={};
             finds[g.kind]=(finds[g.kind]||0)+1;
           }
           if(this.survivor&&g.kind==="relic")this.takeRelic(g.relic);
-          else if(this.survivor&&g.kind==="fieldUpgrade"){collector.takeFieldItem(g.id);this.events.add("supply")}
+          else if(this.survivor&&g.kind==="codeCylinder")this.advanceMaraTrail(g);
+          else if(this.survivor&&g.kind==="fieldUpgrade"){collector.takeFieldItem(g.id);if(g.maraKey)this.advanceMaraTrail(g);this.events.add("supply")}
           else if(this.survivor&&g.kind==="credits")this.collectCoin(g);
           else if(this.survivor&&["clover","purge","flame","creditRush"].includes(g.kind)){this.takeCommon(g.kind)}
           else if(g.kind==="fieldUpgrade"){

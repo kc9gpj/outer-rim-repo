@@ -153,3 +153,14 @@ test("Maul replaces his oldest planted saber when his projectile pool fills",()=
   assert.equal(r.shots[0].index,1);
   assert.equal(r.shots.at(-1).index,200);
 });
+
+test("co-op revival pods fit bounded arenas and stay in linear stage corridors",()=>{
+  for(const world of [1,3,5,11,12,13])for(const angle of [0,1.5,3,4.5]){
+    const host=new Survivor(0,world,()=>angle/(2*Math.PI)),mate=new Survivor(1,world);
+    host.wingmate=mate;host.downed=true;host.updateCoopRevival();
+    const pod=host.reviveChest;
+    assert.equal(host.wallAt(host.tileColumn(pod.x),host.tileRow(pod.y)),0);
+    assert.ok(Math.hypot(pod.x-mate.x,pod.y-mate.y)>200);
+    Object.assign(mate,pod);host.updateCoopRevival();assert.equal(host.downed,false);
+  }
+});

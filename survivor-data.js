@@ -463,6 +463,7 @@ const enemies = {
   "ZOMBIE": {"frameWidth":31,"level":1,"maxHp":1,"speed":100,"power":10,"knockback":0.8,"xp":1,"maxKnockback":3}
 };
 const characters = {
+  NEO:[{"level":1,"startingWeapon":"THOUSAND","charName":"Marrabbio","maxHp":120,"armor":0,"regen":0,"moveSpeed":1.3,"power":1.2,"cooldown":1,"area":1,"speed":-0.1,"duration":1,"amount":0,"luck":1,"growth":1,"greed":0.2,"curse":1.1,"magnet":0,"revivals":0,"rerolls":0,"skips":0,"banish":0},{"growth":1,"level":20},{"growth":1,"level":40},{"level":21,"growth":-1},{"level":41,"growth":-1}],
   DRAGOGION:[{"level":1,"startingWeapon":"TRIASSO1","charName":"Gyorunton","maxHp":300,"armor":0,"regen":0,"moveSpeed":1,"power":1.3,"cooldown":1,"area":1,"speed":1,"duration":1,"amount":0,"luck":1,"growth":1,"greed":1,"curse":1,"magnet":0,"revivals":2,"rerolls":0,"skips":0,"banish":0,"onEveryLevelUp":{"curse":0.01}},{"level":10},{"level":20,"growth":1},{"growth":1,"level":40},{"level":21,"growth":-1},{"level":41,"growth":-1}],
   "CAVALLO": [{"level":1,"startingWeapon":"CHERRY","charName":"Cavallo","maxHp":100,"armor":0,"regen":0,"moveSpeed":1,"power":1,"cooldown":1,"area":1,"speed":1,"duration":1,"amount":0,"luck":1,"growth":1,"greed":1,"curse":1,"magnet":0,"revivals":0,"rerolls":0,"skips":0,"banish":0},{"amount":1,"level":20,"growth":1},{"amount":1,"level":40,"growth":1},{"amount":1,"level":60},{"level":21,"growth":-1},{"level":41,"growth":-1}],
   "MORTACCIO": [{"level":1,"startingWeapon":"BONE","charName":"Mortaccio","maxHp":100,"armor":0,"regen":0,"moveSpeed":1,"power":1,"cooldown":1,"area":1,"speed":1,"duration":1,"amount":0,"luck":1,"growth":1,"greed":1,"curse":1,"magnet":0,"revivals":0,"rerolls":0,"skips":0,"banish":0},{"amount":1,"level":20,"growth":1},{"amount":1,"level":40,"growth":1},{"amount":1,"level":60},{"level":21,"growth":-1},{"level":41,"growth":-1}],
@@ -484,6 +485,7 @@ const characters = {
   "CONCETTA": [{"level":1,"startingWeapon":"TRAPANO","charName":"Concetta","maxHp":100,"armor":0,"regen":0,"moveSpeed":1.2,"power":1,"cooldown":1,"area":1,"speed":1,"duration":1,"amount":0,"luck":1,"growth":1,"greed":1,"curse":1.1,"magnet":0,"revivals":0,"rerolls":0,"skips":0,"banish":0,"onEveryLevelUp":{"area":0.01}},{"growth":1,"level":20},{"growth":1,"level":40},{"level":21,"growth":-1},{"level":41,"growth":-1}]
 };
 const weaponIDs = {
+  handBlades:"THOUSAND",
   plasmaDarts:"TRIASSO3",
   flechettes:"TRIASSO2",
   darts:"TRIASSO1",
@@ -969,6 +971,6 @@ const collisionMaps={
     "1111111111111111110000000000000000000000011111111111111111111111"
   ]}
 };
-return {collisionMaps,stages,enemies,characters,weaponIDs,passiveIDs,equipment,shop,items,stageIDs:["FOREST", "LIBRARY", "WAREHOUSE", "TOWER", "CHAPEL", "LIBRARY", "FOREST","MOLISE","GREENACRES","BONEZONE","SINKING","RASH","STAGEX","MACHINE"],pilotIDs:["ANTONIO", "CROCI", "CAMILLO", "IMELDA", "GENNARO", "GERMANA", "PASQUALINA", "CIRO", "DOMMARIO", "POPPEA", "PORTA", "LAMA", "ASSUNTA", "CONCETTA", "PUGNALA", "CRISTINA", "MORTACCIO", "CAVALLO","DRAGOGION"]};
+return {collisionMaps,stages,enemies,characters,weaponIDs,passiveIDs,equipment,shop,items,stageIDs:["FOREST", "LIBRARY", "WAREHOUSE", "TOWER", "CHAPEL", "LIBRARY", "FOREST","MOLISE","GREENACRES","BONEZONE","SINKING","RASH","STAGEX","MACHINE"],pilotIDs:["ANTONIO", "CROCI", "CAMILLO", "IMELDA", "GENNARO", "GERMANA", "PASQUALINA", "CIRO", "DOMMARIO", "POPPEA", "PORTA", "LAMA", "ASSUNTA", "CONCETTA", "PUGNALA", "CRISTINA", "MORTACCIO", "CAVALLO","DRAGOGION","NEO"]};
 })();
 if(typeof module!=="undefined")module.exports=SurvivorData;
