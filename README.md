@@ -140,13 +140,15 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | Survive 15 minutes with Kit Fisto / Maul / Anakin | Force Push / Saberstaff / Divided Blades |
 | Survive 20 minutes with Luke / 30 with Grievous | Rescue Beacon / Imperial Beacon |
 
+Recover the Galactic Atlas on Endor for optional item guide arrows. Field upgrades return on fresh missions. Recovered relics stay collected.
+
 Find the Salvage Contract on the ground to add it to drafts. Hold six evolved weapons to unlock the Sith Vault. Recover the Kyber Signet on Ilum for the Silver and Gold Kyber Foci, Jedi Ward Shard and Sith Wrath Shard. Jango starts with Kamino Saberdarts.
 
 </details>
 
 <details><summary>Shop and relics</summary>
 
-Max the Sith Vault for Jedi Mastery. Reach level 80 with Kyle or Jar Jar Binks for redraw ranks. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
+Max the Sith Vault for Jedi Mastery. Reach level 80 with Kyle, Jar Jar, Chewbacca, Boba or Grievous to unlock one Tactical Redraw rank apiece. Each purchased rank gives two free rerolls per mission. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
 
 Near spawn on Kamino, pause to buy Kyle’s FC-1 or Jar Jar’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
 

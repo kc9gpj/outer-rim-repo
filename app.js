@@ -504,16 +504,20 @@ function dialog(){
       return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(union?data[3]:data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data&&!union?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
     }).join("")+'</div><section class="evolutionlog draft-loadout"><strong>Your loadout</strong>'+loadout()+'</section>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
-    else if(!Coop.guest&&!run.signatureDraft&&!run.cards.includes("overcharge")){
-      buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||run.credits<run.redrawCost?'disabled':'')+'><b>Re-roll</b><small>New cards · '+(run.survivor?run.redrawsLeft+' uses':run.redrawCost+' CR')+'</small><small>'+Math.floor(run.credits)+' CR available</small></button>'+
+    else if((!Coop.guest||run.survivor)&&!run.signatureDraft&&!run.cards.includes("overcharge")){
+      const redrawInfo=run.survivor?run.redrawsLeft+(run.redrawsLeft===1?" use left":" uses left"):run.redrawCost+" CR";
+      buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||(!run.survivor&&run.credits<run.redrawCost)?'disabled':'')+'><b>Re-roll</b><small>'+redrawInfo+'</small></button>';
+      if(!Coop.guest)buttons+=
         '<button data-act="banish-mode" '+(!run.banishes||!run.cards.some(k=>gear[k])?'disabled':'')+'><b>Banish</b><small>Remove a card this run</small><small>'+run.banishes+' use left</small></button>'+
-        '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button></div>';
+        '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button>';
+      buttons+='</div>';
     }
   }else if(mode==="paused"){
     title="Mission paused";tag=worlds[world][0]+" · "+pilots[run.pilot].name+" · "+missionTime(run.stageTime);body="";
     const controls=run.survivor?"Move with WASD, arrow keys, either stick, or drag on mobile. Collect crystals from fallen enemies. Break supply containers for health and credits.":"Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
     buttons='<div class="actions pause-mission"><button class="primary" data-act="resume">Resume mission</button></div>'+
       '<fieldset class="pause-group"><legend>Audio</legend><div class="actions pause-audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></fieldset>';
+    if(hasItemAtlas())buttons+='<button class="secondary" data-act="guides" aria-pressed="'+profile.itemGuides+'">'+(profile.itemGuides?"Hide":"Show")+' item guides</button>';
     if(!testing&&!Coop.guest){
       const vendor=Campaign.bank();
       if(Campaign.merchantOpen(run,vendor)){
@@ -571,7 +575,9 @@ $("modal").onclick=e=>{
   const action=b.dataset.act;
   if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
+  else if(action==="redraw"&&Coop.guest){Coop.redraw();b.disabled=true}
   else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}
+  else if(action==="guides"){profile.itemGuides=!profile.itemGuides;Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="guides"]')?.focus()}
   else if(action==="music"){profile.music=!profile.music;if(!profile.music)MenuMusic.stop();Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="music"]')?.focus()}
   else if(action==="audio"){toggleSound();screen="";dialog();$("modal").querySelector('[data-act="audio"]')?.focus()}
   else if(action==="home"&&Coop.guest)Coop.leave();
@@ -790,6 +796,10 @@ function drawMinimap(){
   for(const camp of [run.rescue,run.secondRescue])if(camp&&camp.state!=="rescued")pin(camp,"#94ffb9","R");
   g.rotate(run.facing);Art.poly(g,"#ffffff",[5,0,-3,-3,-2,0,-3,3]);g.restore();
 }
+function hasItemAtlas(){
+  return profile.journal.relics.includes(2)||run?.foundRelics?.includes(2);
+}
+const guidePaths=new Map();
 let frozenDraft=null,draftWidth=0,draftHeight=0;
 function draw(){
   const drafting=run.mode==="choice"||Coop.blocked();
@@ -834,22 +844,24 @@ function draw(){
   }
   for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
+  const itemGuides=[],showItems=profile.itemGuides&&hasItemAtlas();
   let nearestChest=null,chestDistance=Infinity;
   for(const d of run.drops){
     if(d.v<0){
       const dist=(d.x-run.x)**2+(d.y-run.y)**2;
       if(dist<chestDistance){chestDistance=dist;nearestChest=d}
     }
+    if(d.kind==="relic"||(showItems&&d.kind==="fieldUpgrade"))itemGuides.push(d);
     if(d.x<ox-20||d.x>ox+W+20||d.y<oy-24||d.y>oy+H+24)continue;
     if(d.v<0){
       g.fillStyle="#ffe09726";g.beginPath();g.ellipse(d.x,d.y+4,15,6,0,0,7);g.fill();
       const top=d.y-16-(reducedMotion?0:Math.sin(run.t*3)*2);
       Art.poly(g,"#ffe3a5",[d.x,top-4,d.x+4,top,d.x,top+4,d.x-4,top]);
-      g.save();g.translate(d.x,d.y);g.scale(16*Galaxy.spritePixel/18,15*Galaxy.spritePixel/13);g.translate(-d.x,-d.y);
+      g.save();g.translate(d.x,d.y);g.scale(18*Galaxy.spritePixel/18,17*Galaxy.spritePixel/13);g.translate(-d.x,-d.y);
       g.fillStyle=d.rewards===5?"#ba78de":d.rewards===3?"#498ba7":"#b17a42";g.fillRect(d.x-9,d.y-6,18,13);g.fillStyle="#ffe7a2";g.fillRect(d.x-9,d.y-2,18,3);g.fillRect(d.x-2,d.y-4,4,9);g.restore()}
     else if(d.kind==="bacta"){
       const y=d.y-(reducedMotion?0:Math.sin(run.t*4)*2);
-      g.save();g.translate(d.x,y);g.scale(16*Galaxy.spritePixel/18,Galaxy.spritePixel);g.translate(-d.x,-y);
+      g.save();g.translate(d.x,y);g.scale(18*Galaxy.spritePixel/18,1.12*Galaxy.spritePixel);g.translate(-d.x,-y);
       g.fillStyle="#15342f";g.fillRect(d.x-8,y-7,16,14);g.strokeStyle="#91ffba";g.lineWidth=2;g.strokeRect(d.x-8,y-7,16,14);
       g.fillStyle="#d8ffe5";g.fillRect(d.x-2,y-5,4,10);g.fillRect(d.x-5,y-2,10,4);g.restore();
     }else if(d.kind==="codeCylinder"){
@@ -859,7 +871,7 @@ function draw(){
       Art.poly(g,"#e9cf83",[d.x,d.y-11,d.x+10,d.y,d.x,d.y+11,d.x-10,d.y]);
       g.fillStyle="#fcebc4";g.textAlign="center";g.font="bold 11px monospace";g.fillText(Galaxy.relicNames[d.relic],d.x,d.y-17);
     }else if(d.kind==="fieldUpgrade"){
-      g.fillStyle="#342643";g.fillRect(d.x-10,d.y-10,20,20);
+      g.fillStyle="#342643";g.fillRect(d.x-11,d.y-11,22,22);
       g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 16px monospace";if(Galaxy.sheet(d.id)?.[0].isSpecialOnly){
         const [color,path]=powerGlyphs[d.id];g.save();g.translate(d.x-10,d.y-10);g.scale(.85,.85);g.strokeStyle=color;g.lineWidth=2;g.stroke(new Path2D(path));g.restore();
       }else g.fillText("+",d.x,d.y+5);
@@ -1108,6 +1120,29 @@ function draw(){
     if(lastMarkerLabel&&Math.abs(tx-lastMarkerLabel.x)<120&&Math.abs(ty-lastMarkerLabel.y)<17)ty=lastMarkerLabel.y-19;
     g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
   }
+  const occupied=[];
+  for(const item of itemGuides){
+    const dx=(item.x-run.x)*s,dy=(item.y-run.y)*s;
+    if(Math.abs(dx)<cw/2-side&&Math.abs(dy)<ch/2)continue;
+    const halfX=Math.max(18,cw/2-side-19),halfY=Math.max(18,ch/2-50);
+    const factor=Math.min(halfX/(Math.abs(dx)||1),halfY/(Math.abs(dy)||1));
+    let x=cw/2+dx*factor,y=ch/2+dy*factor;
+    const vertical=Math.abs(dx)*halfY>Math.abs(dy)*halfX;
+    for(let i=1;occupied.some(p=>Math.abs(p.x-x)<16&&Math.abs(p.y-y)<16)&&i<=itemGuides.length*2;i++){
+      const offset=(i%2?1:-1)*Math.ceil(i/2)*17;
+      if(vertical)y=Math.max(ch/2-halfY,Math.min(ch/2+halfY,ch/2+dy*factor+offset));
+      else x=Math.max(cw/2-halfX,Math.min(cw/2+halfX,cw/2+dx*factor+offset));
+    }
+    occupied.push({x,y});
+    const glyph=powerGlyphs[item.id],color=glyph?.[0]||"#8fffae";
+    g.save();g.translate(x,y);g.save();g.rotate(Math.atan2(dy,dx));Art.poly(g,color,[13,0,6,-4,6,4]);g.restore();
+    g.fillStyle="#13212a";g.fillRect(-7,-7,14,14);g.strokeStyle=color;
+    if(glyph){
+      if(!guidePaths.has(item.id))guidePaths.set(item.id,new Path2D(glyph[1]));
+      g.translate(-7,-7);g.scale(.58,.58);g.lineWidth=2;g.stroke(guidePaths.get(item.id));
+    }else Art.poly(g,color,[0,-6,5,0,0,6,-5,0]);
+    g.restore();
+  }
   if(run.courier)marker(run.courier,"Courier","#ffcf69",8);
   if(run.reviveChest)marker(run.reviveChest,"Revive chest","#83ffc3",24);
   if(run.supply)marker(run.supply,"Supply pod","#efb35c",14);
@@ -1237,6 +1272,7 @@ function updateMissionAudio(){
   const playing=sound&&!document.hidden&&run.mode==="play"&&!showingChest()&&!Coop.blocked();
   const lightningLevel=playing?Math.max(lightningVolume(run.fx),run.wingmate?lightningVolume(run.wingmate.fx):0):0;
   CombatAudio.syncLightning(audio,lightningLevel);
+  CombatAudio.footsteps(audio,run,playing);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
 let lastDraftAt=-Infinity;

@@ -32,3 +32,46 @@ test("Sidious's evolution line waits for actual play after claiming the chest",(
   run.chestReveals.shift();run.advanceWeapons(0);assert.ok(run.events.has("quote:unlimited"));
   run.events.clear();run.advanceWeapons(0);assert.ok(!run.events.has("quote:unlimited"));
 });
+
+test("deflections rotate, Kyle fires once per volley, and Air Wing alternates by pass",()=>{
+  const heard=[];
+  class Audio {
+    constructor(src){this.src=src;this.paused=true}
+    pause(){}
+    play(){heard.push(this.src.split("/").pop());return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  const audio={currentTime:1};
+  const luke=new Survivor(1,0);luke.walking=true;luke.facing=0;
+  for(let i=0;i<3;i++){
+    luke.t=audio.currentTime++;
+    assert.ok(luke.deflectBolt({x:luke.x+12,y:luke.y,vx:-100,vy:0,deflectable:true}));
+    for(const event of luke.events)api.play(audio,event,luke);
+    luke.events.clear();
+  }
+  assert.deepEqual(heard,["reflect-1.mp3","reflect-2.mp3","reflect-3.mp3"]);
+  const kyle=new Survivor(16,0);
+  for(let i=0;i<3;i++){
+    kyle.attack({id:"disc",i,count:3});
+    for(const event of kyle.events)api.play(audio,event,kyle);
+    kyle.events.clear();
+  }
+  assert.equal(heard.filter(s=>s==="fc1-volley.mp3").length,1);
+  kyle.gear={goldWing:9};kyle.airWingRank=1;
+  let passes=0,start;
+  for(let i=0;i<900;i++){
+    kyle.t+=1/60;audio.currentTime+=1/60;kyle.advanceWeapons(1/60);
+    if(start!==kyle.squadronStart.goldWing){passes++;start=kyle.squadronStart.goldWing}
+    for(const event of kyle.events)api.play(audio,event,kyle);
+    kyle.events.clear();
+  }
+  const flybys=heard.filter(s=>s.startsWith("air-wing-"));
+  assert.ok(passes>=2);assert.equal(flybys.length,passes);
+  assert.ok(flybys.every((s,i)=>i===0||s!==flybys[i-1]));
+  kyle.walking=true;kyle.enemies=[];kyle.walkCycle=.1;api.footsteps(audio,kyle,true);
+  kyle.walkCycle=.55;api.footsteps(audio,kyle,true);
+  assert.match(heard.at(-1),/^step-sand-/);
+  const count=heard.length;kyle.enemies=[{x:kyle.x,y:kyle.y,hp:1}];
+  audio.currentTime++;kyle.walkCycle=.1;api.footsteps(audio,kyle,true);
+  assert.equal(heard.length,count);
+});

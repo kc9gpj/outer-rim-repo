@@ -86,7 +86,7 @@ const Coop=(()=>{
     share.credits=Math.floor(mate.creditCents/100);
     return share;
   }
-  function attach(resume){
+  function attach(resume,redraw=0){
     if(crewRecruits)run.beginRescue(crewRecruits);
     mate.priorRescues=new Set([run.rescue,run.secondRescue].filter(c=>c?.state==="rescued").map(c=>c.pilot));
     mate.beforeFinale=run.stageTime<Galaxy.duration;
@@ -98,7 +98,7 @@ const Coop=(()=>{
     run.onCredit=amount=>{mate.creditCents+=Math.round(amount*100)};
     mate.onCredit=amount=>{run.credits=Math.round((run.credits+amount)*100)/100;run.onCredit(amount)};
 
-    if(!resume)mate.equip({});
+    if(!resume)mate.equip(redraw?{redraw}:{});
     if(mate.mode==="choice"&&(mate.level<run.level||run.mode!=="choice"))mate.choose(0);
     mate.chestReveals=[];mate.x=run.x+32;mate.y=run.y;run.resolveTerrain(mate,10);
     if(run.survivor)mate.lightSources=run.lightSources;
@@ -116,10 +116,10 @@ const Coop=(()=>{
     const destination=nextPlanet??world,operative=nextPilot??pilot;
     if(!mate){disconnect();world=destination;pilot=operative;start();return}
     send({type:"rewards",reward:rewards()});
-    const nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks;
+    const redraw=mate.perks?.redraw||0,nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks;
     detach();returning=null;mission++;
     world=destination;pilot=operative;start();
-    mate=new run.constructor(nextWing,world);mate.vaultUnlocked=vaultUnlocked;mate.draftUnlocks=draftUnlocks;attach(false);
+    mate=new run.constructor(nextWing,world);mate.vaultUnlocked=vaultUnlocked;mate.draftUnlocks=draftUnlocks;attach(false,redraw);
     snapshot(performance.now());
   }
   function selectNext(key,id){
@@ -153,7 +153,7 @@ const Coop=(()=>{
     sock.onroom=token=>{url=new URL("#join="+token,location.href).href;advertise(performance.now());if(requestedInvite)inviteField()};
     sock.onseat=()=>advertise(performance.now());
     sock.onleft=()=>{if(mate){rewards();returning=mate;detach();status("Wingmate left · solo difficulty restored")}advertise(performance.now())};
-    sock.onopen=()=>{if(join)send({type:"join",pilot,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
+    sock.onopen=()=>{if(join)send({type:"join",pilot,redraw:Campaign.bank().ranks.redraw||0,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
     sock.onclose=()=>{
       if(sock!==connection)return;
       connection=null;listing=null;retryAt=performance.now()+15000;if(guest||mate)detach();url="";
@@ -192,7 +192,7 @@ const Coop=(()=>{
         const resume=returning&&identity===msg.id&&returning.mode!=="lost";
         mate=resume?returning:new run.constructor(msg.pilot,world);returning=null;identity=msg.id;
         if(!resume)mate.draftUnlocks=validUnlocks(msg.draftUnlocks);
-        mate.vaultUnlocked=mate.vaultUnlocked||msg.vaultUnlocked===true;attach(resume);
+        mate.vaultUnlocked=mate.vaultUnlocked||msg.vaultUnlocked===true;attach(resume,Number.isInteger(msg.redraw)?Math.max(0,Math.min(Galaxy.data.shop.redraw.max,msg.redraw)):0);
         screen="";status("Co-op · "+pilots[mate.pilot].name+" joined");return
       }
       if(!mate||(msg.mission??0)!==mission)return;
@@ -205,6 +205,7 @@ const Coop=(()=>{
           guestWidth=Math.max(320,Math.min(8192,msg.w));guestHeight=Math.max(240,Math.min(8192,msg.h));
         }
       }
+      if(msg.type==="redraw"&&msg.round===round&&mate.mode==="choice"&&mate.survivor&&mate.canRedraw&&mate.redrawsLeft>0){mate.draftAction("redraw");round++}
       if(msg.type==="pick"&&msg.round===round&&mate.mode==="choice"&&Number.isInteger(msg.index)&&mate.cards[msg.index]){mate.choose(msg.index);round++}
       if(msg.type==="chest"&&msg.round===round&&mate.chestReveals?.length){mate.chestReveals.shift();round++}
     };
@@ -269,7 +270,7 @@ const Coop=(()=>{
     lastFrame=now;
     const state={reward:rewards()};
     for(const k of ["survivor","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
-    for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","pilot","x","y","facing","walkLeft","walkCycle","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
+    for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","canRedraw","pilot","x","y","facing","walkLeft","walkCycle","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     for(const k of ["shots","fields","fx"])state[k]=run[k].concat(mate[k]);
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
@@ -400,7 +401,7 @@ const Coop=(()=>{
       run.x+=dx+correctionX*adjust;run.y+=dy+correctionY*adjust;
       correctionX*=1-adjust;correctionY*=1-adjust;
       run.resolveTerrain(run,10);
-      if(mag){run.walkCycle=((run.walkCycle||0)+Math.hypot(dx,dy)/70)%1;run.facing=Math.atan2(y,x);run.walking=true;if(Math.abs(x)>.08)run.walkLeft=x<0}
+      if(mag){run.walkCycle=((run.walkCycle||0)+Math.hypot(dx,dy)/Galaxy.strideLength(run.pilot))%1;run.facing=Math.atan2(y,x);run.walking=true;if(Math.abs(x)>.08)run.walkLeft=x<0}
     }
     const key=x+","+y;
     if(key!==lastInput||now-inputAt>350){send({type:"move",mission,x,y,at:Math.round(now),w:Math.round(run.halfW*2),h:Math.round(run.halfH*2)});lastInput=key;inputAt=now}
@@ -423,5 +424,5 @@ const Coop=(()=>{
     disconnect();browsedRoom="";guest=false;
   }
   return {joinPublic,cancelPublic,selectNext,nextCrew,rewardSeconds:()=>guest?guestSeconds:seconds(run),get guest(){return guest},join,invite,leave,disconnect,redeploy,prepare,after,blocked,other,snapshot,guestInput,status,watchedReward,
-    pick:index=>send({type:"pick",mission,round,index}),chest:()=>send({type:"chest",mission,round})};
+    redraw:()=>send({type:"redraw",mission,round}),pick:index=>send({type:"pick",mission,round,index}),chest:()=>send({type:"chest",mission,round})};
 })();

@@ -801,3 +801,5 @@ html { overflow:hidden; }
   #shop-seals .actions { margin:2px 0; }
   #game #lab { width:48%; }
 }
+
+.dialog.mode-choice .drafttools [data-act="redraw"] small { display:block; }

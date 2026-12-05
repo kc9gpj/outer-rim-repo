@@ -50,6 +50,22 @@ test("field items survive a full inventory and library floor XP uses its map val
   assert.equal(r.gear.cell,1);
 });
 
+test("collected map passives return next mission while recovered relics stay collected",()=>{
+  const first=new Survivor(0,1,()=>0);
+  first.seedFieldUpgrades();
+  for(const drop of [first.drops.find(d=>d.id==="ration"),first.drops.find(d=>d.kind==="relic")]){
+    first.x=drop.x;first.y=drop.y;first.step(.01);
+    assert.ok(!first.drops.includes(drop));
+  }
+  first.seedFieldUpgrades();
+  assert.equal(first.gear.ration,1);
+  assert.ok(!first.drops.some(d=>d.kind==="relic"));
+  const next=new Survivor(0,1,()=>0);
+  next.knownRelics=first.foundRelics;next.draftUnlocks=["ration"];next.seedFieldUpgrades();
+  assert.ok(next.drops.some(d=>d.id==="ration"));
+  assert.ok(!next.drops.some(d=>d.kind==="relic"));
+});
+
 test("stage tables drive every minute, preserve the Naboo duel, and send pursuit at the time limit",()=>{
   for(let w=0;w<7;w++)for(const fast of [false,true]){
     const r=new Survivor(0,w,()=>.51);r.fast=fast;r.setViewport(720,400);

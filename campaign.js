@@ -21,7 +21,7 @@ const Campaign=(()=>{
   function savePlayTime(ms){return write(timeKey,Math.round(ms))}
   const shopLabels={seal1:"Equipment seal I",seal2:"Equipment seal II",defang:"Ion inhibitor",redraw:"Tactical redraw",skip:"Reserve orders",banish:"Target exclusion",ration:"Salvage contract",prism:"Jedi mastery"};
   const upgrades=Object.fromEntries(Object.entries(Galaxy.data.shop).map(([id,item])=>[id,{
-    name:shopLabels[id]||Galaxy.gear[id][0],effect:Galaxy.describe(item.stats)+" per rank.",
+    name:shopLabels[id]||Galaxy.gear[id][0],effect:id==="redraw"?"Two rerolls per rank, refreshed each mission.":Galaxy.describe(item.stats)+" per rank.",
     icon:Galaxy.gear[id]?id:"archive",base:item.base,max:item.max,tradeoff:id==="beacon"
   }]));
   const legacyBase={power:18,hull:12,stride:24,pull:15,volley:250,splitter:250,rescue:120};
@@ -186,7 +186,7 @@ const Campaign=(()=>{
     const honors=j.shopHonors??=[];
     if(gear.vault===9)add(honors,"prism");
     if((world===0||world===6)&&v.time>=1860)add(honors,"forceRecall");
-    if([16,17].includes(v.pilot)&&v.level>=80)add(honors,"redraw"+v.pilot);
+    if([16,17,6,7,11].includes(v.pilot)&&v.level>=80)add(honors,"redraw"+v.pilot);
     if(world>=7&&world<=11&&v.time>=[900,1800,1800,900,900][world-7])add(honors,"skip"+world);
     if(v.banished>=10)add(honors,"seal1");
     if(v.banished>=20)add(honors,"seal2");
@@ -232,7 +232,7 @@ const Campaign=(()=>{
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
     const log=data.journal||freshJournal();
-    const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
+    const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,itemGuides:data.itemGuides!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
     profileBases.set(result,{journal:JSON.parse(JSON.stringify(log)),ref:log,reset:resetStamp()});
     return result;
   }
@@ -278,8 +278,8 @@ const Campaign=(()=>{
     return {journal,sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
   }
   function clearProgress(reset=newStamp()){
-    const {publicGame,fast,music,sound}=profile();
-    localStorage.setItem(profileKey,JSON.stringify({publicGame,fast,music,sound}));
+    const {publicGame,fast,music,sound,itemGuides}=profile();
+    localStorage.setItem(profileKey,JSON.stringify({publicGame,fast,music,sound,itemGuides}));
     localStorage.removeItem(bankKey);localStorage.removeItem(missionKey);
     localStorage.setItem(resetKey,reset);
     for(let i=localStorage.length-1;i>=0;i--){

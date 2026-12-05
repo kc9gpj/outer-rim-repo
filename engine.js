@@ -37,6 +37,7 @@ const Galaxy = (() => {
     ["Petranaki Arena","Geonosian Gauntlet","Arena Champion","eca16a","593d31",["picador","Geonosian guard","arena beast"]],
     ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","seeker droid","temple sentinel"]],
     ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]]);
+  const strideLength=id=>id===2?48:id===6||id===8?83:70;
   const relicNames=["Field manual","Quartermaster cipher","Galactic atlas","Force chronometer","Jedi star chart","Signal amplifier","Merchant transponder","Kyber signet","Forbidden archive","Imperial testament","Memory prism"];
   const sectorTheme=id=>[2,5,4,5,3,1,6][id-7]??id;
   const enemyVoices=[
@@ -811,8 +812,8 @@ const Galaxy = (() => {
       this.inv=recovery;
       const armored=Math.max(amount*.38,amount-(this.gear.plating||0)*2)*(this.pilot===3?.78:1);
       const heavyFloor=heavy?this.maxHp*.13:0;
-      const damage=this.survivor?Math.max(1,amount-this.stats.armor):Math.max(armored,heavyFloor)*(this.pilot===8?.9:1)*(this.coopActive?1.25:1);
-      this.hp=Math.max(0,this.hp-Math.max(1,damage));
+      const damage=this.survivor?(this.stats.armor>0?Math.max(1,amount-this.stats.armor):amount):Math.max(1,Math.max(armored,heavyFloor)*(this.pilot===8?.9:1)*(this.coopActive?1.25:1));
+      this.hp=Math.max(0,this.hp-damage);
       this.regenAt=this.t+3;
       this.events.add(this.coopActive?"hurt:"+this.pilot:"hurt");this.hurtGlow=.32;this.shake=heavy?6:3;
       if(heavy){this.kx=Math.cos(a)*230;this.ky=Math.sin(a)*230}
@@ -822,7 +823,7 @@ const Galaxy = (() => {
       if(!this.hp&&this.revived<(this.survivor?this.stats.revivals:(this.gear.rescue||0))){
         this.revived++;this.hp=this.maxHp*(.5+(this.gear.badge||0)*.08);this.inv=2;this.events.add("revive");
         this.fx.push({k:"pulse",x:this.x,y:this.y,r:150,a:0,arc:Math.PI,life:.32});
-        for(const e of this.enemies){const dx=e.x-this.x,dy=e.y-this.y;if(Math.hypot(dx,dy)<150)this.damage(e,0,Math.atan2(dy,dx),65)}
+        if(!this.survivor)for(const e of this.enemies){const dx=e.x-this.x,dy=e.y-this.y;if(Math.hypot(dx,dy)<150)this.damage(e,0,Math.atan2(dy,dx),65)}
       }
       if(!this.hp){
         if(this.coopActive){this.downed=true;this.walking=false;this.kx=this.ky=0;this.shots=[];this.fields=[]}
@@ -1248,6 +1249,7 @@ const Galaxy = (() => {
             if(this.mode==="won")return;
           }else{
             const mate=this.wingmate;
+            if(mate&&!mate.downed&&mate.deflectBolt(h))continue;
             if(mate&&!mate.downed&&Math.hypot(mate.x-h.x,mate.y-h.y)<13){
               mate.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy);h.age=h.limit;continue;
             }
@@ -2079,8 +2081,7 @@ const Galaxy = (() => {
         this.crossedDune=true;this.events.add("quote:sand");
       }
       if(this.walking){
-        const stride=this.pilot===2?48:this.pilot===6||this.pilot===8?83:70;
-        this.walkCycle=((this.walkCycle||0)+travelled/stride)%1;
+        this.walkCycle=((this.walkCycle||0)+travelled/strideLength(this.pilot))%1;
         if(Math.abs(mx)>.08)this.walkLeft=mx<0;
       }else this.walkCycle=0;
     }
@@ -2249,7 +2250,7 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {relicNames,sectorTheme,rareSupplies,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,dividedBladeDamage,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,stationSpacing,stationDeck,stationBridge,cellSize,gear,ranks,Run,duration,phases,sectorPhases};
+  return {strideLength,relicNames,sectorTheme,rareSupplies,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,dividedBladeDamage,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,stationSpacing,stationDeck,stationBridge,cellSize,gear,ranks,Run,duration,phases,sectorPhases};
 })();
 const survivorRules=typeof module!=="undefined"?require("./survivor.js")(Galaxy,require("./survivor-data.js")):createSurvivorRules(Galaxy,SurvivorData);
 Object.assign(Galaxy,survivorRules);

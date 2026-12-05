@@ -1242,6 +1242,12 @@ test("fresh and progressed drafts use pickup, time, rank and lifetime unlock cri
   assert.equal(c.shopCap("redraw",p.journal),0);
   c.record(p,"rex",7,{pilot:16,level:80,time:900,gear:{vault:9}});
   assert.equal(c.shopCap("redraw",p.journal),1);
+  for(const id of [6,7,11,17]){
+    c.record(p,"early"+id,0,{pilot:id,level:79,gear:{}});
+  }
+  assert.equal(c.shopCap("redraw",p.journal),1);
+  for(const id of [6,7,11,17,17])c.record(p,"honor"+id,0,{pilot:id,level:80,gear:{}});
+  assert.equal(c.shopCap("redraw",p.journal),5);
   assert.equal(c.shopCap("skip",p.journal),1);
   assert.equal(c.shopCap("prism",p.journal),5);
 });

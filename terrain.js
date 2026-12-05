@@ -100,7 +100,7 @@ const TerrainArt=(()=>{
     g.restore();
   }
   function container(g,c,w){
-    const color=palettes[Galaxy.sectorTheme(w)];g.save();g.translate(c.x,c.y);
+    const color=palettes[Galaxy.sectorTheme(w)];g.save();g.translate(c.x,c.y);g.scale(1.12,1.12);
     if(c.hp<=0){
       for(let i=0;i<4;i++){g.fillStyle=i%2?color[3]:"#354049";g.fillRect(Math.cos(i*2+c.phase)*11,Math.sin(i*2+c.phase)*6,5,2)}
     }else{
@@ -236,7 +236,7 @@ const TerrainArt=(()=>{
     g.save();g.translate(d.x,d.y);const credit=d.kind==="credits",magnet=d.kind==="magnet";
     if(!Galaxy.rareSupplies[d.kind]){
       const pixels=credit?(d.coinValue>1?16:12):16;
-      const scale=pixels*Galaxy.spritePixel/18;g.scale(scale,scale);
+      const scale=1.12*pixels*Galaxy.spritePixel/18;g.scale(scale,scale);
     }
     ellipse(g,0,0,9,9,"#192b37");g.strokeStyle=credit?"#ffd87e":magnet?"#82ffec":"#bab1ff";g.lineWidth=2;
     if(Galaxy.rareSupplies[d.kind]){
