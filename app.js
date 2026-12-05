@@ -140,6 +140,19 @@ $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
 const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13];
 const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19];
+for(const id of rosterOrder)$("intel-pilot").add(new Option(pilots[id].name,id));
+function showOperativeIntel(id){
+  const {weapons,hp,move,traits,growth}=Galaxy.operativeIntel(id);
+  $("intel-pilot").value=String(id);
+  const starter=weapons.map(w=>gear[w][0]).join(" + ");
+  const behavior=weapons.map(w=>Galaxy.equipmentText[w]).join(" ");
+  $("trait").innerHTML='<div class="intel-base"><b>'+hp+' HP</b><b>Move speed '+move+'%</b><small>Base stats · 100% is standard speed</small></div>'+
+    '<div>'+powerIcon(weapons[0])+' <strong>'+starter+'</strong> · '+behavior+'</div>'+
+    (traits.length?'<div>'+traits.join(" · ")+'</div>':'')+
+    (growth.length?'<div><strong>With levels</strong> · '+growth.join(" · ")+'</div>':'')+
+    (id!==pilot?'<small>Preview only · '+pilots[pilot].name+' is selected</small>':'');
+}
+$("intel-pilot").onchange=()=>showOperativeIntel(Number($("intel-pilot").value));
 function select(){
   showPlayTime();shop();
   $("fast-mode").checked=profile.fast;
@@ -150,8 +163,7 @@ function select(){
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
   Art.portrait($("title-portrait"),pilot);$("title-pilot").textContent=p.name;
   $("new-mission").className=savedMission?"secondary":"primary";
-  const starter=Galaxy.starter(pilot);
-  $("trait").innerHTML=powerIcon(starter)+gear[starter][0]+(pilot===14?" + "+gear.holdout[0]:"")+" · "+Galaxy.equipmentText[starter]+" "+Galaxy.data.characters[Galaxy.data.pilotIDs[pilot]][0].maxHp+" HP.";
+  showOperativeIntel(pilot);
   const lockedToggle=$("locked-operatives"),showLocked=lockedToggle.getAttribute("aria-expanded")==="true";
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);const ready=!!hint&&profile.journal.eligible.includes(i);b.dataset.recruit=String(ready);b.disabled=!!hint&&(!ready||Campaign.bank().credits<Campaign.crewPrice(i));b.hidden=!!hint&&!ready&&!showLocked;b.querySelector(".role").textContent=hint||pilots[i].role});
   const locked=[...$("pilots").children].filter(b=>b.disabled&&b.dataset.recruit!=="true").length;

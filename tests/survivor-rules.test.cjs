@@ -1,6 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {Survivor,data,sheet,recipe}=require("../engine.js");
+const {Survivor,data,sheet,recipe,operativeIntel}=require("../engine.js");
 
 test("each operative starts with the matching weapon and character modifiers",()=>{
   const starts=data.pilotIDs.map((_,i)=>require("../engine.js").starter(i));
@@ -9,6 +9,10 @@ test("each operative starts with the matching weapon and character modifiers",()
     assert.equal(r.character[0].startingWeapon,data.weaponIDs[starts[i]]);
     assert.deepEqual(r.gear,i===14?{dl44:1,holdout:1}:{[starts[i]]:1});
     assert.equal(r.maxHp,r.character[0].maxHp);
+    const intel=operativeIntel(i);
+    assert.deepEqual(intel.weapons,Object.keys(r.gear));
+    assert.equal(intel.hp,r.maxHp);
+    assert.equal(intel.move,Math.round(100*r.stats.moveSpeed));
     for(let rank=1;rank<=sheet(starts[i]).length+Number(!!sheet(starts[i])[0].evoInto);rank++){
       r.gear[starts[i]]=rank;
       const w=r.weaponStats(starts[i]);

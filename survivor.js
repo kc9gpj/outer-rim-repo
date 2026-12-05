@@ -103,6 +103,49 @@ function createSurvivorRules(Galaxy,data){
       return (v>=0?"+":"")+(flat?v:Math.round(100*v)+"%")+" "+labels[k];
     }).join(", ");
   }
+  function operativeIntel(pilot){
+    const [base,...milestones]=data.characters[data.pilotIDs[pilot]];
+    const weapons=[starter(pilot),...(base.exWeapons||[]).map(key=>byWeapon[key])];
+    const labels={armor:"armor",regen:"HP/sec",amount:"projectile",revivals:"revival",power:"damage",speed:"projectile speed",duration:"weapon duration",area:"weapon area",cooldown:"cooldown",magnet:"pickup range",growth:"XP gain",greed:"credit gain",curse:"enemy strength",moveSpeed:"move speed"};
+    const flat=new Set(["armor","regen","amount","revivals"]);
+    const format=(key,delta)=>{
+      const value=flat.has(key)?delta:Number((delta*100).toFixed(2));
+      const plural=(key==="amount"||key==="revivals")&&Math.abs(value)!==1?"s":"";
+      return (value>0?"+":"")+value+(flat.has(key)?"":"%")+" "+labels[key]+plural;
+    };
+    const traits=[];
+    for(const key of Object.keys(labels)){
+      if(key==="moveSpeed")continue;
+      const baseline=flat.has(key)||key==="magnet"?0:1;
+      const delta=base[key]-baseline;
+      if(delta)traits.push(format(key,delta));
+    }
+    if(base.exLevels)traits.push("Starts with a level-up choice");
+    if(weapons.includes("handBlades"))traits.push("Evolved blades drift behind her");
+    if(pilot===18)traits.push("Any chest can evolve a ready weapon");
+    const growth=[];
+    if(base.onEveryLevelUp)growth.push(Object.entries(base.onEveryLevelUp).map(([key,value])=>format(key,value)).join(", ")+" each level");
+    const groups=new Map();
+    for(const row of milestones){
+      const gains=Object.entries(row).filter(([key,value])=>labels[key]&&!(key==="growth"&&Math.abs(value)===1));
+      if(!gains.length)continue;
+      const text=gains.map(([key,value])=>format(key,value)).join(", ");
+      if(!groups.has(text))groups.set(text,[]);
+      groups.get(text).push(row.level);
+    }
+    for(const [text,levels] of groups){
+      const fading=["area","cooldown"].find(key=>base[key]!==1&&milestones.some(row=>row[key]&&text===format(key,row[key])&&(base[key]-1)*row[key]<0));
+      if(fading){
+        let value=base[fading];
+        const progression=levels.map(level=>{
+          value+=milestones.find(row=>row.level===level&&row[fading])[fading];
+          return Math.round(value*100)+"%";
+        });
+        growth.push(labels[fading]+" becomes "+progression.join(" → ")+" at levels "+levels.join(", "));
+      }else growth.push(text+" at "+(levels.length===1?"level ":"levels ")+levels.join(", "));
+    }
+    return {weapons,hp:base.maxHp,move:Math.round(base.moveSpeed*100),traits,growth};
+  }
   function cumulative(rows,rank){
     const stats={...rows[0]};
     for(const row of rows.slice(1,rank))for(const [k,v] of Object.entries(row))if(typeof v==="number")stats[k]=(stats[k]||0)+v;
@@ -1190,6 +1233,6 @@ function createSurvivorRules(Galaxy,data){
       }else this.shots.push(s);
     }
   }
-  return {Survivor,evolvedWeapon,startingDraft,survivorViewScale,spritePixel:worldUnits/100,data,starter,recipe,describe,sheet,equipmentText,species};
+  return {Survivor,evolvedWeapon,startingDraft,survivorViewScale,spritePixel:worldUnits/100,data,starter,operativeIntel,recipe,describe,sheet,equipmentText,species};
 }
 if(typeof module!=="undefined")module.exports=createSurvivorRules;

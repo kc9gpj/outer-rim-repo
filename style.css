@@ -698,3 +698,17 @@ html { overflow:hidden; }
   .dialog .pause-group,.dialog .pause-exit { margin-block:3px; padding-block:2px; }
   #lab button,#lab select { min-height:28px; }
 }
+
+#operative-intel { flex:none; display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:start; padding:6px 10px; border:1px solid #354552; border-left:3px solid #ddb477; background:#101b24; border-radius:5px; }
+#menu.at-title #operative-intel,#menu.choose-sector #operative-intel { display:none; }
+#operative-intel label { display:grid; gap:3px; font-size:11px; color:#b1c4d2; }
+#intel-pilot { max-width:100%; font:600 14px system-ui,sans-serif; padding:4px; border:1px solid #495d6b; border-radius:4px; background:#1b2936; color:#fff1d7; }
+#operative-intel #trait { margin:0; font:13px/1.35 system-ui,sans-serif; }
+#trait strong { color:#ecf1f4; }
+#trait .intel-base { display:flex; gap:4px 12px; align-items:baseline; flex-wrap:wrap; color:#ffcf89; }
+#trait small { color:#b5c4d0; }
+#trait .powerGlyph { width:18px; height:18px; margin:0; }
+@media (max-height:450px),(pointer:coarse) and (max-width:600px) {
+  #operative-intel { padding:3px 6px; gap:7px; }
+  #operative-intel #trait { font-size:12px; line-height:1.25; }
+}
