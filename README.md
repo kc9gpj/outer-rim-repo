@@ -93,7 +93,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/ahsoka-tano.webp" width="48" height="48" alt=""> Ahsoka Tano | Available to recruit from the start |
 | <img src="media/guide/operatives/luke-skywalker.webp" width="48" height="48" alt=""> Luke Skywalker | Defeat 100,000 enemies |
 | <img src="media/guide/operatives/leia-organa.webp" width="48" height="48" alt=""> Leia Organa | Recover 1,000 HP |
-| <img src="media/guide/operatives/darth-vader.webp" width="48" height="48" alt=""> Darth Vader | Earn 5,000 credits in one run |
+| <img src="media/guide/operatives/darth-vader.webp" width="48" height="48" alt=""> Darth Vader | Defeat Vader on Mustafar, or earn 5,000 credits in one run to recruit him |
 | <img src="media/guide/operatives/yoda.webp" width="48" height="48" alt=""> Yoda | Force Pulse VII |
 | <img src="media/guide/operatives/boba-fett.webp" width="48" height="48" alt=""> Boba Fett | Wrist Rockets IV |
 | <img src="media/guide/operatives/darth-sidious.webp" width="48" height="48" alt=""> Darth Sidious | Force Lightning IV |

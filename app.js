@@ -184,7 +184,7 @@ function select(){
     button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});
-  if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
+  if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"")+(world===4?" Follow Vader’s marker for an optional duel.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
   if(world>=7){
@@ -787,7 +787,7 @@ function drawMinimap(){
     g.fillStyle=color;
     g.font="bold 14px monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(symbol,x,y);
   }
-  for(const c of run.lightSources||[])if(c.hp>0&&Math.hypot(c.x-run.x,c.y-run.y)<=range*1.5)pin(c,"#ffd178","□");
+  for(const c of run.lightSources||[])if(c.hp>0)pin(c,"#ffd178","□");
   for(const d of run.drops)if(d.v<=0)pin(d,d.maraKey||d.kind==="codeCylinder"?"#83dcff":d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":d.kind==="bacta"?"+":"◆");
   if(world===6||!run.survivor&&!run.landmark.claimed)pin(Galaxy.landmarks[Galaxy.sectorTheme(run.world)],"#83cafa","◇");
   if(run.courier)pin(run.courier,"#ffce70","◆");
@@ -1146,7 +1146,7 @@ function draw(){
   if(run.courier)marker(run.courier,"Courier","#ffcf69",8);
   if(run.reviveChest)marker(run.reviveChest,"Revive chest","#83ffc3",24);
   if(run.supply)marker(run.supply,"Supply pod","#efb35c",14);
-  const vader=run.rescue?.state==="duel"?run.enemies.find(e=>e.vader&&e.hp>0):null;
+  const vader=camps.some(c=>c?.pilot===8&&c.state==="duel")?run.enemies.find(e=>e.vader&&e.hp>0):null;
   for(const camp of camps)if(camp&&camp.state!=="rescued")marker(camp.pilot===8&&vader?vader:camp,pilots[camp.pilot].name,camp.pilot===8?"#ff9d88":"#8fffe1",0);
   const maul=world===6&&run.boss?run.enemies.find(e=>e.rank===2&&e.hp>0):null;
   if(world===6&&!testing&&run.mode!=="won"&&(!run.boss||maul)){

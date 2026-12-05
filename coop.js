@@ -79,7 +79,7 @@ const Coop=(()=>{
       const personal=Campaign.evidence(mate);
       personal.counts[0]=run.kills;
       personal.counts[2]=run.trooperKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
-      share.evidence={...personal,mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
+      share.evidence={...personal,vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
     }
     share.won=run.mode==="won";
     share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);

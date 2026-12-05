@@ -81,7 +81,7 @@ test("every sector starts with a reachable credit and cache loot collects immedi
 test("a successful supply roll puts a visible cache within walking distance on every sector",()=>{
   for(let w=0;w<7;w++){
     const r=new Survivor(0,w,()=>0);
-    r.setViewport(740,420);r.addLight();const crate=r.crates[0];assert.ok(crate);
+    r.inv=10;r.setViewport(740,420);r.addLight();const crate=r.crates[0];assert.ok(crate);
     assert.ok(Math.abs(crate.x-r.x)<370&&Math.abs(crate.y-r.y)<210);
     const before=r.credits;
     for(let i=0;i<300&&crate.hp>0;i++){
@@ -161,4 +161,36 @@ test("redraws consume one mission charge and exclude only the last offer",()=>{
   const final=[...run.cards];
   run.draftAction("redraw");
   assert.deepEqual(run.cards,final);
+});
+
+test("original planets start with two distinct reachable caches and resuming does not reseed them",()=>{
+  for(let w=0;w<7;w++){
+    const r=new Survivor(0,w);
+    r.seedFieldUpgrades();
+    r.seedFieldUpgrades();
+    assert.equal(r.crates.length,2);
+    for(const c of r.crates){
+      assert.ok(Math.abs(c.x)<370&&Math.abs(c.y)<210);
+      assert.equal(r.wallAt(r.tileColumn(c.x),r.tileRow(c.y)),0);
+    }
+    assert.ok(Math.hypot(r.crates[0].x-r.crates[1].x,r.crates[0].y-r.crates[1].y)>24);
+  }
+});
+
+test("group boss waves roll one standard chest from the carrier's final life",()=>{
+  for(const [world,minute,count] of [[10,12,2],[11,5,4]]){
+    const r=new Survivor(0,world,()=>.51);
+    r.t=minute*60;r.director();
+    const bosses=r.enemies.filter(e=>e.rank);
+    assert.equal(bosses.length,count);
+    assert.equal(bosses.filter(e=>e.prize).length,1);
+    const carrier=bosses.find(e=>e.prize);
+    carrier.remainingLives=2;
+    for(const e of bosses)r.damage(e,e.hp);
+    assert.equal(r.drops.filter(d=>d.v<0).length,0);
+    r.t+=1;r.director();
+    const returned=r.enemies.find(e=>e.hp>0&&e.prize);
+    r.damage(returned,returned.hp);
+    assert.equal(r.drops.filter(d=>d.v<0).length,1);
+  }
 });

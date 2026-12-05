@@ -104,6 +104,9 @@ const TerrainArt=(()=>{
     if(c.hp<=0){
       for(let i=0;i<4;i++){g.fillStyle=i%2?color[3]:"#354049";g.fillRect(Math.cos(i*2+c.phase)*11,Math.sin(i*2+c.phase)*6,5,2)}
     }else{
+      ellipse(g,0,2,20,8,"#ffbf4840");
+      g.fillStyle="#372817";g.fillRect(-11,-19,22,5);
+      g.fillStyle="#ffda77";g.fillRect(-9,-18,6,3);g.fillRect(3,-18,6,3);
       ellipse(g,1,5,16,6,"#10171e70");g.fillStyle="#27323a";g.fillRect(-12,-13,24,20);
       g.fillStyle=c.hit?"#fff5d9":color[3];g.fillRect(-10,-11,20,15);
       g.fillStyle="#40505a";g.fillRect(-13,-12,26,3);g.fillRect(-13,2,26,3);

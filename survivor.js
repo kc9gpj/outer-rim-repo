@@ -417,6 +417,7 @@ function createSurvivorRules(Galaxy,data){
     }
     updateRegion(){if(this.lightSources){this.crates=this.lightSources;return}super.updateRegion()}
     beginRescue(recruits=[]){
+      if(this.world===4&&!recruits.includes(8))this.secondRescue??={pilot:8,...this.openGround({x:-2600,y:4200},30),state:"hidden"};
       if(this.rescue)return;
       const pod={0:[14,5300,-3900],2:[9,-4300,3700],4:[12,2100,-4700]}[this.world];
       if(pod&&!recruits.includes(pod[0]))this.rescue={pilot:pod[0],x:pod[1],y:pod[2],state:"hidden"};
@@ -496,6 +497,9 @@ function createSurvivorRules(Galaxy,data){
       const heading=this.stage.axis==="VERTICAL"?Math.PI/2:0;
       const opening=this.nearbySupplySite(heading,180);
       this.drops.push({...opening,kind:"credits",v:0,coinValue:1});
+      if(this.world<=6){
+        for(const angle of [heading+.35,heading+Math.PI-.35])this.placeCache(this.nearbySupplySite(angle,180));
+      }
       this.fieldUpgradesPlaced=true;
     }
     takeFieldItem(id){
@@ -533,7 +537,8 @@ function createSurvivorRules(Galaxy,data){
       this.lightSources=this.lightSources.filter(c=>c.hp>0);this.crates=this.lightSources;
       let pos;
       if(!this.lightSources.some(c=>Math.abs(c.x-this.x)<w&&Math.abs(c.y-this.y)<h)){
-        pos=this.nearbySupplySite(angle,Math.min(240,h*.7));
+        const edge=Math.min(w/Math.abs(Math.cos(angle)),h/Math.abs(Math.sin(angle)));
+        pos=this.nearbySupplySite(angle,edge*.86);
       }else if(stage.lightSites?.length){
         const span=64*this.tileSize;
         const col=Math.floor(this.tileColumn(ahead.x)/64),row=Math.floor(this.tileRow(ahead.y)/64);
@@ -548,9 +553,12 @@ function createSurvivorRules(Galaxy,data){
         }
       }
       pos=this.openGround(pos||ahead,12);
-      if(this.lightSources.some(c=>Math.hypot(c.x-pos.x,c.y-pos.y)<24))return;
+      this.placeCache(pos);
+    }
+    placeCache(pos){
+      if(this.lightSources.some(c=>c.hp>0&&Math.hypot(c.x-pos.x,c.y-pos.y)<24))return;
       this.lightSources.push({...pos,crate:true,id:"light/"+(++this.serial),r:10,hp:1,maxHp:1,phase:this.random()*tau,rank:0});
-      if(this.lightSources.length>stage.cap){
+      if(this.lightSources.length>this.stage.cap){
         this.lightSources.sort((a,b)=>Math.hypot(a.x-this.x,a.y-this.y)-Math.hypot(b.x-this.x,b.y-this.y));this.lightSources.pop();
       }
       this.crates=this.lightSources;
@@ -632,7 +640,7 @@ function createSurvivorRules(Galaxy,data){
       this.rewardChest(e);
     }
     rewardChest(e){
-      if(e.prize){
+      if(e.prize&&(e.remainingLives||1)===1){
         const [five,three,one]=e.prize.chances,luck=this.stats.luck;
         const count=this.random()*100<five*luck?5:this.random()*100<three*luck?3:this.random()*100<one*luck?1:0;
         if(count)this.drops.push({v:-1,x:e.x,y:e.y,rewards:count,canEvolve:e.prize.prizeTypes.map(type=>type==="EVOLUTION")});
@@ -878,7 +886,14 @@ function createSurvivorRules(Galaxy,data){
         this.stageMinute=minute;
         this.stageEvents=this.stageEvents.filter(ev=>ev.left>0);
         for(const ev of wave.events||[])this.stageEvents.push({...ev,realAt:this.t-(this.stageTime-minute*60)/(this.fast?2:1)+(ev.delay||0)/1000,left:1+(ev.repeat||0),minute});
-        for(const id of wave.bosses||[]){const e=this.spawnUnit(id,true);if(e){e.prize=wave.treasure;if(minute===25&&this.world<=6)e.unlockHyper=true}}
+        let carrier;
+        for(const id of wave.bosses||[]){
+          const e=this.spawnUnit(id,true);
+          if(!e)continue;
+          carrier??=e;
+          if(minute===25&&this.world<=6)e.unlockHyper=true;
+        }
+        if(carrier)carrier.prize=wave.treasure;
         this.spawnAt=0;
       }
       for(const event of this.stageEvents)if(event.left&&(event.realAt===undefined?this.stageTime>=event.at:this.t>=event.realAt)){

@@ -112,7 +112,7 @@ const Campaign=(()=>{
     account.ranks={};account.spent={};return write(bankKey,account);
   }
   const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666];
-  const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
+  const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Defeat Vader on Mustafar or earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
   const sectorHints=["","Reach level 20 on Tatooine","Reach level 40 on Hoth","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
@@ -157,7 +157,7 @@ const Campaign=(()=>{
   }
   function evidence(run){
     const pod=[run.rescue,run.secondRescue].find(c=>c?.state==="rescued"&&c.pilot===[14,null,9,null,12][run.world]);
-    return {singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
+    return {singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,vader:run.secondRescue?.pilot===8&&run.secondRescue.state==="rescued",mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
   }
   function record(p,id,world,v){
     if(!id||!v||!p.journal)return false;
@@ -208,6 +208,7 @@ const Campaign=(()=>{
     if(j.totals[1]>=1000)add(j.eligible,5);
     if(v.gear?.rockets>=4)add(j.eligible,7);
     if(v.credits>=5000)add(j.eligible,8);
+    if(v.vader&&world===4)add(j.owned,8);
     if(v.gear?.lightning>=4)add(j.eligible,10);
     if(v.time>=1200&&v.curse>=1.1)add(j.eligible,11);
     if(v.gear?.mind>=7)add(j.eligible,15);

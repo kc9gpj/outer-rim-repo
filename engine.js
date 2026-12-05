@@ -1461,8 +1461,9 @@ const Galaxy = (() => {
           this.fx.push({k:"rupture",x:e.x,y:e.y,r:e.r*3.3,a:incoming,life:.72});
           this.events.add("blast");this.shake=6;
         }
-        if(e.vader&&this.rescue?.state==="duel"){
-          this.rescue.state="rescued";this.ally={x:e.x,y:e.y,pilot:8,until:this.t+60,fireAt:this.t};
+        const duel=e.vader&&[this.rescue,this.secondRescue].find(c=>c?.pilot===8&&c.state==="duel");
+        if(duel){
+          duel.state="rescued";this[duel===this.secondRescue?"secondAlly":"ally"]={x:e.x,y:e.y,pilot:8,until:this.t+60,fireAt:this.t};
           this.fx.push({k:"pulse",x:e.x,y:e.y,r:75,a:0,arc:Math.PI,life:.32});
           this.events.add("rescue");this.notice="Darth Vader unlocked · fighting alongside you for 60s";this.messageUntil=this.t+6;
         }
@@ -2151,7 +2152,7 @@ const Galaxy = (() => {
           const damage=e.gripDamage;e.gripDamage=0;this.releaseGrip(e,damage,e.evolvedGrip,e.gripOwner);
           if(e.hp<=0)continue;
         }
-        const camp=e.guard&&(e.guardPilot===11?this.secondRescue:this.rescue);
+        const camp=e.guard&&(e.guardPilot!==undefined&&this.secondRescue?.pilot===e.guardPilot?this.secondRescue:this.rescue);
         if(camp&&(d>360||Math.hypot(e.x-camp.x,e.y-camp.y)>235)){
           e.strikeAt=0;const rx=camp.x-e.x,ry=camp.y-e.y,len=Math.hypot(rx,ry);
           if(len>25){if(Math.abs(rx)>1)e.facingLeft=rx<0;const move=Math.min(len,e.speed*dt);e.x+=rx/len*move;e.y+=ry/len*move;this.resolveTerrain(e,e.r*.7)}
