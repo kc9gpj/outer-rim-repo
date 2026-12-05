@@ -132,13 +132,19 @@ if(id===8){F(g,"#3c434c",[-S-.6,-10.6,-2,-10.6,-2.6,-7.6,-S+.4,-7]);F(g,"#3c434c
 if([0,1,2,4,7].includes(id)){D(g,"#231a14",[-3.3,-.6,3.3,-.6,3.2,1,-3.2,1]);if(id<2)D(g,"#b9c0c3",[.2,-.6,1.6,-.6,1.6,1,.2,1])}}
 function backArm(g,B,id,armed,sw){const S=B.sw,lw=B.lw||1,sx=-S+1.6,sy=-8.6;let hx=-S+.6-sw*2.6,hy=1.8;if(armed&&B.two){hx=4.6;hy=-1.8}else if(armed&&B.shoto){hx=-S-.6;hy=1.6}const ex=(sx+hx)/2-1.4,ey=(sy+hy)/2+1.6;if(armed&&B.shoto)saber(g,id===12?"#ff5163":id===11?"#7aff9d":Galaxy.pilots[id].color,hx,hy,-2.4,8,1.6);limb(g,B.ar[1],0,sx,sy,ex,ey,1.4*lw,1.1*lw);limb(g,B.ar[1],0,ex,ey,hx,hy,1.1*lw,.9*lw);hand(g,B.hd||B.sk[1],hx,hy)}
 function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&id===17){oct(g,"#5e86ee",hx,hy-2,2.5,1);oct(g,"#c2ecff",hx+.5,hy-3,1,0)}if(armed&&!gun&&id!==10&&id!==17)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2);if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
-function bobaFett(g,x,y,s,m,reduce,jango=false){
+function bobaFett(g,x,y,s,m,reduce,jango=false,armed=true){
     const metal=jango?"#c0cbd3":"#748d62",trim=jango?"#386caa":"#984c45";
     const stride=m.walking&&!reduce?Math.sin(m.walkCycle*Math.PI*2)*3:0;
     g.save();g.translate(x,y);g.scale(m.walkLeft?-s:s,s);
     const poly=(color,pts)=>Art.poly(g,color,pts);
     g.fillStyle="#121a2780";g.beginPath();g.ellipse(0,14,10,3,0,0,7);g.fill();
-    if(!jango)poly("#514e3e",[-8,-11,-3,-9,-5,12,-13,10,-10,4]);
+    if(!jango){
+      const trail=stride*.45;
+      poly("#34392e",[-7,-12,-3,-9,-7,9,-10,8,-12+trail,11,-14+trail,7]);
+      poly("#736f4e",[-8,-11,-5,-10,-9,6,-12+trail,8]);
+      poly("#313f44",[-12,-12,-11,-18,-10,-19,-9,-17,-8,-13,-8,1,-11,2,-13,0]);
+      poly("#92926c",[-11,-14,-10,-18,-9,-14,-9,-4,-11,-3]);
+    }
     poly("#546578",[-11,-11,-9,-17,-7,-12,-5,-12,-5,3,-11,3]);
     for(const side of [-1,1]){
       const foot=side*(4+stride);poly("#373f4d",[side*5,0,side,1,foot-2,13,foot+3,13]);
@@ -163,10 +169,29 @@ function bobaFett(g,x,y,s,m,reduce,jango=false){
     g.fillStyle="#d6b672";g.fillRect(-9,-11,3,1.4);g.fillRect(7,-10,2,1);
     g.fillStyle="#5b493b";for(const x of [-5,-1,3])g.fillRect(x,0,2.6,2.5);
     g.fillStyle="#8ba8ac";g.fillRect(-5,-16.8,4,.55);
-    g.fillStyle="#c2c9c3";g.fillRect(-7,-26,1,12);g.fillRect(-8,-27,4,2);g.restore();
+    g.fillStyle="#c2c9c3";g.fillRect(-7,-26,1,12);g.fillRect(-8,-27,4,2);
+    if(!jango){
+      poly("#b6a66c",[-7,-19,-7,-15,-6,-14,-6,-19]);
+      poly("#a85b4e",[-6,-18,7,-18,7,-16,3,-16,2,-14,0,-14,-1,-16,-6,-16]);
+      poly("#10191b",[-5.5,-17.5,6.5,-17.5,5.5,-16,2.6,-15.8,2,-10,.1,-11,-.7,-15.8,-5,-16]);
+      poly("#60745c",[-6,-15,-2,-13,-1,-10,-5,-12]);
+      poly("#435344",[6.6,-15,4,-13,3,-10,6,-12]);
+      poly("#d1bb87",[-4.7,-21.6,-2.9,-22.5,-3.5,-21,-4.9,-20.6]);
+      poly("#b69043",[-9,-12,-6,-11,-6,-8,-10,-8,-11,-9]);
+      poly("#797d5a",[-4,-5,0,-4,4,-5,3,-2,-3,-2]);
+      g.fillStyle="#c57058";g.fillRect(-5,-9,2.6,.8);
+      if(armed){
+        rifle(g,3,-5);
+        poly("#7c8986",[8,-6.8,15,-6.8,15,-5.1,8,-5.1]);
+        g.fillStyle="#313a37";for(const x of [9,11,13])g.fillRect(x,-6.8,.8,1.7);
+        limb(g,"#813f36","#59342d",-7,-7,-2,-4,1.7,1.4);
+        hand(g,"#625e52",-1,-4);hand(g,"#777363",6,-4.5);
+      }
+    }
+    g.restore();
   }
 function hero(g,id,x,y,s=1,armed=true,motion=null,reduce=false){
-if(id===7||id===18){bobaFett(g,x,y,s,motion||{},reduce,id===18);return}
+if(id===7||id===18){bobaFett(g,x,y,s,motion||{},reduce,id===18,armed);return}
 const B=H[id],m=motion||{},walk=!!m.walking,t=(m.walkCycle||0)*TAU,sw=walk?Math.sin(t):0,cw=walk?Math.cos(t):0,vert=Math.abs(Math.sin(m.facing||0)),an=walk&&!reduce,bob=an?-Math.abs(cw)*1.1:0,b=bob/B.h,wave=an?Math.sin(t)*.07:0;
 g.save();g.translate(x,y);g.scale(s,s);g.lineJoin="round";if(m.walkLeft)g.scale(-1,1);
 g.save();g.translate(0,15);g.scale(B.w,B.h);g.translate(0,-15);

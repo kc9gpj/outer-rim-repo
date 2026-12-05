@@ -335,8 +335,8 @@ function recipe(k){
   return warning+(held.length?held:links).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
 }
 function drawChoiceMenu(){
-  screen="";dialog();hud();
-  if(run.mode!=="play")return;
+  screen="";dialog();
+  if(run.mode!=="play"){hud();return}
   previous=performance.now();carry=0;
   run.shake=0;
 }
@@ -774,7 +774,11 @@ function drawMinimap(){
   for(const camp of [run.rescue,run.secondRescue])if(camp&&camp.state!=="rescued")pin(camp,"#94ffb9","R");
   g.rotate(run.facing);Art.poly(g,"#ffffff",[5,0,-3,-3,-2,0,-3,3]);g.restore();
 }
+let frozenDraft=null,draftWidth=0,draftHeight=0;
 function draw(){
+  const drafting=run.mode==="choice"||Coop.blocked();
+  if(drafting&&frozenDraft===run&&draftWidth===arena.width&&draftHeight===arena.height)return;
+  frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
   drawMinimap();
   const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
   g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
@@ -1221,8 +1225,10 @@ function updateMissionAudio(){
   CombatAudio.syncLightning(audio,lightningLevel);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
+let lastDraftAt=-Infinity;
 function frame(now){
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.12,elapsed);previous=now;
+  if(run&&(run.mode==="choice"||run.wingmate?.mode==="choice"))lastDraftAt=now;
   let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
   if(pad){
     const held=Array.from(pad.buttons,b=>b.pressed),pressed=i=>held[i]&&!previousPadButtons[i];
@@ -1279,8 +1285,9 @@ function frame(now){
         const x=useRight?rx:lx,y=useRight?ry:ly;
         mx+=Math.abs(x)>.15?x:0;my+=Math.abs(y)>.15?y:0;
       }
-      carry+=dt;
-      const clockOverflow=(document.hidden?0:elapsed-dt)/Math.max(1,Math.floor(carry*60));
+      const simulationDelta=now-lastDraftAt<250?Math.min(dt,1/60):dt;
+      carry+=simulationDelta;
+      const clockOverflow=(document.hidden?0:elapsed-simulationDelta)/Math.max(1,Math.floor(carry*60));
       while(carry>=1/60&&run.mode==="play"&&!showingChest()&&!Coop.blocked()){Coop.prepare(1/60);run.step(1/60,mx,my,clockOverflow);Coop.after();carry-=1/60}
     }else{
       carry=0;
