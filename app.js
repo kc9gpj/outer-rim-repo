@@ -62,11 +62,26 @@ function shop(){
       const selected=account.sealed.includes(id);button.setAttribute("aria-pressed",selected);button.disabled=!selected&&account.sealed.length>=capacity;
     }
   }
+  updateShopPicker("upgrade-picker","#stock .stock-item");
+  updateShopPicker("seal-picker","#seal-options button");
   $("refund").disabled=!refund;
   $("refund").textContent=refund?"Refund all upgrades · +"+refund.toLocaleString()+" CR":"Refund all upgrades";
 }
+function updateShopPicker(id,selector){
+  const picker=$(id),items=[...document.querySelectorAll(selector)].filter(item=>!item.hidden);
+  const selected=items.find(item=>item.id===picker.value)||items[0];
+  const options=items.map(item=>{
+    const name=item.querySelector("strong")?.textContent||item.textContent;
+    return new Option(name,item.id);
+  });
+  picker.replaceChildren(...options);
+  if(selected)picker.value=selected.id;
+  const update=()=>{for(const item of items)item.classList.toggle("inspected",item.id===picker.value)};
+  picker.onchange=update;update();
+}
 function screenKey(e,k,scope,back){
   if(k==="escape"){e.preventDefault();back();return}
+  if(e.target.tagName==="SELECT")return;
   const direction={arrowleft:-1,arrowup:-1,arrowright:1,arrowdown:1}[k];
   if(!direction)return;
   e.preventDefault();
@@ -82,7 +97,8 @@ async function refreshLobby(){
     if(controller.signal.aborted||Coop.guest)return;
     if(rooms.length)FirebaseGame.prepareOffer();else FirebaseGame.discardOffer();
     const list=$("lobby-rooms"),focused=document.activeElement?.dataset.room;
-    list.replaceChildren();
+    const roomPicker=$("room-picker"),selectedRoom=roomPicker.value;
+    list.replaceChildren();roomPicker.replaceChildren();
     for(const room of rooms){
       if(!worlds[room.world])continue;
       const button=document.createElement("button");button.className="secondary lobby-room";button.dataset.room=room.id;
@@ -91,8 +107,13 @@ async function refreshLobby(){
       button.append(orb,part("strong",worlds[room.world][0]),part("small",(room.fast?"Hurry":"Normal")+" · "+timer(room.elapsed)+" in"),part("b","Join ▸"));
       button.setAttribute("aria-label","Join "+worlds[room.world][0]+", "+(room.fast?"Hurry":"Normal")+" mode, "+timer(room.elapsed)+" elapsed");
       button.onclick=()=>{unlockAudio();phoneLandscape();$("lobby-status").textContent="Joining mission…";for(const b of list.children)b.disabled=true;Coop.joinPublic(room.id)};
+      roomPicker.add(new Option(button.getAttribute("aria-label"),room.id));
       list.append(button);if(room.id===focused)button.focus({preventScroll:true});
     }
+    $("room-picker-label").hidden=list.children.length<=4;
+    if([...roomPicker.options].some(o=>o.value===selectedRoom))roomPicker.value=selectedRoom;
+    roomPicker.onchange=()=>{for(const b of list.children)b.hidden=!$("room-picker-label").hidden&&b.dataset.room!==roomPicker.value};
+    roomPicker.onchange();
     if(!$("lobby-status").textContent.startsWith("Room closed"))$("lobby-status").textContent=rooms.length?"":"No open games right now. Deploy with Public game on to host one.";
   }catch{if(!controller.signal.aborted)$("lobby-status").textContent="Lobby unavailable. Retrying…"}
   finally{if(lobbyRequest===controller)lobbyRequest=null}
@@ -144,6 +165,11 @@ for(const id of rosterOrder)$("intel-pilot").add(new Option(pilots[id].name,id))
 function showOperativeIntel(id){
   const {weapons,hp,move,traits,growth}=Galaxy.operativeIntel(id);
   $("intel-pilot").value=String(id);
+  const inspect=$("use-inspected"),hint=Campaign.unlockHint(id,profile);
+  inspect.disabled=Boolean(hint)&&(!profile.journal.eligible.includes(id)||Campaign.bank().credits<Campaign.crewPrice(id));
+  const label=inspect.querySelector("span");
+  label.textContent=(id===pilot?"Selected · ":inspect.disabled?"":hint?"Recruit · ":"Select · ")+pilots[id].name+(hint?" · "+hint:"");
+  if(inspect.dataset.pilot!==String(id)){Art.portrait(inspect.firstChild,id);inspect.dataset.pilot=String(id)}
   const starter=weapons.map(w=>gear[w][0]).join(" + ");
   const behavior=weapons.map(w=>Galaxy.equipmentText[w]).join(" ");
   $("trait").innerHTML='<div class="intel-base"><b>'+hp+' HP</b><b>Move speed '+move+'%</b><small>Base stats · 100% is standard speed</small></div>'+
@@ -152,6 +178,8 @@ function showOperativeIntel(id){
     (growth.length?'<div><strong>With levels</strong> · '+growth.join(" · ")+'</div>':'')+
     (id!==pilot?'<small>Preview only · '+pilots[pilot].name+' is selected</small>':'');
 }
+$("use-inspected").onclick=()=>$("pilots").children[rosterOrder.indexOf(Number($("intel-pilot").value))].click();
+$("sector-picker").onchange=()=>$("sectors").children[sectorOrder.indexOf(Number($("sector-picker").value))].click();
 $("intel-pilot").onchange=()=>showOperativeIntel(Number($("intel-pilot").value));
 function select(){
   showPlayTime();shop();
@@ -170,6 +198,12 @@ function select(){
   lockedToggle.hidden=!locked;
   lockedToggle.textContent=(showLocked?"Hide":"Show")+" locked operatives ("+locked+")";
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});
+  const sectorPicker=$("sector-picker");
+  sectorPicker.replaceChildren(...sectorOrder.map((id,index)=>{
+    const button=$("sectors").children[index],option=new Option(worlds[id][0]+(button.disabled?" · "+button.title:""),id);
+    option.disabled=button.disabled;return option;
+  }));
+  sectorPicker.value=String(world);
   if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
@@ -408,16 +442,16 @@ function missionResults(){
     const row=card[id]||{};
     rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
     const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
-    if(weapons.length&&!field)breakdown.push('<details><summary>'+name+' · weapon damage</summary><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></details>');
+    if(weapons.length&&!field)breakdown.push('<details name="result-detail"><summary>'+name+' · weapon damage</summary><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></details>');
   }
   const stats=[["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
   return '<section class="mission-results"><dl class="result-totals">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl><table><thead><tr><th>Operative</th><th>Kills</th><th>Damage</th><th>Bosses¹</th>'+(coop?'<th>Revives</th>':'')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table><small>¹ Includes minibosses.</small>'+breakdown.join("")+(run.partialScore?'<small>Combat breakdown starts when this older save was resumed.</small>':'')+'</section>';
 }
 function redeployOptions(){
   const next=Coop.nextCrew();
-  const button=(key,id,name,selected)=>'<button class="secondary" data-next="'+key+'" data-id="'+id+'" aria-pressed="'+(id===selected)+'">'+(key==="planet"?'<canvas width="32" height="32" aria-hidden="true"></canvas>':'')+name+'</button>';
-  const planets=Coop.guest?'':'<fieldset><legend>Next planet</legend>'+sectorOrder.filter(i=>Campaign.sectorUnlocked(i,profile)).map(i=>button("planet",i,worlds[i][0],next.planet)).join("")+'</fieldset>';
-  return '<details class="redeploy-options"><summary>Next mission · <b data-next-name></b> · <b data-next-planet></b></summary>'+planets+'<fieldset><legend>Your operative</legend><div>'+rosterOrder.filter(i=>!Campaign.unlockHint(i,profile)).map(i=>button("pilot",i,pilots[i].name,next.pilot)).join("")+'</div></fieldset><small data-next-crew></small></details>';
+  const options=(ids,selected,name)=>ids.map(id=>'<option value="'+id+'"'+(id===selected?' selected':'')+'>'+name(id)+'</option>').join("");
+  const planets=Coop.guest?'':'<label>Next planet <select data-next="planet">'+options(sectorOrder.filter(i=>Campaign.sectorUnlocked(i,profile)),next.planet,i=>worlds[i][0])+'</select></label>';
+  return '<details name="result-detail" class="redeploy-options"><summary>Next mission · <b data-next-name></b> · <b data-next-planet></b></summary>'+planets+'<label>Your operative <select data-next="pilot">'+options(rosterOrder.filter(i=>!Campaign.unlockHint(i,profile)),next.pilot,i=>pilots[i].name)+'</select></label><small data-next-crew></small></details>';
 }
 function refreshRedeploy(){
   const summary=$("modal").querySelector("[data-next-crew]");
@@ -537,10 +571,7 @@ function dialog(){
   }
   if(mode==="won"||mode==="lost")buttons='<div class="result-scroll">'+missionResults()+(testing?"":redeployOptions())+'</div>'+buttons;
   modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+(!watched&&(mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2>'+(body?'<p>'+body+'</p>':'')+buttons+'</div>';
-  if(mode==="won"||mode==="lost"){
-    for(const canvas of modal.querySelectorAll('[data-next="planet"] canvas'))canvas.getContext("2d").drawImage(Art.orb(Number(canvas.parentElement.dataset.id),true),0,0,32,32);
-    refreshRedeploy();
-  }
+  if(mode==="won"||mode==="lost")refreshRedeploy();
   if(watched)return;
   if(mode==="chest"){
     const button=modal.querySelector('[data-act="close-chest"]');
@@ -555,16 +586,18 @@ function dialog(){
   const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button"));
   focus?.focus({preventScroll:true});
 }
+$("modal").addEventListener("change",e=>{
+  const key=e.target.dataset.next;
+  if(!key)return;
+  const id=Number(e.target.value);
+  Coop.selectNext(key,id);
+  if(key==="pilot")pilotCue(id);
+  refreshRedeploy();
+});
 $("modal").onclick=e=>{
   const b=e.target.closest("button");if(b?.dataset.act==="close-chest"){closeChest();return}
   if(!b||b.disabled||!run||choiceLocked()||(run.mode==="choice"&&e.detail>1))return;
   const action=b.dataset.act;
-  if(b.dataset.next){
-    const key=b.dataset.next;Coop.selectNext(key,Number(b.dataset.id));
-    if(key==="pilot")pilotCue(Number(b.dataset.id));
-    for(const option of $("modal").querySelectorAll('[data-next="'+key+'"]'))option.setAttribute("aria-pressed",option===b);
-    refreshRedeploy();return;
-  }
   if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
   else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}
@@ -646,7 +679,7 @@ function operativeKey(e,k){
 }
 $("modal").addEventListener("keydown",e=>{
   if(e.key!=="Tab"||e.ctrlKey||e.metaKey||e.altKey)return;
-  const items=[...$("modal").querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.checkVisibility());
+  const items=[...$("modal").querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.checkVisibility());
   const edge=e.shiftKey?items[0]:items.at(-1);
   if(!edge||document.activeElement===edge){
     e.preventDefault();e.stopPropagation();
@@ -1278,8 +1311,12 @@ function frame(now){
       else if(pressed(15))cyclePower(1);
       else if(pressed(0))demo();
     }else if(!run||run.mode!=="play"){
-      const scope=!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
-      if(pressed(0))(idx<0?list[0]:list[idx])?.click();
+      const scope=!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
+      const active=list[idx];
+      if(active?.tagName==="SELECT"&&(pressed(14)||pressed(15)||pressed(0))&&active.options.length){
+        active.selectedIndex=(active.selectedIndex+(pressed(14)?-1:1)+active.options.length)%active.options.length;
+        active.dispatchEvent(new Event("change"));
+      }else if(pressed(0))(idx<0?list[0]:active)?.click();
       else if(dir&&dir!==previousPadDirection)list[(idx+dir+list.length)%list.length]?.focus();
     }
     previousPadButtons=held;previousPadDirection=dir;
