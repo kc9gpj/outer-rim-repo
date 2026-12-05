@@ -1032,7 +1032,7 @@ function createSurvivorRules(Galaxy,data){
         const x=this.x+Math.cos(a)*worldUnits*.78+Math.cos(offset)*r;
         const y=this.y+Math.sin(a)*worldUnits*.78+Math.sin(offset)*r;
         this.blast(id,x,y,.13*worldUnits*area,power,"circle");
-        this.fx.push({k:"strafe",flyby:i===0,gold:side===1,x,y,a:a+Math.PI/3,life:.22,tint:side===1?"#ffd775":"#ff8877",r:.13*worldUnits*area});
+        this.fx.push({k:"strafe",evolved,flyby:i===0,gold:side===1,x,y,a:a+Math.PI/3,life:.22,tint:side===1?"#ffd775":"#ff8877",r:.13*worldUnits*area});
       }
       if(!i)this.events.add(evolved?"airWing":id==="goldWing"?"goldStrike":"redStrike");
     }

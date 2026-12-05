@@ -171,7 +171,7 @@ const CombatAudio=(()=>{
     {clip:"hurt-kit"}, {clip:"hurt-sidious"},
     {clips:["enemy-droid-1","enemy-droid-2","enemy-droid-3"],rate:.86},
     {clip:"hurt-anakin"}, {clip:"hurt-maul"}, {clip:"hurt-han"},
-    {clip:"hurt-obi"}, {clip:"hurt-rex"}, {clip:"hurt-nass"}
+    {clip:"hurt-obi"}, {clip:"hurt-rex"}, {clip:"jarjar-hurt"}
   ];
   const enemyTakes={galak:1,seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
   const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
@@ -208,7 +208,7 @@ const CombatAudio=(()=>{
   }
   const quotes={rescue:"hello",evolve:"power",minibossDefeated:"ground",revive:"odds"};
   const characterClips={nabooPodracing:"quote-podracing",chewieRoar:"chewie-victory",grievousCough:"grievous-cough",anakinReckoning:"quote-fun",yodaYell:"yoda-pulse",areaSecure:"tk421-post",leiaRescue:"leia-rescue"};
-  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",rexReady:"rex-ready",nassReady:"gungan-call1"};
+  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",rexReady:"rex-ready",jarJarReady:"jarjar-ready"};
   const battleSounds={
     saberFlight:[["saber-flight"],.36,.38],rotorSweep:[["rotor-sweep"],.36,.4],
     fulcrumCut:[["fulcrum-cut","saber-swing2"],.33,.32],sundering:[["divided-cut","saber-swing5"],.38,.32],
@@ -216,11 +216,11 @@ const CombatAudio=(()=>{
     crossfireVolley:[["crossfire-shot"],.36,.55],
     mindTrick:[["mind-trick"],.46,1],forceHarmony:[["force-harmony"],.48,1],
     discThrow:[["rex-disc"],.26,.35],discRebound:[["disc-rebound"],.15,.65],shrapnelBurst:[["disc-burst"],.26,.60],
-    playerBoomaLaunch:[["booma-flight"],.31,.42],playerBoomaBurst:[["booma-burst1","booma-burst2"],.37,.55],
+    playerBoomaLaunch:[["booma-plasma-bounce"],.34,.42],playerBoomaBurst:[["booma-plasma-impact"],.45,.55],
     goldStrike:[["gold-pass"],.24,2.1],redStrike:[["red-laser"],.28,.8],airWing:[["air-wing-pass"],.33,2.1],
     aatCannon:[["aat-cannon"],.6,.38],fambaaShield:[["fambaa-shield"],.67,2],
-    boomaLaunch:[["booma-flight","booma-flight2"],.42,.48],
-    boomaImpact:[["booma-episode-one"],.56,.62],
+    boomaLaunch:[["booma-plasma-bounce"],.34,.48],
+    boomaImpact:[["booma-plasma-impact"],.56,.62],
     gunganCall:[["gungan-call1","gungan-call2","gungan-call3","gungan-call4","gungan-call5","gungan-call6"],.68,5],
     oomCommand:[["oom-command1","oom-command2","oom-command3"],.57,5],
     battleBlaster:[["battle-blaster","enemybolt-eaw"],.25,.50],
@@ -929,6 +929,23 @@ const CombatArt=(()=>{
   function effect(g,f,color,reduce=false){
     const p=Math.min(1,f.life/.32),age=1-p;g.save();g.translate(f.x,f.y);
     color=f.tint||color;
+    if(f.k==="strafe"&&f.evolved){
+      const phase=Math.max(0,Math.min(1,1-f.life/.22));
+      const side=f.gold?1:-1;
+      if(f.flyby&&!reduce){
+        g.save();g.translate(side*(-44+phase*30),-18);g.scale(side*.45,.45);
+        Art.poly(g,"#182332a8",[-17,-13,-2,-5,15,-1,19,0,15,1,-2,5,-17,13,-12,3,-18,2,-18,-2,-12,-3]);g.restore();
+      }
+      for(const offset of [-1,1]){
+        const x=offset*Math.min(4,f.r*.18),y=-Math.abs(offset)*2;
+        const distance=reduce?0:Math.max(0,1-phase*4)*22;
+        const length=reduce?12:Math.max(0,1-phase)*28;
+        line(g,x-side*(distance+length),y-(distance+length)*.65,x-side*distance,y-distance*.65,"#ff343e90",4);
+        line(g,x-side*(distance+length),y-(distance+length)*.65,x-side*distance,y-distance*.65,"#ffe2cb",1.4);
+      }
+      g.globalAlpha=1-phase;facets(g,reduce?3:6,2,Math.min(f.r,23)*(.25+.65*phase),1.6,.3,"#ff9d73");
+      g.restore();return;
+    }
     if(f.k==="crossfire"||f.k==="strafe"){
       g.rotate(f.a);g.globalAlpha=p;
       if(f.k==="strafe"){

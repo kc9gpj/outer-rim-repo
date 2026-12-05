@@ -17,7 +17,7 @@ const Galaxy = (() => {
     {name:"Han Solo",role:"Smuggler",color:"#edbd78",weapon:"dl44",hp:100,speed:150,detail:"Two blasters cover opposing diagonals. Gain 1% damage per level."},
     {name:"Obi-Wan Kenobi",role:"Jedi General",color:"#86ccff",weapon:"mind",hp:50,speed:195,detail:"Start with a bonus level. Jedi Mind Trick clears nearby enemies."},
     {name:"Captain Rex",role:"501st Captain",color:"#79abeb",weapon:"disc",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
-    {name:"Boss Nass",role:"Gungan Leader",color:"#8ed79b",weapon:"booma",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
+    {name:"Jar Jar Binks",role:"Gungan General",color:"#8ed79b",weapon:"booma",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
     {name:"Jango Fett",role:"Mandalorian bounty hunter",color:"#88bfff",weapon:"darts",hp:300,speed:150,detail:"Two revives, 30% extra damage and +1% enemy strength each level. Any chest can evolve a ready weapon."}
   ];
   const worlds = [

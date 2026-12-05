@@ -24,6 +24,8 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 </details>
 
+Rebel Air Wing fires paired red lasers into its two rotating target zones.
+
 <details><summary>Operative loadouts and evolution recipes</summary>
 
 | Operative | Character template | Starting weapon | Weapon template | HP | Evolution partner |
@@ -46,7 +48,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
 | Captain Rex | Mortaccio | Ricochet Disc | Bone | 100 | Beskar weave |
 | Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
-| Boss Nass | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
+| Jar Jar Binks | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
 
 </details>
 
@@ -79,7 +81,7 @@ Choose **Browse Public Games** or send **Invite Player** from Pause. Both operat
 
 ## Credits
 
-Expansion menu portraits use illustrated *Star Wars: Destiny* cards. [Han](https://swdb.coruscant-initiative.org/card/01046) · [Obi-Wan](https://swdb.coruscant-initiative.org/card/05032) · [Rex](https://swdb.coruscant-initiative.org/card/07074) · [Boss Nass](https://swdb.coruscant-initiative.org/card/07071) · [Jango, illustrated by Adam Lane](https://swdb.coruscant-initiative.org/card/01021)
+Expansion menu portraits use illustrated *Star Wars: Destiny* cards. [Han](https://swdb.coruscant-initiative.org/card/01046) · [Obi-Wan](https://swdb.coruscant-initiative.org/card/05032) · [Rex](https://swdb.coruscant-initiative.org/card/07074) · [Jar Jar Binks](https://swdb.coruscant-initiative.org/card/05047) · [Jango, illustrated by Adam Lane](https://swdb.coruscant-initiative.org/card/01021)
 
 ## Unlocks
 
@@ -96,7 +98,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | Han / Kit / Anakin | Open the rescue pod on Tatooine / Endor / Mustafar |
 | Maul | Defeat him in Naboo’s eastern generator |
 | Grievous | Survive 20 mission minutes with at least 10% Curse |
-| Rex / Boss Nass | Defeat 3,000 skeletal infantry / 3,000 horned sentries |
+| Rex / Jar Jar Binks | Defeat 3,000 skeletal infantry / 3,000 horned sentries |
 | Jango | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
 </details>
@@ -120,7 +122,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | --- | --- |
 | Find a sector purge, tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
 | Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
-| Defeat 5,000 enemies / 3,000 skeletal infantry / 3,000 horned sentries | Force Lightning / Rex’s disc / Boss Nass’s booma |
+| Defeat 5,000 enemies / 3,000 skeletal infantry / 3,000 horned sentries | Force Lightning / Rex’s disc / Jar Jar’s booma |
 | Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Mind Trick |
 | Reach operative level 5 / 10 | Repulsor Boots / Jedi Archives |
 | Hold six different weapons | Energy Cell |
@@ -137,9 +139,9 @@ Find the Salvage Contract on the ground to add it to drafts. Hold six evolved we
 
 <details><summary>Shop and relics</summary>
 
-Max the Sith Vault for Jedi Mastery. Reach level 80 with Rex or Boss Nass for redraw ranks. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
+Max the Sith Vault for Jedi Mastery. Reach level 80 with Rex or Jar Jar Binks for redraw ranks. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
 
-Near spawn on Kamino, pause to buy Rex’s disc or Boss Nass’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
+Near spawn on Kamino, pause to buy Rex’s disc or Jar Jar’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
 
 | Outer Rim upgrade | Vampire Survivors counterpart | Mission ranks | Shop ranks | First purchase (CR) |
 | --- | --- | ---: | ---: | ---: |

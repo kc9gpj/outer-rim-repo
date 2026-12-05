@@ -20,7 +20,7 @@ const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
 function pilotCue(id){
   unlockAudio();
-  menuCue(({14:"hanReady",15:"obiReady",16:"rexReady",17:"nassReady"})[id]);
+  menuCue(({14:"hanReady",15:"obiReady",16:"rexReady",17:"jarJarReady"})[id]);
 }
 function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});CombatAudio.loadLightning(audio)}catch{}}
 function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}

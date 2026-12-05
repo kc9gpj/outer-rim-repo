@@ -32,7 +32,7 @@ H.push({...H[1],sk:["#c54136","#611e25"],sk1:1,sl:9,ang:-.53,len:15,hx:7,hy:-3})
 H.push({...H[1],gun:1,two:0,cl:["#e9dbad","#a59975"],ar:["#e9dbad","#a59975"],lg:["#374659","#202632"]});
 H.push({...H[0],sk:H[1].sk,cl:["#d3b185","#997551"],ar:["#d3b185","#997551"]});
 H.push({...H[3],cl:["#eef2ef","#879eb0"],gun:1});
-H.push({...H[0],sk:["#9bad65","#5a7447"],cl:["#825239","#513823"],ar:["#91704b","#5f4934"],w:1.4,h:.90,gun:2,two:0});
+H.push({...H[0],sk:["#d99b72","#9a5841"],cl:["#806343","#47392a"],ar:["#d99b72","#9a5841"],lg:["#a08a64","#776047"],bt:["#bd8261","#865338"],w:.88,h:1,sk1:0,gun:0,two:0,hx:6,hy:-3});
 for(const body of H){
   body.sw *= 1.28;
   body.lw = (body.lw || 1) * 1.18;
@@ -98,15 +98,18 @@ function headRex(g){
   D(g,"#4176a7",[2.6,-19.8,4,-19,3.8,-17.4,2,-16.7]);
   g.fillStyle="#344958";g.fillRect(-5,-23,1,8);g.fillRect(-5,-23,3,1.4);
 }
-function headNass(g,B){
+function headJarJar(g,B){
   const [skin,shade]=B.sk;
-  F(g,shade,[-7,-18,-9,-16,-8,-9,-5,-6,-4,-13,5,-13,7,-7,9,-10,8,-17,6,-19]);
-  F(g,skin,[-7,-17,-5,-20,-2,-20.5,1,-20.1,4,-21,6,-19,7,-16,7,-12,4,-10,-2,-10,-6,-12]);
-  D(g,"#d6d592",[-5,-18,-2,-18.7,-1,-17.2,-4,-16.8]);D(g,"#d6d592",[2,-18.5,5,-19,5.4,-17.3,2,-17]);
-  D(g,ink,[-3,-18.3,-2,-18.3,-2,-17,-3,-17]);D(g,ink,[3.4,-18.5,4.4,-18.5,4.4,-17.4,3.4,-17.4]);
-  D(g,shade,[-5,-13.8,0,-13,6,-14,4,-12,-1,-12]);
+  F(g,shade,[-3,-19,-6,-17,-8,-9,-7,-3,-5,-5,-3,-12]);
+  F(g,"#b87152",[-1,-18,1,-16,0,-8,-3,-2,-4,-5,-3,-13]);
+  D(g,"#dfa182",[-1,-16,-.5,-13,-3,-6,-2,-13]);
+  F(g,skin,[-4,-17,-3,-21,-1,-21,0,-18,2,-20,3,-23,5,-23,5,-18,3,-16,8,-14,9,-12,7,-11,2,-12,0,-10,-3,-10,-2,-14]);
+  for(const [x,y] of [[-2.6,-21],[4.3,-23]]){
+    oct(g,"#f8d36d",x,y,1.75,1);g.fillStyle=ink;g.fillRect(x,y-1,.85,1.8);
+  }
+  D(g,shade,[1,-14,7,-13,8,-12,4,-12]);oct(g,ink,7,-13.8,.45,0);
 }
-const HEAD=[headMace,headLuke,headYoda,headTrooper,headAhsoka,headLeia,headChewie,headPlo,headVader,headKit,headSidious,headGrievous,headAnakin,headMaul,headHan,headKenobi,headRex,headNass];
+const HEAD=[headMace,headLuke,headYoda,headTrooper,headAhsoka,headLeia,headChewie,headPlo,headVader,headKit,headSidious,headGrievous,headAnakin,headMaul,headHan,headKenobi,headRex,headJarJar];
 function cape(g,B,fl){const S=B.sw,[l,d]=B.rb;F(g,l,[-S+1,-10,S-2,-10,S-1,12,1,14.4,-S-1+fl,14.6,-S-2+fl*.6,3]);D(g,d,[-S+1,-10,-.4,-10,-1,14.4,-S-1+fl,14.6,-S-2+fl*.6,3])}
 function leg(g,B,sd,sw,cw,vert,b){const lw=B.lw||1,lift=Math.max(0,cw*sd)*2.4*(1+vert*.6),hx=sd*2.2*duelistStance,hy=2+b,fx=sd*2*duelistStance+sw*sd*4.6*(1-vert*.55),fy=15-lift,kx=(hx+fx)/2+1.4,ky=(hy+fy)/2-lift*.35,l=sd<0?B.lg[1]:B.lg[0],bl=sd<0?B.bt[1]:B.bt[0];limb(g,l,B.lg[1],hx,hy,kx,ky,1.7*lw,1.3*lw);limb(g,l,B.lg[1],kx,ky,fx,fy-1.5,1.3*lw,1.05*lw);F(g,bl,[fx-1.4*lw,fy-4,fx+1.3*lw,fy-4,fx+1.5*lw,fy-1.2,fx+3.6*lw,fy-.2,fx+3.4*lw,fy+1,fx-1.8,fy+1]);D(g,B.bt[1],[fx-1.8,fy+.2,fx+3.4*lw,fy+.2,fx+3.4*lw,fy+1,fx-1.8,fy+1])}
 function skirt(g,B,a){const[c0,c1]=B.cl,[r0,r1]=B.rb||B.cl,L=B.sl;if(B.sk1===1){F(g,c0,[-3.4,0,3.4,0,5+a,L,.6,L-1,-5+a*.4,L]);D(g,c1,[-3.4,0,0,0,.6,L-1,-5+a*.4,L])}if(B.sk1===2){F(g,c0,[-3,-1,3,-1,6.4+a,15.4,-6.4+a*.4,15.4]);D(g,c1,[-3,-1,-.4,-1,-1+a*.6,15.4,-6.4+a*.4,15.4]);D(g,"#d6d2c6",[-6.2+a*.4,14.4,6.2+a,14.4,6.4+a,15.4,-6.4+a*.4,15.4])}if(B.sk1===3){F(g,r0,[-4,-1,4,-1,6.4+a,L,-6.4+a*.3,L]);D(g,r1,[-4,-1,-.6,-1,-.2+a*.5,L,-6.4+a*.3,L])}}
@@ -123,7 +126,7 @@ if(id===6){D(g,"#2e2a26",[-S+1,-10,-S+3.6,-10,S-1,-1,S-3.6,-1]);for(let i=0;i<4;
 if(id===8){F(g,"#3c434c",[-S-.6,-10.6,-2,-10.6,-2.6,-7.6,-S+.4,-7]);F(g,"#3c434c",[2,-10.6,S+.6,-10.6,S-.4,-7,2.6,-7.6]);D(g,"#5a646d",[-1.2,-7,2.6,-7,2.6,-4.4,-1.2,-4.4]);D(g,"#e0443c",[-.6,-6.4,.4,-6.4,.4,-5.6,-.6,-5.6]);D(g,"#4aa3e0",[1,-6.4,2,-6.4,2,-5.6,1,-5.6]);D(g,"#8b959e",[-3,-1,3,-1,3,.6,-3,.6])}
 if([0,1,2,4,7].includes(id)){D(g,"#231a14",[-3.3,-.6,3.3,-.6,3.2,1,-3.2,1]);if(id<2)D(g,"#b9c0c3",[.2,-.6,1.6,-.6,1.6,1,.2,1])}}
 function backArm(g,B,id,armed,sw){const S=B.sw,lw=B.lw||1,sx=-S+1.6,sy=-8.6;let hx=-S+.6-sw*2.6,hy=1.8;if(armed&&B.two){hx=4.6;hy=-1.8}else if(armed&&B.shoto){hx=-S-.6;hy=1.6}const ex=(sx+hx)/2-1.4,ey=(sy+hy)/2+1.6;if(armed&&B.shoto)saber(g,id===12?"#ff5163":id===11?"#7aff9d":Galaxy.pilots[id].color,hx,hy,-2.4,8,1.6);limb(g,B.ar[1],0,sx,sy,ex,ey,1.4*lw,1.1*lw);limb(g,B.ar[1],0,ex,ey,hx,hy,1.1*lw,.9*lw);hand(g,B.hd||B.sk[1],hx,hy)}
-function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&!gun&&id!==10)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2);if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
+function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&id===17){oct(g,"#5e86ee",hx,hy-2,2.5,1);oct(g,"#c2ecff",hx+.5,hy-3,1,0)}if(armed&&!gun&&id!==10&&id!==17)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2);if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
 function bobaFett(g,x,y,s,m,reduce,jango=false){
     const metal=jango?"#c0cbd3":"#748d62",trim=jango?"#386caa":"#984c45";
     const stride=m.walking&&!reduce?Math.sin(m.walkCycle*Math.PI*2)*3:0;
