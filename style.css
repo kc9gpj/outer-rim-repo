@@ -18,7 +18,7 @@
 #continue{margin-bottom:.5rem}
 #save-status{display:block;margin-top:.7rem;color:#b8c4c9}
 .pilot:disabled,.sector:disabled{cursor:default;color:#aeb9bc}
-.pilot:disabled canvas,.sector:disabled canvas{filter:grayscale(1);opacity:.55}
+.pilot:disabled canvas,.pilot.unrecruited canvas,.sector:disabled canvas{filter:grayscale(1);opacity:.55}
 .sector:disabled .sectorname{font-size:.68rem}
 
 #minimap{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:clamp(64px,15vmin,112px);height:auto;pointer-events:none}
@@ -739,7 +739,6 @@ html { overflow:hidden; }
 #menu .roster-body #pilots { --columns:4; align-content:start; }
 #menu .roster-body #operative-intel { display:block; }
 .intel-name { display:block; margin-bottom:5px; }
-#pilots .unrecruited canvas { filter:saturate(.4); }
 #menu #next-sector { width:auto; }
 #menu .operation { position:relative; }
 .operation .save-options strong { display:none; }
