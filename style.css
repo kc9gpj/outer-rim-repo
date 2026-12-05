@@ -692,7 +692,6 @@ html { overflow:hidden; }
 #operative-intel { flex:none; display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:start; padding:6px 10px; border:1px solid #354552; border-left:3px solid #ddb477; background:#101b24; border-radius:5px; }
 #menu.at-title #operative-intel,#menu.choose-sector #operative-intel { display:none; }
 #operative-intel label { display:grid; gap:3px; font-size:11px; color:#b1c4d2; }
-#intel-pilot { max-width:100%; font:600 14px system-ui,sans-serif; padding:4px; border:1px solid #495d6b; border-radius:4px; background:#1b2936; color:#fff1d7; }
 #operative-intel #trait { margin:0; font:13px/1.35 system-ui,sans-serif; }
 #trait strong { color:#ecf1f4; }
 #trait .intel-base { display:flex; gap:4px 12px; align-items:baseline; flex-wrap:wrap; color:#ffcf89; }
@@ -704,11 +703,6 @@ html { overflow:hidden; }
 }
 
 #shop-content { padding:4px; }
-.shop-picker { display:none; }
-.shop-scroll.compact-shop .shop-picker,#room-picker-label { display:flex; align-items:center; gap:8px; margin:6px 0; }
-.compact-shop #stock :is(h2,p),.compact-shop #stock .stock-item:not(.inspected),.compact-shop #seal-options button:not(.inspected) { display:none; }
-.compact-shop #stock .stock-grid { grid-template-columns:minmax(0,1fr); }
-#room-picker,.shop-picker select { min-width:0; max-width:100%; padding:5px; color:#fff0da; background:#192936; }
 #modal .dialog { max-height:none; }
 #modal { grid-template-rows:minmax(0,1fr); }
 .mission-results details dl { columns:2; }
@@ -735,10 +729,76 @@ html { overflow:hidden; }
   .dialog.mode-choice .choice .powerGlyph { width:22px; height:22px; }
 }
 .redeploy-options label { display:inline-flex; align-items:center; gap:5px; margin:3px 10px 3px 0; }
-.redeploy-options select { font:inherit; max-width:100%; padding:4px; }
-#use-inspected,#sector-picker-label { display:none; }
-#menu .compact-setup :is(#pilots,#locked-operatives,#sectors,#operative-keys) { display:none; }
-.compact-setup #use-inspected { display:inline-flex; align-items:center; gap:8px; padding:3px 8px; }
-#use-inspected canvas { width:38px; height:38px; }
-.compact-setup #sector-picker-label { display:flex; align-items:center; gap:8px; }
-#sector-picker { min-width:0; max-width:90%; font:inherit; }
+.intel-description { min-width:0; }
+#operative-intel #trait { display:grid; }
+#trait > [data-id] { grid-area:1/1; }
+#trait > [aria-hidden="true"] { visibility:hidden; }
+#intel-preview { display:block; min-height:1.25em; color:#b5c4d0; font:11px/1.25 system-ui,sans-serif; }
+
+.roster-body { display:grid; grid-template-columns:minmax(0,3fr) minmax(180px,1fr); gap:10px; align-items:stretch; }
+#menu .roster-body #pilots { --columns:4; align-content:start; }
+#menu .roster-body #operative-intel { display:block; }
+.intel-name { display:block; margin-bottom:5px; }
+#pilots .unrecruited canvas { filter:saturate(.4); }
+#menu #next-sector { width:auto; }
+#menu .operation { position:relative; }
+.operation .save-options strong { display:none; }
+.lobby-content { flex:1; min-height:0; overflow:hidden; }
+#lobby-rooms { grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr)); overflow:visible; }
+#shop-content:has(#shop-seals:not([hidden])) { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; }
+#shop-content > p,#shop-content > #refund { grid-column:1/-1; }
+#stock .stock-grid { grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); }
+#seal-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:3px; }
+#seal-options button { min-height:0; padding:3px 5px; }
+#modal .dialog:is(.mode-won,.mode-lost) { width:min(1100px,100%); }
+.result-scroll { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:10px; }
+.redeploy-options { display:block; }
+.redeploy-options button { font-size:12px; min-height:0; margin:1px; padding:3px 5px; }
+.mission-results .weapon-results dl { columns:2; margin:2px 0; }
+.weapon-results dl div { display:flex; justify-content:space-between; break-inside:avoid; }
+.weapon-results dd { margin:0; }
+@media (max-height:650px),(pointer:coarse) and (max-width:650px) {
+  #menu .briefing { padding:2px; }
+  #menu .setup-heading { margin:0 0 3px; }
+  .roster-body { grid-template-columns:minmax(0,2.8fr) minmax(160px,1fr); gap:5px; }
+  #menu .roster-body #pilots { --columns:5; gap:3px; }
+  #menu #pilots .pilot { grid-template-columns:26px minmax(0,1fr); padding:2px; gap:2px; }
+  #menu #pilots .pilot strong { font-size:12px; line-height:1.05; }
+  #menu #pilots .role { font-size:9px; }
+  #menu .operation #sectors { grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+  #menu #sectors .unlock { font-size:9px; line-height:1.05; }
+  #menu .operation #brief { min-height:0; padding:1px; }
+  #menu .operation .sector-intel strong { display:none; }
+  #shop-content p { font-size:11px; margin:2px 0; }
+  #shop-content #stock h2 { margin:4px 0 2px; }
+  #stock .stock-grid { grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:2px; }
+  #stock button.stock-item { min-height:0; padding:3px 4px; gap:1px 3px; }
+  .stock-item .powerGlyph { width:15px; height:15px; }
+  #stock .stock-copy small { font-size:10px; line-height:1.05; }
+  #stock .stock-copy strong,#stock .stock-price { font-size:11px; }
+  #seal-options { grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); }
+  #seal-options button { font-size:11px; line-height:1.1; }
+  #modal .dialog { width:min(1100px,100%); }
+  .dialog .evolutionlog { margin:3px 0; padding:2px; }
+  #lobby-rooms { grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:3px; }
+  #lobby-rooms .lobby-room { min-height:0; padding:3px; gap:1px 3px; grid-template-columns:18px 1fr auto; }
+  .lobby-room canvas { width:18px; height:18px; }
+}
+
+#game #lab { display:block; left:auto; right:5px; top:50px; bottom:auto; margin:0; transform:none; width:min(64%,680px); max-width:none; height:calc(100% - 58px); padding:4px; }
+#lab-sheet fieldset { min-width:0; margin:0 0 3px; padding:0; border:0; }
+#lab-sheet legend { font:600 12px/1.2 system-ui; color:#ffcf89; }
+#game #lab #lab-sheet :is(#swap,#rack,#grade,#modifier,#rare-pickups,.lab-actions) { display:flex; width:auto; max-width:none; flex-wrap:wrap; gap:2px; }
+#game #lab #lab-sheet button { width:auto; min-width:0; max-width:none; min-height:0; padding:2px 4px; font:600 11px/1.15 system-ui; }
+#lab-sheet button[aria-pressed="true"] { background:#514031; border-color:#e7ba7f; }
+#game:has(.level-choice) #modal .dialog { max-height:none; }
+@media (max-height:650px),(pointer:coarse) and (max-width:650px) {
+  #shop .shop-scroll { padding:0 2px; }
+  #shop-content #refund { margin:2px 0 0; padding:2px; min-height:0; font-size:12px; }
+  #stock button.stock-item { grid-template-columns:18px minmax(0,1fr); grid-template-areas:"icon copy" "pips price"; }
+  #stock .stock-pips { justify-self:start; gap:1px; }
+  #stock .stock-pips i { width:3px; height:3px; }
+  #stock .stock-price { justify-self:end; }
+  #shop-seals .actions { margin:2px 0; }
+  #game #lab { width:48%; }
+}

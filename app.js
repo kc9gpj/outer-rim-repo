@@ -42,7 +42,7 @@ function shop(){
     const rank=account.ranks[id]||0,maxed=rank>=item.max,cost=maxed?0:Campaign.cost(id,rank,account),short=cost-account.credits;
     refund+=account.spent[id]||0;
     const locked=rank>=Campaign.shopCap(id,profile.journal)&&!maxed;
-    button.hidden=locked&&!rank;button.disabled=locked||maxed||short>0;
+    button.hidden=false;button.disabled=locked||maxed||short>0;
     button.setAttribute("aria-disabled",button.disabled);
     button.classList.toggle("owned",rank>0);
     button.classList.toggle("maxed",maxed);
@@ -62,22 +62,8 @@ function shop(){
       const selected=account.sealed.includes(id);button.setAttribute("aria-pressed",selected);button.disabled=!selected&&account.sealed.length>=capacity;
     }
   }
-  updateShopPicker("upgrade-picker","#stock .stock-item");
-  updateShopPicker("seal-picker","#seal-options button");
   $("refund").disabled=!refund;
   $("refund").textContent=refund?"Refund all upgrades · +"+refund.toLocaleString()+" CR":"Refund all upgrades";
-}
-function updateShopPicker(id,selector){
-  const picker=$(id),items=[...document.querySelectorAll(selector)].filter(item=>!item.hidden);
-  const selected=items.find(item=>item.id===picker.value)||items[0];
-  const options=items.map(item=>{
-    const name=item.querySelector("strong")?.textContent||item.textContent;
-    return new Option(name,item.id);
-  });
-  picker.replaceChildren(...options);
-  if(selected)picker.value=selected.id;
-  const update=()=>{for(const item of items)item.classList.toggle("inspected",item.id===picker.value)};
-  picker.onchange=update;update();
 }
 function screenKey(e,k,scope,back){
   if(k==="escape"){e.preventDefault();back();return}
@@ -97,8 +83,7 @@ async function refreshLobby(){
     if(controller.signal.aborted||Coop.guest)return;
     if(rooms.length)FirebaseGame.prepareOffer();else FirebaseGame.discardOffer();
     const list=$("lobby-rooms"),focused=document.activeElement?.dataset.room;
-    const roomPicker=$("room-picker"),selectedRoom=roomPicker.value;
-    list.replaceChildren();roomPicker.replaceChildren();
+    list.replaceChildren();
     for(const room of rooms){
       if(!worlds[room.world])continue;
       const button=document.createElement("button");button.className="secondary lobby-room";button.dataset.room=room.id;
@@ -107,13 +92,8 @@ async function refreshLobby(){
       button.append(orb,part("strong",worlds[room.world][0]),part("small",(room.fast?"Hurry":"Normal")+" · "+timer(room.elapsed)+" in"),part("b","Join ▸"));
       button.setAttribute("aria-label","Join "+worlds[room.world][0]+", "+(room.fast?"Hurry":"Normal")+" mode, "+timer(room.elapsed)+" elapsed");
       button.onclick=()=>{unlockAudio();phoneLandscape();$("lobby-status").textContent="Joining mission…";for(const b of list.children)b.disabled=true;Coop.joinPublic(room.id)};
-      roomPicker.add(new Option(button.getAttribute("aria-label"),room.id));
       list.append(button);if(room.id===focused)button.focus({preventScroll:true});
     }
-    $("room-picker-label").hidden=list.children.length<=4;
-    if([...roomPicker.options].some(o=>o.value===selectedRoom))roomPicker.value=selectedRoom;
-    roomPicker.onchange=()=>{for(const b of list.children)b.hidden=!$("room-picker-label").hidden&&b.dataset.room!==roomPicker.value};
-    roomPicker.onchange();
     if(!$("lobby-status").textContent.startsWith("Room closed"))$("lobby-status").textContent=rooms.length?"":"No open games right now. Deploy with Public game on to host one.";
   }catch{if(!controller.signal.aborted)$("lobby-status").textContent="Lobby unavailable. Retrying…"}
   finally{if(lobbyRequest===controller)lobbyRequest=null}
@@ -161,26 +141,27 @@ $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
 const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13];
 const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19];
-for(const id of rosterOrder)$("intel-pilot").add(new Option(pilots[id].name,id));
-function showOperativeIntel(id){
+function operativeDescription(id){
   const {weapons,hp,move,traits,growth}=Galaxy.operativeIntel(id);
-  $("intel-pilot").value=String(id);
-  const inspect=$("use-inspected"),hint=Campaign.unlockHint(id,profile);
-  inspect.disabled=Boolean(hint)&&(!profile.journal.eligible.includes(id)||Campaign.bank().credits<Campaign.crewPrice(id));
-  const label=inspect.querySelector("span");
-  label.textContent=(id===pilot?"Selected · ":inspect.disabled?"":hint?"Recruit · ":"Select · ")+pilots[id].name+(hint?" · "+hint:"");
-  if(inspect.dataset.pilot!==String(id)){Art.portrait(inspect.firstChild,id);inspect.dataset.pilot=String(id)}
   const starter=weapons.map(w=>gear[w][0]).join(" + ");
   const behavior=weapons.map(w=>Galaxy.equipmentText[w]).join(" ");
-  $("trait").innerHTML='<div class="intel-base"><b>'+hp+' HP</b><b>Move speed '+move+'%</b><small>Base stats · 100% is standard speed</small></div>'+
+  return '<div class="intel-base"><b>'+hp+' HP</b><b>Move speed '+move+'%</b><small>Base stats · 100% is standard speed</small></div>'+
     '<div>'+powerIcon(weapons[0])+' <strong>'+starter+'</strong> · '+behavior+'</div>'+
     (traits.length?'<div>'+traits.join(" · ")+'</div>':'')+
-    (growth.length?'<div><strong>With levels</strong> · '+growth.join(" · ")+'</div>':'')+
-    (id!==pilot?'<small>Preview only · '+pilots[pilot].name+' is selected</small>':'');
+    (growth.length?'<div><strong>With levels</strong> · '+growth.join(" · ")+'</div>':'');
 }
-$("use-inspected").onclick=()=>$("pilots").children[rosterOrder.indexOf(Number($("intel-pilot").value))].click();
-$("sector-picker").onchange=()=>$("sectors").children[sectorOrder.indexOf(Number($("sector-picker").value))].click();
-$("intel-pilot").onchange=()=>showOperativeIntel(Number($("intel-pilot").value));
+for(const id of rosterOrder){
+
+  const panel=document.createElement("div");
+  panel.dataset.id=String(id);
+  panel.setAttribute("aria-hidden","true");
+  panel.innerHTML='<strong class="intel-name">'+pilots[id].name+'</strong>'+operativeDescription(id)+'<small class="intel-unlock"></small>';
+  $("trait").append(panel);
+}
+function showOperativeIntel(id){
+  for(const panel of $("trait").children)panel.setAttribute("aria-hidden",String(panel.dataset.id!==String(id)));
+  $("intel-preview").textContent=id!==pilot?"Preview only · "+pilots[pilot].name+" is selected":"";
+}
 function select(){
   showPlayTime();shop();
   $("fast-mode").checked=profile.fast;
@@ -191,19 +172,18 @@ function select(){
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
   Art.portrait($("title-portrait"),pilot);$("title-pilot").textContent=p.name;
   $("new-mission").className=savedMission?"secondary":"primary";
+  for(const panel of $("trait").children){
+    const hint=Campaign.unlockHint(Number(panel.dataset.id),profile)||"";
+    if(panel.lastElementChild.textContent!==hint)panel.lastElementChild.textContent=hint;
+  }
   showOperativeIntel(pilot);
-  const lockedToggle=$("locked-operatives"),showLocked=lockedToggle.getAttribute("aria-expanded")==="true";
-  [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);const ready=!!hint&&profile.journal.eligible.includes(i);b.dataset.recruit=String(ready);b.disabled=!!hint&&(!ready||Campaign.bank().credits<Campaign.crewPrice(i));b.hidden=!!hint&&!ready&&!showLocked;b.querySelector(".role").textContent=hint||pilots[i].role});
-  const locked=[...$("pilots").children].filter(b=>b.disabled&&b.dataset.recruit!=="true").length;
-  lockedToggle.hidden=!locked;
-  lockedToggle.textContent=(showLocked?"Hide":"Show")+" locked operatives ("+locked+")";
+  for(const [index,button] of [...$("pilots").children].entries()){
+    const id=rosterOrder[index],hint=Campaign.unlockHint(id,profile);
+    button.dataset.recruit=String(!!hint&&profile.journal.eligible.includes(id));
+    button.classList.toggle("unrecruited",!!hint);
+    button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
+  }
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});
-  const sectorPicker=$("sector-picker");
-  sectorPicker.replaceChildren(...sectorOrder.map((id,index)=>{
-    const button=$("sectors").children[index],option=new Option(worlds[id][0]+(button.disabled?" · "+button.title:""),id);
-    option.disabled=button.disabled;return option;
-  }));
-  sectorPicker.value=String(world);
   if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
@@ -217,13 +197,8 @@ function select(){
   if(Coop.guest){$("objective").textContent="Join the host with your selected operative.";$("continue").hidden=true}
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+missionTime(savedMission.stageTime,savedMission.fast)+(savedMission.fast?" · HURRY":"");
 }
-rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{if(Campaign.unlockHint(i,profile)&&!Campaign.recruit(profile,i))return;profile.pilot=pilot=i;Campaign.saveProfile(profile);select();pilotCue(i)};$("pilots").append(b)});
+rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{if(Campaign.unlockHint(i,profile)&&!Campaign.recruit(profile,i)){showOperativeIntel(i);return}profile.pilot=pilot=i;Campaign.saveProfile(profile);select();pilotCue(i)};$("pilots").append(b)});
 sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();menuCue()};$("sectors").append(b)});
-$("locked-operatives").onclick=()=>{
-  const toggle=$("locked-operatives");
-  toggle.setAttribute("aria-expanded",toggle.getAttribute("aria-expanded")!=="true");
-  select();
-};
 $("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
 select();
@@ -442,27 +417,24 @@ function missionResults(){
     const row=card[id]||{};
     rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
     const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
-    if(weapons.length&&!field)breakdown.push('<details name="result-detail"><summary>'+name+' · weapon damage</summary><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></details>');
+    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
   }
   const stats=[["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
   return '<section class="mission-results"><dl class="result-totals">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl><table><thead><tr><th>Operative</th><th>Kills</th><th>Damage</th><th>Bosses¹</th>'+(coop?'<th>Revives</th>':'')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table><small>¹ Includes minibosses.</small>'+breakdown.join("")+(run.partialScore?'<small>Combat breakdown starts when this older save was resumed.</small>':'')+'</section>';
 }
 function redeployOptions(){
   const next=Coop.nextCrew();
-  const options=(ids,selected,name)=>ids.map(id=>'<option value="'+id+'"'+(id===selected?' selected':'')+'>'+name(id)+'</option>').join("");
-  const planets=Coop.guest?'':'<label>Next planet <select data-next="planet">'+options(sectorOrder.filter(i=>Campaign.sectorUnlocked(i,profile)),next.planet,i=>worlds[i][0])+'</select></label>';
-  return '<details name="result-detail" class="redeploy-options"><summary>Next mission · <b data-next-name></b> · <b data-next-planet></b></summary>'+planets+'<label>Your operative <select data-next="pilot">'+options(rosterOrder.filter(i=>!Campaign.unlockHint(i,profile)),next.pilot,i=>pilots[i].name)+'</select></label><small data-next-crew></small></details>';
+  const buttons=(key,ids,selected,name)=>ids.map(id=>'<button class="secondary" data-next="'+key+'" data-id="'+id+'" aria-pressed="'+(id===selected)+'">'+name(id)+'</button>').join("");
+  const planets=Coop.guest?'':'<fieldset><legend>Next planet</legend>'+buttons("planet",sectorOrder.filter(i=>Campaign.sectorUnlocked(i,profile)),next.planet,i=>worlds[i][0])+'</fieldset>';
+  return '<section class="redeploy-options">'+planets+'<fieldset><legend>Your operative</legend>'+buttons("pilot",rosterOrder.filter(i=>!Campaign.unlockHint(i,profile)),next.pilot,i=>pilots[i].name)+'</fieldset><small data-next-crew></small></section>';
 }
 function refreshRedeploy(){
   const summary=$("modal").querySelector("[data-next-crew]");
   if(!summary)return;
   const next=Coop.nextCrew();
-  const planet=$("modal").querySelector("[data-next-planet]");
-  if(planet.textContent!==worlds[next.planet][0])planet.textContent=worlds[next.planet][0];
   const description=(Coop.guest?"Host controls redeployment. ":"")+(pilots[next.wing]?"Wingmate: "+pilots[next.wing].name:"");
   if(summary.textContent!==description)summary.textContent=description;
-  const name=$("modal").querySelector("[data-next-name]");
-  if(name.textContent!==pilots[next.pilot].name)name.textContent=pilots[next.pilot].name;
+
 }
 function dialog(){
   if(!run)return;
@@ -530,7 +502,7 @@ function dialog(){
       const union=run.survivor&&lv===9&&(k==="goldWing"||k==="redWing");
       const rank=union?"Rebel Air Wing · Rank "+(run.airWingRank||1)+" → "+run.nextRank(k):data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Level-up reward';
       return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(union?data[3]:data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data&&!union?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
-    }).join("")+'</div><details class="evolutionlog draft-loadout"><summary>Your loadout</summary>'+loadout()+'</details>';
+    }).join("")+'</div><section class="evolutionlog draft-loadout"><strong>Your loadout</strong>'+loadout()+'</section>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
     else if(!Coop.guest&&!run.signatureDraft&&!run.cards.includes("overcharge")){
       buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||run.credits<run.redrawCost?'disabled':'')+'><b>Re-roll</b><small>New cards · '+(run.survivor?run.redrawsLeft+' uses':run.redrawCost+' CR')+'</small><small>'+Math.floor(run.credits)+' CR available</small></button>'+
@@ -552,13 +524,13 @@ function dialog(){
       const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
       body=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(Math.min(run.stage.mods.TimeLimit,(Math.floor(run.stageTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
-      buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
+      buttons+='<section class="evolutionlog"><strong>Weapon evolutions</strong>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
         const state=run.survivor?(rank===9?"Evolved":"Rank "+rank+" / "+Galaxy.sheet(k).length):rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.stageTime>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
-      }).join("")+'</details>';
+      }).join("")+'</section>';
     }
-    buttons+='<details class="evolutionlog"><summary>Controls and terrain</summary><p>'+controls+'</p></details><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div>';
+    buttons+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div>';
   }else{
     syncCampaign(true);
     title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
@@ -586,17 +558,16 @@ function dialog(){
   const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button"));
   focus?.focus({preventScroll:true});
 }
-$("modal").addEventListener("change",e=>{
-  const key=e.target.dataset.next;
-  if(!key)return;
-  const id=Number(e.target.value);
-  Coop.selectNext(key,id);
-  if(key==="pilot")pilotCue(id);
-  refreshRedeploy();
-});
 $("modal").onclick=e=>{
   const b=e.target.closest("button");if(b?.dataset.act==="close-chest"){closeChest();return}
   if(!b||b.disabled||!run||choiceLocked()||(run.mode==="choice"&&e.detail>1))return;
+  if(b.dataset.next){
+    const key=b.dataset.next,id=Number(b.dataset.id);
+    Coop.selectNext(key,id);
+    if(key==="pilot")pilotCue(id);
+    for(const other of $("modal").querySelectorAll('[data-next="'+key+'"]'))other.setAttribute("aria-pressed",other===b);
+    refreshRedeploy();return;
+  }
   const action=b.dataset.act;
   if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
@@ -645,7 +616,7 @@ function operativeKey(e,k){
     if(!inRoster&&!inSector&&active.tagName!=="BUTTON")return;
     e.preventDefault();
     if(e.repeat)return;
-    if(inRoster){current.click();phoneSetup(true);(Coop.guest?$("launch"):sectors[sectorOrder.indexOf(world)]).focus()}
+    if(inRoster){current.click();if(current.classList.contains("unrecruited"))return;phoneSetup(true);(Coop.guest?$("launch"):sectors[sectorOrder.indexOf(world)]).focus()}
     else if(inSector){active.click();$("launch").focus()}
     else active.click();
     return;
@@ -1162,18 +1133,22 @@ function draw(){
 }
 const powerIds=Object.keys({...Galaxy.data.weaponIDs,...Galaxy.data.passiveIDs});
 function trainingCap(){if(["darts","flechettes","plasmaDarts"].includes(testPower))return 6;return Galaxy.sheet(testPower).length+(Galaxy.sheet(testPower)[0].evoInto?1:0)}
-for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" IV";$("modifier").append(option)}
-for(const [kind,name] of Object.entries(Galaxy.rareSupplies))$("rare-pickups").add(new Option(name,kind));
-$("rare-pickups").onchange=()=>{
-  const kind=$("rare-pickups").value;
-  if(testing&&run?.mode==="play"&&kind)run.drops.push({kind,v:0,x:run.x+42,y:run.y+12});
-  $("rare-pickups").value="";
-};
-function switchLabView(){
-  const drills=$("lab-view").value==="drills";
-  $("lab-drills").hidden=!drills;$("lab-loadout").hidden=drills;
+let practiceModifier="";
+function labButtons(id,items,choose){
+  const group=$(id);
+  for(const [value,name] of items){
+    const button=document.createElement("button");
+    button.textContent=name;button.dataset.value=value;group.append(button);
+  }
+  group.onclick=e=>{const button=e.target.closest("button");if(button&&!button.disabled)choose(button.dataset.value)};
 }
-$("lab-view").onchange=switchLabView;
+function markLab(id,value){
+  for(const button of $(id).children)button.setAttribute("aria-pressed",String(button.dataset.value===String(value)));
+}
+labButtons("modifier",[["","None"],...["emitter","stasis","splitter","accelerator","cell","lens","holocron"].map(k=>[k,gear[k][0]+" IV"])],id=>{practiceModifier=id;demo()});
+labButtons("rare-pickups",Object.entries(Galaxy.rareSupplies),kind=>{
+  if(testing&&run?.mode==="play")run.drops.push({kind,v:0,x:run.x+42,y:run.y+12});
+});
 $("supplies").onclick=()=>{
  if(!testing||run.mode!=="play")return;
  if(!run.previewXP)run.xp=0;
@@ -1191,13 +1166,13 @@ $("impact").onclick=()=>{
  run.hurt(18,run.facing+Math.PI,true,true);
  hud();draw();
 };
-$("modifier").onchange=()=>{if(testing)demo()};
+
 function demo(){
  $("drill-throw").hidden=true;
  const active=gear[testPower].length===4,evolves=!!Galaxy.sheet(testPower)[0].evoInto&&!["darts","flechettes"].includes(testPower);
  run=new Galaxy.Survivor(pilot,world);syncViewport();run.training=true;run.nextElite=Infinity;run.spawnAt=Infinity;run.gear={};run.t=1;run.x=0;run.y=0;run.facing=0;
  if(!active)run.gear[Galaxy.starter(pilot)]=1;
- const modifier=$("modifier").value;
+ const modifier=practiceModifier;
  if(active&&modifier)run.gear[modifier]=4;
  $("modlabel").hidden=!active;
  if(active)run.gear[testPower]=testRank;
@@ -1209,13 +1184,12 @@ function demo(){
  run.refreshStats();if(active)run.advanceWeapons(0);
  run.spawnAt=3.5;
  $("zone").textContent="TRAINING / "+worlds[world][0];
- $("swap").value=String(pilot);
- for(const option of $("rack").options)option.textContent=gear[option.value][0];
- $("rack").value=testPower;
- $("grade").replaceChildren();
- for(let rank=1;rank<=trainingCap();rank++)$("grade").add(new Option(evolves&&rank===trainingCap()?"Evolved":"Rank "+rank,rank));
- $("grade").value=String(testRank);
- $("rack").selectedOptions[0].textContent=evolves&&testRank===trainingCap()?gear[testPower][3]:gear[testPower][0];
+ markLab("swap",pilot);markLab("rack",testPower);markLab("grade",testRank);markLab("modifier",modifier);
+ for(const button of $("grade").children){
+   const rank=Number(button.dataset.value);
+   button.hidden=rank>trainingCap();
+   button.textContent=evolves&&rank===trainingCap()?"Evolved":String(rank);
+ }
  $("max-rank").textContent=testRank===trainingCap()?"Base":evolves?"Evolve":"Max";
  $("rack").title=Galaxy.equipmentText[testPower]||Galaxy.describe(Galaxy.sheet(testPower)[0]);
  screen="";carry=0;kitKey="";hud();dialog();draw();
@@ -1237,17 +1211,12 @@ $("drill-throw").onclick=()=>{if(testing&&run.deflectDrill&&run.mode==="play"&&!
 function swapPilot(){pilot=rosterOrder[(rosterOrder.indexOf(pilot)+1)%rosterOrder.length];testPower=Galaxy.starter(pilot);testRank=1;demo()}
 function cyclePower(delta){testPower=powerIds[(powerIds.indexOf(testPower)+delta+powerIds.length)%powerIds.length];testRank=1;demo()}
 function cycleRank(){const cap=trainingCap();testRank=testRank%cap+1;demo()}
-$("test-launch").onclick=()=>{testing=true;$("lab-view").value="loadout";switchLabView();testPower=Galaxy.starter(pilot);testRank=1;start();demo()};
+$("test-launch").onclick=()=>{testing=true;testPower=Galaxy.starter(pilot);testRank=1;start();demo()};
 $("max-rank").onclick=()=>{const cap=trainingCap();testRank=testRank===cap?1:cap;demo()};
-for(const id of rosterOrder)$("swap").add(new Option(pilots[id].name,id));
-$("swap").onchange=()=>{pilot=Number($("swap").value);testPower=Galaxy.starter(pilot);testRank=1;demo()};
-$("grade").onchange=()=>{testRank=Number($("grade").value);demo()};$("replay").onclick=demo;$("leave").onclick=home;
-for(const [name,active] of [["Weapons",true],["Passives",false]]){
-  const group=document.createElement("optgroup");group.label=name;
-  for(const id of powerIds)if((gear[id].length===4)===active)group.append(new Option(gear[id][0],id));
-  $("rack").append(group);
-}
-$("rack").onchange=()=>{testPower=$("rack").value;testRank=1;demo()};
+labButtons("swap",rosterOrder.map(id=>[id,pilots[id].name]),id=>{pilot=Number(id);testPower=Galaxy.starter(pilot);testRank=1;demo()});
+labButtons("rack",powerIds.map(id=>[id,gear[id][0]]),id=>{testPower=id;testRank=1;demo()});
+labButtons("grade",Array.from({length:Math.max(...powerIds.map(id=>Galaxy.sheet(id).length+1))},(_,i)=>[i+1,i+1]),rank=>{testRank=Number(rank);demo()});
+$("replay").onclick=demo;$("leave").onclick=home;
 let seismicQuiet=false;
 function setSeismicQuiet(quiet){
   if(quiet===seismicQuiet)return;
@@ -1298,13 +1267,9 @@ function frame(now){
       if(labFocus){
         const controls=[...$("lab").querySelectorAll("button,select")].filter(el=>el.offsetWidth&&!el.disabled);
         const active=document.activeElement;
-        if(pressed(14)||pressed(15))controls[(controls.indexOf(active)+(pressed(14)?-1:1)+controls.length)%controls.length]?.focus();
-        else if(active.id==="rare-pickups"&&pressed(0))active.dispatchEvent(new Event("change"));
-        else if(active.tagName==="SELECT"&&(pressed(12)||pressed(13)||pressed(0))){
-          active.selectedIndex=(active.selectedIndex+(pressed(12)?-1:1)+active.options.length)%active.options.length;
-          if(active.id!=="rare-pickups")active.dispatchEvent(new Event("change"));
-        }else if(pressed(0))active.click();
-      }else if(pressed(13))$("lab-view").focus();
+        if(dir&&dir!==previousPadDirection)controls[(controls.indexOf(active)+dir+controls.length)%controls.length]?.focus();
+        else if(pressed(0))active.click();
+      }else if(pressed(13))$("lab").querySelector("button:not([hidden])")?.focus();
       else if(pressed(4))swapPilot();
       else if(pressed(5))cycleRank();
       else if(pressed(14))cyclePower(-1);
