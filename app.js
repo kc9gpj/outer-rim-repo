@@ -154,7 +154,7 @@ function select(){
   $("trait").innerHTML=powerIcon(starter)+gear[starter][0]+(pilot===14?" + "+gear.holdout[0]:"")+" · "+Galaxy.equipmentText[starter]+" "+Galaxy.data.characters[Galaxy.data.pilotIDs[pilot]][0].maxHp+" HP.";
   const lockedToggle=$("locked-operatives"),showLocked=lockedToggle.getAttribute("aria-expanded")==="true";
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);const ready=!!hint&&profile.journal.eligible.includes(i);b.dataset.recruit=String(ready);b.disabled=!!hint&&(!ready||Campaign.bank().credits<Campaign.crewPrice(i));b.hidden=!!hint&&!ready&&!showLocked;b.querySelector(".role").textContent=hint||pilots[i].role});
-  const locked=$("pilots").querySelectorAll(":disabled").length;
+  const locked=[...$("pilots").children].filter(b=>b.disabled&&b.dataset.recruit!=="true").length;
   lockedToggle.hidden=!locked;
   lockedToggle.textContent=(showLocked?"Hide":"Show")+" locked operatives ("+locked+")";
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});

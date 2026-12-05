@@ -1,12 +1,12 @@
 (()=>{
-  const key="outerrim.cloud.v1",button=$("cloud-account"),status=$("cloud-status"),choices=$("cloud-conflict");
+  const key="outerrim.cloud.v2",button=$("cloud-account"),status=$("cloud-status"),choices=$("cloud-conflict");
   const snapshot=()=>JSON.stringify(Campaign.progress());
   const blank=()=>{const p=Campaign.progress();return !p.journal?.totals?.some(Boolean)&&!p.journal?.collection?.length&&!p.bank.crew?.length&&!p.wins.length&&!p.recruits.length&&!p.sector&&!p.routes?.length&&!p.legacySidious&&!p.bank.credits&&!Object.keys(p.bank.ranks).length&&!Object.keys(p.bank.paid).length};
   const binding=()=>JSON.parse(localStorage.getItem(key)||"null");
   const missionChoices=$("mission-conflict");
   let cloud=null,busy=false,pending=false,timer,creditTimer,choice=null,missionChoice=null;
   let resetting=false,syncDone=Promise.resolve();
-  const resetKey="outerrim.progressReset";
+  const resetKey="outerrim.v2.progressReset";
   const stamp=m=>m?.stamp||"";
   function schedule(){clearTimeout(creditTimer);creditTimer=null;clearTimeout(timer);timer=setTimeout(sync,300)}
   window.addEventListener("wingcredits",()=>{
@@ -41,7 +41,7 @@
     if(busy){pending=true;return}
     busy=true;let done;syncDone=new Promise(resolve=>done=resolve);
     try{
-      const {dbSdk,ref}=cloud,uid=user.uid,path=ref("profiles/"+uid);
+      const {dbSdk,ref}=cloud,uid=user.uid,path=ref("profilesV2/"+uid);
       const remote=(await dbSdk.get(path)).val(),rev=remote?.revision||0,local=snapshot(),base=binding();
       const current=Campaign.missionSave(),token=stamp(current),other=remote?.mission;
       const active=()=>cloud.auth.currentUser?.uid===uid;
@@ -49,7 +49,7 @@
       if(!active())return;
       const same=base?.uid===uid;
       const stale=!!remote?.reset&&same&&base.reset!==remote.reset;
-      const preferenceKey="outerrim.preferCloud."+uid;
+      const preferenceKey="outerrim.v2.preferCloud."+uid;
       const conflict=localStorage.getItem(preferenceKey)==="1"?"remote":"choose";
       function rememberCloud(side){
         if(side==="remote"&&active())localStorage.setItem(preferenceKey,"1");
@@ -126,7 +126,7 @@
       if(account){
         if(!navigator.onLine)throw Error("offline");
         const data=JSON.stringify({sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}}});
-        const result=await cloud.dbSdk.runTransaction(cloud.ref("profiles/"+account.uid),old=>
+        const result=await cloud.dbSdk.runTransaction(cloud.ref("profilesV2/"+account.uid),old=>
           cloud.auth.currentUser?.uid===account.uid?{revision:(old?.revision||0)+1,reset,data}:undefined,{applyLocally:false});
         if(!result.committed)throw Error("reset canceled");
         localStorage.setItem(key,JSON.stringify({uid:account.uid,revision:result.snapshot.val().revision,reset,data,mission:""}));

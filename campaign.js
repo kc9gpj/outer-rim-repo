@@ -1,13 +1,13 @@
 const Campaign=(()=>{
   const host=globalThis.location?.hostname||"";
   const localBuild=globalThis.location?.protocol==="file:"||["localhost","[::1]","nas","nas-tailscale","100.101.114.119"].includes(host)||host.endsWith(".localhost")||host.endsWith(".local")||/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
-  const profileKey="outerrim.campaign.v1",missionKey="outerrim.mission.v1";
+  const profileKey="outerrim.campaign.v2",missionKey="outerrim.mission.v2";
   function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
   function write(key,value,event="campaignchange"){
     try{localStorage.setItem(key,JSON.stringify(value));if(key===profileKey||key===bankKey)globalThis.dispatchEvent?.(new Event(event));return true}
     catch{document.getElementById("save-status").textContent="Local saving unavailable in this browser.";return false}
   }
-  const timePrefix="outerrim.playtime.",timeKey=timePrefix+(globalThis.crypto?.randomUUID?.()||Date.now()+"."+Math.random());
+  const timePrefix="outerrim.v2.playtime.",timeKey=timePrefix+(globalThis.crypto?.randomUUID?.()||Date.now()+"."+Math.random());
   function playTime(sessionMs){
     let total=sessionMs;
     try{
@@ -25,7 +25,7 @@ const Campaign=(()=>{
     icon:Galaxy.gear[id]?id:"archive",base:item.base,max:item.max,tradeoff:id==="beacon"
   }]));
   const legacyBase={power:18,hull:12,stride:24,pull:15,volley:250,splitter:250,rescue:120};
-  const bankKey="outerrim.quartermaster.v1";
+  const bankKey="outerrim.quartermaster.v2";
   function bank(){
     const data=read(bankKey)||{},ranks={},spent={};
     let refund=0;
@@ -77,7 +77,6 @@ const Campaign=(()=>{
     if(won===true&&!p.wins.includes(world)){p.wins.push(world);changed=true}
     if(route===true&&openRoute(p,world)){
       changed=true;
-      if(!reward.evidence){grant(p.journal.maps,world+1);for(let i=1;i<18;i++)if(!oldHint(i,p))grant(p.journal.owned,i)}
     }
     if(changed)saveProfile(p);
   }
@@ -112,32 +111,15 @@ const Campaign=(()=>{
     for(const amount of Object.values(account.spent))account.credits+=amount;
     account.ranks={};account.spent={};return write(bankKey,account);
   }
-  function oldHint(id,{wins,recruits,legacySidious}){
-
-    if(id===10&&legacySidious)return "";
-    const sector=Galaxy.pilots[id].clearSector;
-    if(sector!==undefined)return wins.includes(sector)?"":"Clear "+Galaxy.worlds[sector][0];
-    if(id===11&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[Galaxy.pilots[id].rescueSector][0];
-    if(id===8&&!recruits.includes(8))return "Defeat on Mustafar";
-    if(id>=4&&id<=8&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[id-4][0];
-    return "";
-  }
   const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000];
   const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 skeletal infantry","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon"];
   const sectorHints=["","Reach level 20 on Tatooine","Reach level 40 on Hoth","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
   const relicNames=Galaxy.relicNames;
-  function journal(data,legacy){
-    if(data)return data;
-    const owned=[0],maps=[0,6];
-    if(legacy){
-      for(let i=1;i<18;i++)if(!oldHint(i,legacy))owned.push(i);
-      for(let i=1;i<7;i++)if(i<=legacy.sector||legacy.routes.includes(i)||i===6&&legacy.wins.includes(0))maps.push(i);
-    }
-    return {owned,maps,eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
+  function freshJournal(){
+    return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
   }
   function grant(list,id){if(list.includes(id))return false;list.push(id);return true}
   function unlockHint(id,p){
-    if(!p.journal)return oldHint(id,p);
     if(localBuild||p.journal.owned.includes(id)||bank().crew.includes(id))return "";
     return p.journal.eligible.includes(id)?"Recruit · "+crewPrice(id)+" credits":pilotHints[id];
   }
@@ -242,12 +224,11 @@ const Campaign=(()=>{
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
     const recruits=ids(data.recruits,4,Galaxy.pilots.length-1);
     const wins=ids(data.wins,0,Galaxy.worlds.length-1);
-    for(let i=0;i<Galaxy.worlds.length;i++)if(!wins.includes(i)&&read("outerrim.held."+i)===1)wins.push(i);
     const legacySidious=data.legacySidious===true||(data.legacySidious===undefined&&wins.includes(4));
     const routes=ids(data.routes,1,5);
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
-    const log=journal(data.journal,data.sector!==undefined?{sector,routes,recruits,wins,legacySidious}:null);
+    const log=data.journal||freshJournal();
     return {journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
   }
   function saveProfile(p){
@@ -266,14 +247,13 @@ const Campaign=(()=>{
     localStorage.removeItem(bankKey);localStorage.removeItem(missionKey);
     for(let i=localStorage.length-1;i>=0;i--){
       const key=localStorage.key(i);
-      if(key?.startsWith(timePrefix)||key?.startsWith("outerrim.held."))localStorage.removeItem(key);
+      if(key?.startsWith(timePrefix))localStorage.removeItem(key);
     }
   }
   function restoreProgress(data){
-    if(!Array.isArray(data?.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
+    if(!data?.journal||!Array.isArray(data.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
     const p=profile();
-    for(let i=0;i<Galaxy.worlds.length;i++)localStorage.removeItem("outerrim.held."+i);
-    if(!write(profileKey,{...p,journal:data.journal||journal(null,{sector:data.sector,routes:data.routes||[],wins:data.wins,recruits:data.recruits,legacySidious:data.legacySidious}),sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
+    if(!write(profileKey,{...p,journal:data.journal,sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
   }
   function checkpoint(run){
     if(run.downed)return false;

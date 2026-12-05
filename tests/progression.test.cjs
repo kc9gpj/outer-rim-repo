@@ -840,7 +840,7 @@ test("resuming a boss duel restores the sector's collision radius, including old
     assert.ok(campaign.checkpoint(run));
     const restored=campaign.restore().enemies.find(e=>e.rank===2);
     assert.equal(restored.r,radius);assert.equal(restored.speed,boss.speed);
-    const key="outerrim.mission.v1",older=JSON.parse(storage.get(key));
+    const key="outerrim.mission.v2",older=JSON.parse(storage.get(key));
     delete older.enemyPace;
     older.state.enemies.find(e=>e.rank===2).speed=80;
     storage.set(key,JSON.stringify(older));
@@ -1116,9 +1116,9 @@ test("wingmate rewards apply cumulative credits once and unlock only earned rout
   assert.equal(campaign.bank().credits,20);
   const saved=campaign.profile();
   assert.deepEqual([...saved.wins],[4]);assert.deepEqual([...saved.recruits],[8]);
-  assert.equal(campaign.sectorUnlocked(5,saved),true);
+  assert.equal(campaign.sectorUnlocked(5,saved),false);
   assert.equal(campaign.sectorUnlocked(2,saved),false);
-  assert.equal(campaign.unlockHint(12,saved),"");assert.ok(campaign.unlockHint(10,saved));
+  assert.ok(campaign.unlockHint(12,saved));assert.ok(campaign.unlockHint(10,saved));
   assert.equal(campaign.restore(),null);
 });
 
@@ -1259,4 +1259,22 @@ test("Jango's arena unlock requires one weapon for the full fifteen mission minu
   c.record(p,"two",11,c.evidence(two));assert.ok(!p.journal.eligible.includes(18));
   c.record(p,"arena",11,c.evidence(r));c.saveProfile(p);
   assert.ok(c.profile().journal.eligible.includes(18));assert.equal(c.crewPrice(18),5000);
+});
+
+test("a new campaign ignores all previous browser save keys",()=>{
+  const storage=new Map(Object.entries({
+    "outerrim.campaign.v1":JSON.stringify({sector:5,wins:[4],journal:{owned:[0,17]}}),
+    "outerrim.held.4":"1","outerrim.playtime.old":"10000",
+    "outerrim.quartermaster.v1":JSON.stringify({credits:5000,crew:[17]}),
+    "outerrim.mission.v1":JSON.stringify({stamp:"old"})
+  }));
+  const fs=require("node:fs"),vm=require("node:vm");
+  const c=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
+    Galaxy:require("../engine.js"),localStorage:{getItem:k=>storage.get(k),key:i=>[...storage.keys()][i],get length(){return storage.size}}
+  });
+  assert.deepEqual([...c.profile().journal.owned],[0]);
+  assert.deepEqual([...c.profile().wins],[]);
+  assert.equal(c.bank().credits,0);
+  assert.equal(c.missionSave(),null);
+  assert.equal(c.playTime(0),0);
 });
