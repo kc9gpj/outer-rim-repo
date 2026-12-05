@@ -181,7 +181,7 @@ function select(){
     const id=rosterOrder[index],hint=Campaign.unlockHint(id,profile);
     button.dataset.recruit=String(!!hint&&profile.journal.eligible.includes(id));
     button.classList.toggle("unrecruited",!!hint);
-    button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":id===1?hint:"Locked"):pilots[id].role;
+    button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});
   if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"")+(world===4?" Follow Vader’s marker for an optional duel.":"");
