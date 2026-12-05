@@ -74,8 +74,15 @@ const Coop=(()=>{
         if(crewRecruits&&!crewRecruits.includes(camp.pilot))crewRecruits.push(camp.pilot);
       }
     }
+    if(run.survivor&&(run.t>=(mate.nextEvidence||0)||!share.evidence||run.mode==="won"||run.mode==="lost")){
+      mate.nextEvidence=run.t+5;
+      const personal=Campaign.evidence(mate);
+      personal.counts[0]=run.kills;
+      personal.counts[2]=run.skeletonKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
+      share.evidence={...personal,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
+    }
     share.won=run.mode==="won";
-    share.route=world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
+    share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
     share.credits=Math.floor(mate.creditCents/100);
     return share;
   }
@@ -94,6 +101,7 @@ const Coop=(()=>{
     if(!resume)mate.equip({});
     if(mate.mode==="choice"&&(mate.level<run.level||run.mode!=="choice"))mate.choose(0);
     mate.chestReveals=[];mate.x=run.x+32;mate.y=run.y;run.resolveTerrain(mate,10);
+    if(run.survivor)mate.lightSources=run.lightSources;
     mate.region="";mate.cells=run.cells;mate.rubble=run.rubble;mate.updateRegion();
     mate.t=run.t;mate.fast=run.fast;mate.stageOffset=run.stageOffset;
     for(let lv=mate.level+1;lv<=run.level;lv++){mate.level=lv;mate.roll();if(lv!==run.level||run.mode!=="choice")mate.choose(0)}
@@ -103,14 +111,15 @@ const Coop=(()=>{
     for(const actor of [mate,run])Object.defineProperty(actor,"coopActive",{value:true,configurable:true});
     scale(run,true);round++;lastLevel=run.level;mx=my=0;lastFrame=0;
   }
+  function validUnlocks(keys){return Array.isArray(keys)?Object.keys({...Galaxy.data.weaponIDs,...Galaxy.data.passiveIDs}).filter(k=>keys.includes(k)):[]}
   function redeploy(){
     const destination=nextPlanet??world,operative=nextPilot??pilot;
     if(!mate){disconnect();world=destination;pilot=operative;start();return}
     send({type:"rewards",reward:rewards()});
-    const nextWing=wingPilot??mate.pilot;
+    const nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks;
     detach();returning=null;mission++;
     world=destination;pilot=operative;start();
-    mate=new Run(nextWing,world);attach(false);
+    mate=new run.constructor(nextWing,world);mate.vaultUnlocked=vaultUnlocked;mate.draftUnlocks=draftUnlocks;attach(false);
     snapshot(performance.now());
   }
   function selectNext(key,id){
@@ -144,7 +153,7 @@ const Coop=(()=>{
     sock.onroom=token=>{url=new URL("#join="+token,location.href).href;advertise(performance.now());if(requestedInvite)inviteField()};
     sock.onseat=()=>advertise(performance.now());
     sock.onleft=()=>{if(mate){rewards();returning=mate;detach();status("Wingmate left · solo difficulty restored")}advertise(performance.now())};
-    sock.onopen=()=>{if(join)send({type:"join",pilot,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
+    sock.onopen=()=>{if(join)send({type:"join",pilot,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
     sock.onclose=()=>{
       if(sock!==connection)return;
       connection=null;listing=null;retryAt=performance.now()+15000;if(guest||mate)detach();url="";
@@ -181,11 +190,13 @@ const Coop=(()=>{
         compressFrames=msg.deflate===true&&typeof CompressionStream==="function";
         crewRecruits=Array.isArray(msg.recruits)?msg.recruits:null;
         const resume=returning&&identity===msg.id&&returning.mode!=="lost";
-        mate=resume?returning:new Run(msg.pilot,world);returning=null;identity=msg.id;
-        attach(resume);
+        mate=resume?returning:new run.constructor(msg.pilot,world);returning=null;identity=msg.id;
+        if(!resume)mate.draftUnlocks=validUnlocks(msg.draftUnlocks);
+        mate.vaultUnlocked=mate.vaultUnlocked||msg.vaultUnlocked===true;attach(resume);
         screen="";status("Co-op · "+pilots[mate.pilot].name+" joined");return
       }
       if(!mate||(msg.mission??0)!==mission)return;
+      if(msg.type==="unlocks")mate.nextDraftUnlocks=validUnlocks(msg.draftUnlocks);
       if(msg.type==="move"&&Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
         if(["won","lost"].includes(run.mode)&&Number.isInteger(msg.nextPilot)&&pilots[msg.nextPilot])wingPilot=msg.nextPilot;
         mx=Math.max(-1,Math.min(1,msg.x));my=Math.max(-1,Math.min(1,msg.y));inputAt=performance.now();
@@ -226,7 +237,7 @@ const Coop=(()=>{
     mate.hurtGlow=Math.max(0,mate.hurtGlow-dt);
     const age=performance.now()-inputAt,dx=age<700?mx:0,dy=age<700?my:0;
     if(mate.cells!==run.cells){mate.cells=run.cells;mate.region="";mate.updateRegion()}
-    mate.rubble=run.rubble;
+    mate.rubble=run.rubble;if(run.survivor){mate.lightSources=run.lightSources;mate.crates=run.crates;mate.drops=run.drops}
     mate.reviveChest=run.reviveChest;
     appliedSeconds+=dt;
     mate.moveOperative(dt,dx,dy,true);
@@ -239,7 +250,7 @@ const Coop=(()=>{
   function after(){
     if(!mate)return;
     run.updateCoopRevival();
-    if(run.level!==lastLevel&&mate.mode!=="choice"){lastLevel=run.level;mate.level=run.level;if(!mate.downed)mate.roll();round++}
+    if(run.level!==lastLevel&&mate.mode!=="choice"){lastLevel=run.level;mate.level=run.level;if(mate.survivor)mate.refreshStats();if(!mate.downed)mate.roll();round++}
   }
   const blocked=()=>!!mate&&(mate.mode==="choice"||!!mate.chestReveals?.length);
   function other(){
@@ -257,10 +268,10 @@ const Coop=(()=>{
     if(pendingFrame||now-lastFrame<105||connection.bufferedAmount>32768)return;
     lastFrame=now;
     const state={reward:rewards()};
-    for(const k of ["t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
-    for(const k of ["pilot","x","y","facing","walkLeft","walkCycle","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
+    for(const k of ["survivor","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
+    for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","pilot","x","y","facing","walkLeft","walkCycle","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     for(const k of ["shots","fields","fx"])state[k]=run[k].concat(mate[k]);
-    state.cacheDamage=(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
+    state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
     const near=e=>Math.abs(e.x-state.x)<guestWidth/2+220&&Math.abs(e.y-state.y)<guestHeight/2+220;
     state.enemies=state.enemies.filter(e=>e.rank||e.vader||near(e));
@@ -298,11 +309,15 @@ const Coop=(()=>{
     const now=performance.now(),previousX=run?.x,previousY=run?.y,previousDown=run?.downed;
     const previousPartner=partner&&{x:partner.x,y:partner.y};
     msg.state=decode(msg.world);
-    if(msg.world.d?.reward)Campaign.guestRewards(profile,msg.world.d.reward);
+    if(msg.world.d?.reward){
+      const before=profile.journal.draftUnlocks?.length||0;
+      Campaign.guestRewards(profile,msg.world.d.reward);
+      if((profile.journal.draftUnlocks?.length||0)>before)send({type:"unlocks",mission,draftUnlocks:profile.journal.draftUnlocks});
+    }
     if(run?.mode!==msg.state.mode&&["lost","won"].includes(msg.state.mode))window.dispatchEvent(new Event("campaignchange"));
     if(!run){
       if(browsedRoom){closeLobby();$("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission")}
-      pilot=msg.state.pilot;world=msg.state.world;run=new Run(pilot,world);run.coopActive=true;MenuMusic.stop();$("menu").hidden=true;$("game").hidden=false;$("lab").hidden=true;resize();screen="";
+      pilot=msg.state.pilot;world=msg.state.world;run=msg.state.survivor?new Galaxy.Survivor(pilot,world):new Run(pilot,world);run.coopActive=true;MenuMusic.stop();$("menu").hidden=true;$("game").hidden=false;$("lab").hidden=true;resize();screen="";
     }
     nextPlanet=msg.state.nextPlanet??null;wingPilot=msg.state.nextHost??null;
     partner={...msg.state.partner};round=msg.round;guestSeconds=msg.seconds;
@@ -370,8 +385,8 @@ const Coop=(()=>{
     if(run.downed&&partner&&!partner.downed){run.x=partner.x;run.y=partner.y}
     if(run.mode!=="play"||waiting||showingChest()||run.downed){x=y=0}
     else{
-      const mag=Math.hypot(x,y),pace=run.onPatch()?Galaxy.sectors[world].pace:1;
-      const speed=pilots[pilot].speed*pace*(1+(run.perks?.stride||0)*.05+(run.gear.boots||0)*.12-(run.gear.badge||0)*.05);
+      const mag=Math.hypot(x,y),pace=run.onPatch()?Galaxy.sectors[Galaxy.sectorTheme(world)].pace:1;
+      const speed=run.survivor?150*run.stats.moveSpeed*run.stage.mods.PlayerPxSpeed:pilots[pilot].speed*pace*(1+(run.perks?.stride||0)*.05+(run.gear.boots||0)*.12-(run.gear.badge||0)*.05);
       const adjust=1-Math.exp(-dt*7);
       const dx=x/Math.max(1,mag)*speed*dt,dy=y/Math.max(1,mag)*speed*dt;
       if(dt>0)motionHistory.push({start:now-dt*1000,end:now,dx,dy});

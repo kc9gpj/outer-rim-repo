@@ -1,87 +1,171 @@
 # Outer Rim Survivors
 
-Survive waves across six planets and the Death Star. Normal and Hurry share the same opening wave tempo, enemy scaling, and XP per crystal. Hurry enemies move 5% faster. Hurry reaches its finale at 15 minutes. Normal continues with four more wave formations and reaches its finale at 30 minutes. The first four sectors open the next planet at the timer. Defeat the remaining Mustafar bosses to board the Death Star. Spend Galactic Credits on permanent upgrades between runs.
+Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and six passives. Pick up field upgrades to go beyond six passives.
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
-## Two-player co-op
+## Weapons
 
-Pick an operative and choose **Browse Public Games**, then select a mission to join. New runs are public by default. Uncheck **Public game** before deploying or switch to private in the pause menu. **Invite player** also works for private games. Both players keep the Galactic Credits, rescues, and sector unlocks earned while they are connected, including while downed. Late joins earn from that point onward. The host keeps the mission checkpoint. If one operative falls, follow the green revive chest marker to bring them back. After a win or loss, the host can choose **Redeploy** to restart with the same wingmate. Keep the host tab open.
+<details open><summary>Weapon GIFs and evolutions</summary>
 
-Firebase lists rooms and connects the browsers. Gameplay travels directly over WebRTC. Networks that block direct connections may prevent joining. Google sign-in is optional and syncs Galactic Credits, shop upgrades, sector clears, and rescues. Signed-in players can resume one saved mission across browsers. Checkpoints sync on pause, level-ups, chest reveals, and every 30 seconds of mission time. If two saves differ and both changed, choose which to keep. Choosing cloud remembers that preference for future conflicts on this browser and Google account. In co-op the host owns the checkpoint.
-
-## Weapons and evolutions
-
-Each GIF shows rank I on the left and the evolution on the right. To evolve a weapon, reach rank VI, equip a matching passive, and open a miniboss chest from 8:00 in Normal or 4:00 in Hurry.
-
-| Weapon and evolution | Weapon and evolution |
+| Weapon | Weapon |
 | --- | --- |
-| **Saber sweep → Shatterpoint**<br>![Saber sweep → Shatterpoint](media/saber.gif) | **Saber throw → Returning Star**<br>![Saber throw → Returning Star](media/throw.gif) |
-| **Force pulse → Force Maelstrom**<br>![Force pulse → Force Maelstrom](media/pulse.gif) | **Force Push → Force Repulse**<br>![Force Push → Force Repulse](media/fault.gif) |
-| **Ion chain → Ion Supernova**<br>![Ion chain → Ion Supernova](media/arc.gif) | **Force Lightning → Emperor’s Wrath**<br>![Force Lightning → Emperor’s Wrath](media/lightning.gif) |
-| **E-11 blaster → Heavy Repeater**<br>![E-11 blaster → Heavy Repeater](media/bolt.gif) | **Wookiee bowcaster → Siege Bowcaster**<br>![Wookiee bowcaster → Siege Bowcaster](media/caster.gif) |
-| **Thermal detonator → Baradium Charge**<br>![Thermal detonator → Baradium Charge](media/thermal.gif) | **Incendiary Grenade → Firestorm**<br>![Incendiary Grenade → Firestorm](media/remote.gif) |
-| **Cryo projector → Carbonite Storm**<br>![Cryo projector → Carbonite Storm](media/cryo.gif) | **Drain field → Life Drain**<br>![Drain field → Life Drain](media/siphon.gif) |
-| **Fulcrum Blades → Fulcrum Reversal**<br>![Fulcrum Blades → Fulcrum Reversal](media/twins.gif) | **Force Crush → Singularity**<br>![Force Crush → Singularity](media/well.gif) |
-| **Stormtrooper squad → 501st Detachment**<br>![Stormtrooper squad → 501st Detachment](media/echo.gif) | **Force Choke → Crushing Grip**<br>![Force Choke → Crushing Grip](media/choke.gif) |
-| **Crimson Cleave → Executioner’s Cross**<br>![Crimson Cleave → Executioner’s Cross](media/cleave.gif) | **Sith Gauntlet → Dark Bastion**<br>![Sith Gauntlet → Dark Bastion](media/gauntlet.gif) |
-| **Saber Rotors → Four-Armed Onslaught**<br>![Grievous and his evolved saber rotors](media/rotors.gif) | **Divided Blades → Reckoning**<br>![Anakin and his evolved dual sabers](media/sundering.gif) |
-| **Saberstaff → Duel of the Fates**<br>![Maul striking forward and reversing into a full sweep](media/staff.gif) | **Wrist Rockets → Bounty Barrage**<br>![Boba targeting enemy clusters](media/rockets.gif) |
+| **Saber sweep → Shatterpoint**<br>![Saber sweep → Shatterpoint](media/guide/saber.gif) | **Saber throw → Returning Star**<br>![Saber throw → Returning Star](media/guide/throw.gif) |
+| **Force pulse → Force Maelstrom**<br>![Force pulse → Force Maelstrom](media/guide/pulse.gif) | **E-11 blaster → Heavy Repeater**<br>![E-11 blaster → Heavy Repeater](media/guide/bolt.gif) |
+| **Fulcrum Blades → Fulcrum Reversal**<br>![Fulcrum Blades → Fulcrum Reversal](media/guide/twins.gif) | **Incendiary Grenade → Firestorm**<br>![Incendiary Grenade → Firestorm](media/guide/remote.gif) |
+| **Wookiee bowcaster → Siege Bowcaster**<br>![Wookiee bowcaster → Siege Bowcaster](media/guide/caster.gif) | **Wrist Rockets → Bounty Barrage**<br>![Wrist Rockets → Bounty Barrage](media/guide/rockets.gif) |
+| **Voltaic Orbit → Crimson Cyclone**<br>![Voltaic Orbit → Crimson Cyclone](media/guide/choke.gif) | **Force Push → Force Repulse**<br>![Force Push → Force Repulse](media/guide/fault.gif) |
+| **Force Lightning → Emperor’s Wrath**<br>![Force Lightning → Emperor’s Wrath](media/guide/lightning.gif) | **Saber Rotors → Four-Armed Onslaught**<br>![Saber Rotors → Four-Armed Onslaught](media/guide/rotors.gif) |
+| **Divided Blades → Reckoning**<br>![Divided Blades → Reckoning](media/guide/sundering.gif) | **Saberstaff → Duel of the Fates**<br>![Saberstaff → Duel of the Fates](media/guide/staff.gif) |
+| **DL-44 Blaster → Crossfire**<br>![DL-44 Blaster → Crossfire](media/guide/dl44.gif) | **Hold-out Blaster → Crossfire**<br>![Hold-out Blaster → Crossfire](media/guide/holdout.gif) |
+| **Jedi Mind Trick → Force Harmony**<br>![Jedi Mind Trick → Force Harmony](media/guide/mind.gif) | **Ricochet Disc → Shrapnel Disc**<br>![Ricochet Disc → Shrapnel Disc](media/guide/disc.gif) |
+| **Gungan Booma**<br>![Gungan Booma](media/guide/booma.gif) | **Gold Squadron Beacon → Rebel Air Wing**<br>![Gold Squadron Beacon → Rebel Air Wing](media/guide/goldWing.gif) |
+| **Red Squadron Beacon → Rebel Air Wing**<br>![Red Squadron Beacon → Rebel Air Wing](media/guide/redWing.gif) | **Kamino Saberdarts → Flechette Salvo → Plasma Salvo**<br>![Kamino Saberdarts → Flechette Salvo → Plasma Salvo](media/guide/darts.gif) |
 
-## Operatives
+</details>
 
-Start with Mace Windu, Luke Skywalker, or Kit Fisto. Rescue Ahsoka on Tatooine, Leia on Hoth, and Chewbacca on Endor. Vader starts with Force Choke. It lifts three enemies at rank I, four at rank III, five at rank IV, and six at rank VI. Crushing Grip lifts ten and strikes one nearby foe with lightning. On Mustafar, follow Vader’s signal and defeat him to unlock him. Move out of his marked Force grip or sidestep his close saber cut. Clear Hoth for Yoda, Endor for the Stormtrooper, and Mustafar for Anakin Skywalker. Clear the Death Star to unlock Darth Sidious. Follow the green **R** markers on the minimap to find rescue camps.
+<details><summary>Operative loadouts and evolution recipes</summary>
 
-Geonosis has two independent rescues. From deployment, head **northeast for General Grievous** or **southwest for Boba Fett**. Defeat the six guards at either camp and approach the captive to unlock him. You can rescue them in either order.
+| Operative | Character template | Starting weapon | Weapon template | HP | Evolution partner |
+| --- | --- | --- | --- | ---: | --- |
+| Mace Windu | Antonio | Saber sweep | Whip | 120 | Shield core |
+| Luke Skywalker | Krochi | Saber throw | Cross | 100 | Sabacc charm |
+| Yoda | Poe | Force pulse | Garlic | 70 | Bacta pump |
+| Stormtrooper | Imelda | E-11 blaster | Magic Wand | 100 | Energy cell |
+| Ahsoka Tano | Gennaro | Fulcrum Blades | Knife | 120 | Galven accelerator |
+| Leia Organa | Clerici | Incendiary Grenade | Santa Water | 150 | Tractor coil |
+| Chewbacca | Pasqualina | Wookiee bowcaster | Runetracer | 100 | Beskar weave |
+| Boba Fett | Arca | Wrist Rockets | Fire Wand | 100 | Focus lens |
+| Darth Vader | Dommario | Voltaic Orbit | King Bible | 100 | Stasis chamber |
+| Kit Fisto | Poppea | Force Push | Song of Mana | 100 | Imperial beacon |
+| Darth Sidious | Porta | Force Lightning | Lightning Ring | 100 | Volley coupler |
+| General Grievous | Lama | Saber Rotors | Axe | 110 | Wide-aperture emitter |
+| Anakin Skywalker | Zi'Assunta | Divided Blades | Vento Sacro | 100 | Shatterpoint |
+| Darth Maul | Concetta | Saberstaff | Shadow Pinion | 100 | Repulsor boots |
+| Han Solo | Pugnala | DL-44 and Hold-out Blaster | Phiera Der Tuphello and Eight the Sparrow | 100 | Both blasters VIII and Rescue beacon |
+| Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
+| Captain Rex | Mortaccio | Ricochet Disc | Bone | 100 | Beskar weave |
+| Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
+| Boss Nass | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
 
-![Playable operatives](media/operatives.png)
+</details>
 
-## Enemies by sector
+[Chest flyby GIF](media/chest-flyby.gif) · [Seismic charge clip with audio](media/seismic-drop.mp4)
 
-Regular waves switch between one to three enemy types per phase. Each sector has its own sequence of swarms, marching lines, scattered hunters, columns, fans, pincers and closing rings. Named encounters and vehicle patrols can overlap them.
+## Enemies
 
-| Sector | Local patrol | Movement |
-| --- | --- | --- |
-| Tatooine | Scavenger skiff | Commits to a straight pass through your last position. |
-| Hoth | Feral tauntaun | Bounds forward, then slows between strides. |
-| Endor | Ewok glider | Banks in long curves. |
-| Geonosis | Mounted picador | Circles in from a flank, then closes fast. |
-| Mustafar | Mining platform | Hovers in place, then surges forward. |
-| Death Star | Interrogator droid | Circles at close range before diving in. |
-| Naboo | STAP rider | Slaloms through the infantry. |
+| Sector clip | Enemies |
+| --- | --- |
+| [Tatooine](media/guide/enemies-0.gif) | scurrier, womp rat, sand creature, scavenger droid, dune tracker, Tusken raider |
+| [Hoth](media/guide/enemies-1.gif) | ice scrabbler, Imperial walker, probe droid, blizzard scout, snowtrooper, wampa |
+| [Endor](media/guide/enemies-2.gif) | scout trooper, AT-ST, boar-wolf, speeder scout, seeker droid, forest patrol |
+| [Geonosis](media/guide/enemies-3.gif) | Geonosian drone, acklay, Geonosian warrior, B1 battle droid, droideka, hive sentry |
+| [Mustafar](media/guide/enemies-4.gif) | lava flea, lava behemoth, Mustafarian guard, sentry droid, mining droid, dark acolyte, Imperial Testament keeper |
+| [Death Star](media/guide/enemies-5.gif) | stormtrooper, dark trooper, repeater trooper, naval sentry, Royal Guard, mouse droid |
+| [Naboo](media/guide/enemies-6.gif) | Gungan warrior, veermok, AAT, droideka, OOM commander, B1 battle droid, Darth Maul |
+| [Felucia](media/guide/enemies-7.gif) | spore pod, jungle rancor, fungal stalk |
+| [Ord Mantell](media/guide/enemies-8.gif) | salvage droid, scrap walker, mercenary |
+| [Dathomir](media/guide/enemies-9.gif) | burial guardian, undead Nightsister, nightbrother, ossuary guardian |
+| [Kamino](media/guide/enemies-10.gif) | training remote, aqua droid, security droid, eclipse sentinel |
+| [Petranaki Arena](media/guide/enemies-11.gif) | picador, arena beast, Geonosian guard |
+| [Ilum](media/guide/enemies-12.gif) | crystal moth, temple sentinel, seeker droid |
+| [Mortis](media/guide/enemies-13.gif) | The Son |
 
-![Patrols, timed minibosses and final boss on Tatooine](media/tatooine.png)
+The four Kyber Signet pickups each have a Sith sentinel. [Wave tables](survivor-data.js) · [Encounter rules](survivor.js)
 
-On **Hoth**, an occasional four-legged AT-AT advances slowly and sights two heavy cannon shots that can break ice pillars. It patrols independently of the AT-ST sector boss.
+## Co-op
 
-![Patrols, timed minibosses and final boss on Hoth](media/hoth.png)
+Choose **Browse Public Games** or send **Invite Player** from Pause. Both operatives earn progress. The host can redeploy the pair together. Optional Google sign-in syncs solo checkpoints and permanent progress.
 
-On **Endor**, hunting parties of four to six Ewoks ambush scout troopers with spears. Scouts return blaster fire, and either side can hit you in the crossfire. Meanwhile, boar-wolf packs sweep in from a flank and close for a bite. They replace half the regular seeker droids. The remaining seekers still form rings. The two-legged AT-ST patrol moves faster than the Hoth walker and fires a quicker pair of bolts. Each sector fields at most one patrol walker at a time.
+## Credits
 
-![Patrols, timed minibosses and final boss on Endor](media/endor.png)
+Expansion menu portraits use illustrated *Star Wars: Destiny* cards. [Han](https://swdb.coruscant-initiative.org/card/01046) · [Obi-Wan](https://swdb.coruscant-initiative.org/card/05032) · [Rex](https://swdb.coruscant-initiative.org/card/07074) · [Boss Nass](https://swdb.coruscant-initiative.org/card/07071) · [Jango, illustrated by Adam Lane](https://swdb.coruscant-initiative.org/card/01021)
 
-![Patrols, timed minibosses and final boss on Geonosis](media/geonosis.png)
+## Unlocks
 
-![Patrols, timed minibosses and final boss on Mustafar](media/mustafar.png)
+Times use the mission clock. Hurry advances it twice as fast. Once eligible, recruit operatives with Galactic Credits. Maul joins when defeated.
 
-On the **Death Star**, marked gantries connect large reactor decks across open shafts. Follow the floor arrows to a crossing. Stormtroopers advance in fireteams, Royal Guards telegraph force-pike thrusts, and heavy troopers fire paired repeater bursts. Tavion Axmis and Desann lead two of the miniboss encounters. The final encounter pits you against Galak Fyyar in his combat suit. Station music and combat audio come from *Jedi Knight II: Jedi Outcast*.
+<details><summary>Operatives</summary>
 
-![Death Star patrols, minibosses and Galak Fyyar](media/death-star.png)
+| Operative | Requirement |
+| --- | --- |
+| Mace | Start unlocked |
+| Stormtrooper / Chewbacca / Ahsoka | Available to recruit from the start |
+| Luke / Leia / Vader | Defeat 100,000 enemies / recover 1,000 HP / earn 5,000 credits in one run |
+| Yoda / Boba / Sidious / Obi-Wan | Force Pulse VII / Wrist Rockets IV / Force Lightning IV / Mind Trick VII |
+| Han / Kit / Anakin | Open the rescue pod on Tatooine / Endor / Mustafar |
+| Maul | Defeat him in Naboo’s eastern generator |
+| Grievous | Survive 20 mission minutes with at least 10% Curse |
+| Rex / Boss Nass | Defeat 3,000 skeletal infantry / 3,000 horned sentries |
+| Jango | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
-On **Naboo**, unlocked by clearing Tatooine, B1 swarms give way to marching fronts, scattered STAP riders and pincers. Gungans lob blue plasma boomas and droids fire on your operative. Occasional Trade Federation AATs telegraph cannon blasts. A fambaa sometimes runs up and deploys a small ten-second shield that absorbs 70% of incoming damage for nearby Gungan troops. The tank cannon uses a Trade Federation vehicle attack from *Galactic Battlegrounds*. The shield uses a force-field activation from *Jedi Academy*. Both armies target the operatives. The diamond east of spawn marks the Theed generator. Enter at any time to challenge Darth Maul while the armies stay outside. The battlefield plays *The Droid Invasion*, and the generator switches to *Duel of the Fates*. Gungan and OOM command calls share a cooldown. The blue booma impact comes from the droid battle in *The Phantom Menace*. Launch effects and unit calls come from *Galactic Battlegrounds*, with saber spins from *Jedi Academy*.
+</details>
 
-Defeating Maul unlocks his **Saberstaff**. The leading blade brands an enemy and the trailing blade deals double damage to a branded target. Repulsor Boots evolve the staff into **Duel of the Fates**. Build up a short run and reverse direction. Both blades sweep a full circle with 8% more base reach and 18% more damage than a straight strike. Branded targets take double damage.
+<details><summary>Sectors</summary>
 
-## Field supplies and progression
+| Requirement | Sector |
+| --- | --- |
+| Available at start | Tatooine and Naboo |
+| Level 20 on Tatooine or Naboo | Hoth and Death Star |
+| Level 40 on Hoth or Death Star / 60 on Endor / 80 on Geonosis | Endor / Geonosis / Mustafar |
+| Defeat the 25-minute boss on 1 / 2 / 3 / 4 / 5 distinct normal stage templates | Felucia / Ord Mantell / Dathomir / Kamino / Petranaki Arena |
+| Defeat Kamino’s eclipse sentinel | Ilum |
+| Collect all eleven relics | Mortis |
 
-Walk into sector containers or break them with a weapon to release supplies and rare attacks. A seismic charge drops at your feet, then flashes and releases a blue shockwave. [Watch the drop](media/seismic-drop.mp4). Other rare pickups call in Y-wings, TIE bombers, a Death Star superlaser, or an eight-second Star Destroyer orbital strike.
+</details>
 
-The minimap tracks supply pods, chests, rescue camps, field upgrades, and the sector landmark. Two distant field upgrades appear in each sector. When all passive slots are full, the landmark can offer a guarded evolution partner in a bonus slot.
+<details><summary>Mission weapons and upgrades</summary>
 
-The Upgrade Shop spends Galactic Credits on permanent ranks. Mission progress and total active play time save in the current browser. Test Run lets you try weapons and rare pickups from the menu.
+| Requirement | Adds to future drafts |
+| --- | --- |
+| Find a sector purge, tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
+| Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
+| Defeat 5,000 enemies / 3,000 skeletal infantry / 3,000 horned sentries | Force Lightning / Rex’s disc / Boss Nass’s booma |
+| Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Mind Trick |
+| Reach operative level 5 / 10 | Repulsor Boots / Jedi Archives |
+| Hold six different weapons | Energy Cell |
+| Reach rank IV with Incendiary Grenade / Vader’s orbit | Wide-aperture Emitter / Galven Accelerator |
+| Reach rank VII with Bowcaster / E-11 / Gold Squadron | Stasis Chamber / Volley Coupler / Red Squadron |
+| Survive five minutes with Chewbacca / Ahsoka | Bowcaster / Bacta Pump |
+| Survive 10 / 15 minutes with Han | DL-44 / Holdout Blaster |
+| Survive 15 minutes with Kit Fisto / Maul / Anakin | Force Push / Saberstaff / Divided Blades |
+| Survive 20 minutes with Luke / 30 with Grievous | Rescue Beacon / Imperial Beacon |
 
-## Upgrade chests
+Find the Salvage Contract on the ground to add it to drafts. Hold six evolved weapons to unlock the Sith Vault. Recover the Kyber Signet on Ilum for the Silver and Gold Kyber Foci, Jedi Ward Shard and Sith Wrath Shard. Jango starts with Kamino Saberdarts.
 
-Each timed miniboss wave has one chest, carried by its leader. It holds one, three, or five rewards.
+</details>
 
-![Five-reward chest flyby](media/chest-flyby.gif)
+<details><summary>Shop and relics</summary>
+
+Max the Sith Vault for Jedi Mastery. Reach level 80 with Rex or Boss Nass for redraw ranks. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
+
+Near spawn on Kamino, pause to buy Rex’s disc or Boss Nass’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
+
+| Outer Rim upgrade | Vampire Survivors counterpart | Mission ranks | Shop ranks | First purchase (CR) |
+| --- | --- | ---: | ---: | ---: |
+| Focus lens | Spinach | 5 | 5 | 200 |
+| Beskar weave | Armor | 5 | 3 | 600 |
+| Shield core | Hollow Heart | 5 | 3 | 200 |
+| Bacta pump | Pummarola | 5 | 5 | 200 |
+| Energy cell | Empty Tome | 5 | 2 | 900 |
+| Wide-aperture emitter | Candelabrador | 5 | 2 | 300 |
+| Galven accelerator | Bracer | 5 | 2 | 300 |
+| Stasis chamber | Spellbinder | 5 | 2 | 300 |
+| Volley coupler | Duplicator | 2 | 1 | 5,000 |
+| Repulsor boots | Wings | 5 | 2 | 300 |
+| Tractor coil | Attractorb | 5 | 2 | 300 |
+| Sabacc charm | Clover | 5 | 3 | 600 |
+| Jedi archives | Crown | 5 | 5 | 900 |
+| Salvage contract | Stone Mask | 5 | 5 | 200 |
+| Imperial beacon | Skull O'Maniac | 5 | 5 | 1,666 |
+| Rescue beacon | Tiragisú | 2 | 1 | 10,000 |
+| Jedi mastery | Omni | Shop only | 5 | 1,000 |
+| Holonet lure | Charm | Shop only | 5 | 10,000 |
+| Tactical redraw | Reroll | Shop only | 5 | 1,000 |
+| Reserve orders | Skip | Shop only | 5 | 100 |
+| Target exclusion | Banish | Shop only | 5 | 100 |
+| Ion inhibitor | Defang | Shop only | 5 | 10 |
+| Equipment seal I | Seal I | Shop only | 10 | 10,000 |
+| Equipment seal II | Seal II | Shop only | 10 | 10,000 |
+
+</details>

@@ -17,13 +17,13 @@ function showPlayTime(){
 let savedMission=Campaign.restore(),checkpointAt=0,cloudCheckpointAt=0,finished=false;
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
-function tone(freq,dur=.07,delay=0){
-  if(!sound||!audio)return;
-  const osc=audio.createOscillator(),gain=audio.createGain();
-  osc.type="triangle";osc.frequency.value=freq;const start=audio.currentTime+delay;gain.gain.setValueAtTime(.046,start);gain.gain.exponentialRampToValueAtTime(.001,start+dur);osc.connect(gain).connect(CombatAudio.output(audio));osc.start(start);osc.stop(start+dur);
+function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
+function pilotCue(id){
+  unlockAudio();
+  menuCue(({14:"hanReady",15:"obiReady",16:"rexReady",17:"nassReady"})[id]);
 }
 function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});CombatAudio.loadLightning(audio)}catch{}}
-function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();tone(390)}
+function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}
 function shop(){
   const account=Campaign.bank();
   $("balance").textContent=account.credits.toLocaleString();
@@ -36,19 +36,31 @@ function shop(){
       button.id="buy-"+id;
       button.className="stock-item"+(item.tradeoff?" tradeoff":"");
       button.innerHTML=powerIcon(item.icon)+'<span class="stock-copy"><strong>'+item.name+(item.tradeoff?' <em class="stock-tag">Tradeoff</em>':'')+'</strong><small>'+item.effect+'</small></span><span class="stock-pips" aria-hidden="true">'+'<i></i>'.repeat(item.max)+'</span><b class="stock-price"></b>';
-      button.onclick=()=>{if(Campaign.buy(id)){tone(660);shop();if(button.disabled)$("shop-back").focus({preventScroll:true})}};
+      button.onclick=()=>{if(Campaign.buy(id)){menuCue();shop();if(button.disabled)$("shop-back").focus({preventScroll:true})}};
       $(Galaxy.gear[id]?"stock-passives":"stock-core").append(button);
     }
-    const rank=account.ranks[id]||0,maxed=rank>=item.max,cost=maxed?0:Campaign.cost(id,rank),short=cost-account.credits;
+    const rank=account.ranks[id]||0,maxed=rank>=item.max,cost=maxed?0:Campaign.cost(id,rank,account),short=cost-account.credits;
     refund+=account.spent[id]||0;
-    button.disabled=maxed||short>0;
+    const locked=rank>=Campaign.shopCap(id,profile.journal)&&!maxed;
+    button.hidden=locked&&!rank;button.disabled=locked||maxed||short>0;
     button.setAttribute("aria-disabled",button.disabled);
     button.classList.toggle("owned",rank>0);
     button.classList.toggle("maxed",maxed);
     button.querySelectorAll(".stock-pips i").forEach((pip,i)=>pip.classList.toggle("on",i<rank));
-    const status=maxed?"Maxed":cost.toLocaleString()+" CR";
+    const status=locked?"Rank locked":maxed?"Maxed":cost.toLocaleString()+" CR";
     button.querySelector(".stock-price").textContent=status;
     button.setAttribute("aria-label",item.name+(item.tradeoff?", tradeoff":"")+". "+item.effect+". Rank "+rank+" of "+item.max+". "+(maxed?"Fully upgraded":"Costs "+cost.toLocaleString()+" credits"+(short>0?", need "+short.toLocaleString()+" more":"")+"."));
+  }
+  const capacity=(account.ranks.seal1||0)+(account.ranks.seal2||0),seals=$("shop-seals");
+  seals.hidden=!capacity;
+  if(capacity){
+    $("seal-count").textContent=account.sealed.length+" / "+capacity;
+    const labels={COIN:"Single credit",COINBAG1:"Credit pouch",COINBAGMAX:"Credit cache",ROAST:"Bacta",VACUUM:"Tractor beacon",ROSARY:"Sector purge",NFT:"Flamethrower",OROLOGION:"Ion charge",GILDED:"Credit rush",CLOVER:"Lucky charm"};
+    for(const id of [...Object.keys(Galaxy.data.weaponIDs),...Object.keys(Galaxy.data.passiveIDs),...Object.keys(labels)]){
+      let button=$("seal-"+id);
+      if(!button){button=document.createElement("button");button.id="seal-"+id;button.className="secondary";button.textContent=gear[id]?.[0]||labels[id];button.onclick=()=>{Campaign.seal(id);shop()};$("seal-options").append(button)}
+      const selected=account.sealed.includes(id);button.setAttribute("aria-pressed",selected);button.disabled=!selected&&account.sealed.length>=capacity;
+    }
   }
   $("refund").disabled=!refund;
   $("refund").textContent=refund?"Refund all upgrades · +"+refund.toLocaleString()+" CR":"Refund all upgrades";
@@ -126,39 +138,47 @@ function closeShop(){
 $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
-const sectorOrder=[0,1,6,2,3,4,5];
-const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10];
+const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13];
+const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18];
 function select(){
   showPlayTime();shop();
   $("fast-mode").checked=profile.fast;
+  $("recall-option").hidden=!(profile.journal.shopHonors?.includes("forceRecall")&&profile.journal.relics.includes(4));
+  $("force-recall").checked=profile.recall;
   const p=pilots[pilot],w=worlds[world];$("target").textContent=w[0].toUpperCase();Art.banner($("space"),world);
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index];b.tabIndex=i===pilot?0:-1;b.classList.toggle("on",i===pilot);b.setAttribute("aria-pressed",i===pilot)});
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
   Art.portrait($("title-portrait"),pilot);$("title-pilot").textContent=p.name;
   $("new-mission").className=savedMission?"secondary":"primary";
-  $("trait").innerHTML=powerIcon(p.weapon)+gear[p.weapon][0]+" · "+p.detail;
+  const starter=Galaxy.starter(pilot);
+  $("trait").innerHTML=powerIcon(starter)+gear[starter][0]+(pilot===14?" + "+gear.holdout[0]:"")+" · "+Galaxy.equipmentText[starter]+" "+Galaxy.data.characters[Galaxy.data.pilotIDs[pilot]][0].maxHp+" HP.";
   const lockedToggle=$("locked-operatives"),showLocked=lockedToggle.getAttribute("aria-expanded")==="true";
-  [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);b.disabled=!!hint;b.hidden=!!hint&&!showLocked;b.querySelector(".role").textContent=hint||pilots[i].role});
+  [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index],hint=Campaign.unlockHint(i,profile);const ready=!!hint&&profile.journal.eligible.includes(i);b.dataset.recruit=String(ready);b.disabled=!!hint&&(!ready||Campaign.bank().credits<Campaign.crewPrice(i));b.hidden=!!hint&&!ready&&!showLocked;b.querySelector(".role").textContent=hint||pilots[i].role});
   const locked=$("pilots").querySelectorAll(":disabled").length;
   lockedToggle.hidden=!locked;
   lockedToggle.textContent=(showLocked?"Hide":"Show")+" locked operatives ("+locked+")";
-  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled&&i===6?"Clear Tatooine":b.disabled&&i===5?"Clear Mustafar":b.disabled?missionTime(Galaxy.duration,profile.fast)+" on "+worlds[i-1][0]:"";b.title=b.disabled&&i===6?"Clear Tatooine":b.disabled&&i===5?"Defeat the Mustafar bosses":b.disabled?"Unlock by surviving "+(profile.fast?"15":"30")+" minutes on "+worlds[i-1][0]:worlds[i][0]});
-  $("brief").textContent=Galaxy.tactics[world]+" "+Galaxy.landmarks[world].name+" · "+Galaxy.landmarks[world].hint+" Miniboss waves every "+missionTime(300,profile.fast)+" through "+missionTime(1500,profile.fast)+". Survive "+missionTime(Galaxy.duration,profile.fast)+(world<4?" to open "+worlds[world+1][0]:"")+", then defeat the remaining bosses. "+(world===4?" Secure Mustafar to unlock Anakin and the Death Star.":world===5?" Secure the station to unlock Darth Sidious.":"")+(world>=5||profile.recruits.includes(world+4)?"": world===4?"Follow Vader’s signal and defeat him to recruit him.":"Follow the rescue signal to "+pilots[world+4].name+".")+(world===3&&!profile.recruits.includes(11)?" Grievous has a separate rescue signal to the northeast.":"")+(profile.wins.includes(world)?" Sector cleared.":"");
-  if(world===6)$("brief").textContent="B1 swarms give way to marching lines and flanking patrols. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
-  $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.duration,profile.fast)+" and defeat the remaining bosses.";
+  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});
+  if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
+  if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
+  $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
+  if(world>=7){
+    const briefing=["Clear a path through stationary spore colonies.","Patrols from a different normal sector arrive each minute.","Hunt the ossuary guardian south of spawn.","Collect field upgrades around the platforms. Pause at spawn to visit the merchant. Watch for the eclipse at 14:00.","Face successive waves of arena bosses.","Follow the passage east and recover the kyber signet.","Defeat the Son at the altar."];
+    $("brief").textContent=briefing[world-7];if(world>=12)$("objective").textContent=briefing[world-7];
+  }
   if(!Coop.guest)$("launch").textContent=(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0];
   $("launch").className=savedMission&&!Coop.guest?"secondary":"primary";
   $("continue").hidden=!savedMission;
   if(Coop.guest){$("objective").textContent="Join the host with your selected operative.";$("continue").hidden=true}
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+missionTime(savedMission.stageTime,savedMission.fast)+(savedMission.fast?" · HURRY":"");
 }
-rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{profile.pilot=pilot=i;Campaign.saveProfile(profile);select();tone(280)};$("pilots").append(b)});
-sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();tone(350)};$("sectors").append(b)});
+rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{if(Campaign.unlockHint(i,profile)&&!Campaign.recruit(profile,i))return;profile.pilot=pilot=i;Campaign.saveProfile(profile);select();pilotCue(i)};$("pilots").append(b)});
+sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();menuCue()};$("sectors").append(b)});
 $("locked-operatives").onclick=()=>{
   const toggle=$("locked-operatives");
   toggle.setAttribute("aria-expanded",toggle.getAttribute("aria-expanded")!=="true");
   select();
 };
+$("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
 select();
 menuView(!Coop.guest);
@@ -194,13 +214,22 @@ async function phoneLandscape(){
 
   }catch{}finally{phoneFullscreenPending=false;resize()}
 }
-function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||new Run(pilot,world);if(!restored)run.fast=!testing&&profile.fast;
+function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;
   if(!restored&&!testing){
+    run.forceRecall=profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
-    run.equip(Campaign.bank().ranks);
+    const account=Campaign.bank();run.equip(account.ranks,account.sealed);
   }
-  if(!testing)run.seedFieldUpgrades();
-  if(!testing)run.beginRescue(profile.recruits);cloudCheckpointAt=checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();tone(500);resize();hud();syncCampaign(true);if(restored)dialog()}
+  if(!testing){
+    const receipt=Campaign.bank().merchant;
+    if(restored&&receipt.mission===run.missionId){
+      for(const id of receipt.items||[])if(!run.gear[id])run.gear[id]=1;
+    }
+    run.draftUnlocks??=[...new Set([...(profile.journal.draftUnlocks||[]),...(restored?.cards||[])])];
+    run.vaultUnlocked=run.vaultUnlocked||!!profile.journal.vaultUnlocked;
+    run.knownRelics=profile.journal.relics.slice();run.seedFieldUpgrades();
+  }
+  if(!testing)run.beginRescue(profile.recruits);cloudCheckpointAt=checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
   if(old&&!Campaign.settle(old))return;
   start()};
@@ -208,12 +237,18 @@ $("continue").onclick=()=>{const mission=Campaign.restore();if(mission){pilot=mi
 function syncCampaign(force=false){
   if(!run||testing||finished||Coop.guest)return;
   let changed=false;
-  if((world===4?run.mode==="won":run.stageTime>=Galaxy.duration)&&Campaign.openRoute(profile,world)){
-    run.notice=world===4?"Death Star unlocked":worlds[world][2]+" inbound · "+worlds[world+1][0]+" unlocked";run.messageUntil=run.t+5;changed=true;
+  if(force||run.mode==="won"||run.mode==="lost"||run.t>=(run.nextProgressCheck||0)){
+    run.nextProgressCheck=run.t+5;
+    changed=Campaign.record(profile,run.missionId,world,Campaign.evidence(run));
+    run.vaultUnlocked=run.vaultUnlocked||!!profile.journal.vaultUnlocked;
   }
   for(const camp of [run.rescue,run.secondRescue])if(camp?.state==="rescued"&&!profile.recruits.includes(camp.pilot)){profile.recruits.push(camp.pilot);changed=true}
   if(run.mode==="won"&&!profile.wins.includes(world)){profile.wins.push(world);changed=true}
   if(changed)Campaign.saveProfile(profile);
+  if(world===10&&run.eclipseCleared&&run.mode==="won"&&!finished){
+    if(!Campaign.settle(run))return;
+    finished=true;Campaign.clear();Coop.selectNext("planet",12);Coop.redeploy();return;
+  }
   if(run.mode==="lost"||run.mode==="won"){if(!Campaign.settle(run))return;finished=true;Campaign.clear();savedMission=null;window.dispatchEvent(new Event("missionchange"));return}
   if(force||run.mode!=="choice"&&(changed||run.t-checkpointAt>=5)){
     if(Campaign.checkpoint(run)){savedMission={pilot,world,stageTime:run.stageTime,fast:run.fast};checkpointAt=run.t;
@@ -224,14 +259,14 @@ function syncCampaign(force=false){
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
 function home(){Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
-function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
+function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
 let lastVitals="";
 function hud(){
-  $("clock").textContent=testing?"Test Run":missionTime(run.stageTime)+" / "+missionTime(Galaxy.duration)+(run.fast?" · HURRY":"");
-  if(!testing)$("zone").textContent=worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":Galaxy.sectorPhases[world][run.phaseIndex].name);
+  $("clock").textContent=testing?"Test Run":missionTime(run.stageTime)+" / "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+(run.fast?" · HURRY":"");
+  if(!testing)$("zone").textContent=worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor(run.stageTime/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name);
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
   const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
@@ -239,7 +274,8 @@ function hud(){
   if(vitalsKey!==lastVitals){
     lastVitals=vitalsKey;
     $("hud").classList.toggle("level-choice",choosing);
-    $("condition").textContent=run.kills+" KILLS · "+Math.floor(run.credits)+" CR";
+    $("condition").textContent=run.kills+" KILLS";
+    $("run-credits").textContent=Math.floor(run.credits).toLocaleString()+" CR";
     $("hp-count").textContent=health+" / "+run.maxHp;$("hp-state").textContent=critical?"LOW HP":"HEALTH";$("vitals").classList.toggle("critical",critical);
     $("lvl").textContent="LEVEL "+run.level;$("xp-count").textContent=practiceXP?Number(xp.toFixed(2))+" XP collected":Number(xp.toFixed(2))+" / "+goal+" XP";
     $("xp-gain").textContent=levelGlow?"LEVEL UP":recent?"+"+Number(run.pickupXP.toFixed(2))+" XP":"";
@@ -255,8 +291,8 @@ function hud(){
     $("kit").innerHTML=loadout();
   }
 
-  const phase=Galaxy.sectorPhases[world][run.phaseIndex];
-  $("alert").textContent=testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":run.stageTime-run.phaseAt(run.phaseIndex)<4?phase.name:"";
+  const phase=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex];
+  $("alert").textContent=testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":!run.survivor&&run.stageTime-run.phaseAt(run.phaseIndex)<4?phase.name:"";
 }
 let choiceReadyAt=0,choiceRun=null,choiceLevel=0,banishMode=false;
 function loadout(){
@@ -264,28 +300,35 @@ function loadout(){
   return '<div class="loadout" role="group" aria-label="Current loadout">'+[true,false].map(weapon=>{
     const items=entries.filter(([id])=>Boolean(Galaxy.partners[id])===weapon&&run.fieldRank(id)>0);
     const label=weapon?"Weapons":"Upgrades";
-    const slots=Array.from({length:Math.max(items.length,Galaxy.slotLimit)},(_,i)=>{
+    const slots=Array.from({length:Math.max(items.length,(run.survivor?6:Galaxy.slotLimit))},(_,i)=>{
       if(!items[i])return '<span class="loadslot vacant" role="img" aria-label="Empty '+(weapon?'weapon':'upgrade')+' slot">·</span>';
-      const [id,rank]=items[i],evolved=weapon&&rank===7,name=gear[id][evolved?3:0];
+      const [id,rank]=items[i],evolved=weapon&&rank===(run.survivor?9:7),name=gear[id][evolved?3:0];
       const detail=name+' · '+(evolved?'Evolved':'Rank '+rank);
       return '<span class="loadslot filled '+(run.lastUpgrade===id?"upgraded":"")+'" role="img" aria-label="'+detail+'" title="'+detail+'">'+powerIcon(id,evolved)+'<b class="loadrank">'+(evolved?'★':rank)+'</b><span class="loadname">'+name+'</span></span>';
     }).join("");
-    return '<div class="loadrow" style="--slots:'+Math.max(items.length,Galaxy.slotLimit)+'" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+run.slotCount(weapon)+' / '+Galaxy.slotLimit+(!weapon&&run.landmark.partner?' + bonus':'')+'</small></span>'+slots+'</div>';
+    return '<div class="loadrow" style="--slots:'+Math.max(items.length,(run.survivor?6:Galaxy.slotLimit))+'" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+run.slotCount(weapon)+' / '+(run.survivor?6:Galaxy.slotLimit)+(!weapon&&run.landmark.partner?' + bonus':'')+'</small></span>'+slots+'</div>';
   }).join("")+'</div>';
 }
 function recipe(k){
+  if(run.survivor){
+    if(["darts","flechettes"].includes(k))return "Rank VI + chest → "+gear[k][3];
+    if(k==="plasmaDarts")return "Final form · maximum rank VI";
+    if(Galaxy.data.weaponIDs[k]&&!Galaxy.sheet(k)[0].evoInto)return "Maximum rank VIII";
+    if(Galaxy.data.weaponIDs[k])return gear[k][3]+" · Rank VIII + "+Galaxy.recipe(k).map(p=>gear[p][p==="saber"?3:0]+(Galaxy.data.weaponIDs[p]&&p!=="saber"?" VIII":"")).join(" + ");
+    return Object.keys(Galaxy.data.weaponIDs).filter(w=>Galaxy.recipe(w).includes(k)).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
+  }
   if(Galaxy.partners[k]){
     const matched=Galaxy.partners[k].find(p=>run.gear[p]);
     if(matched)return gear[k][3]+" · Paired with "+gear[matched][0];
     const available=Galaxy.partners[k].filter(p=>!run.banned.has(p));
     if(!available.length)return gear[k][3]+" · All partners banished";
-    if(run.slotCount(false)>=Galaxy.slotLimit)return gear[k][3]+" · Missing "+available.map(p=>gear[p][0]).join(" or ")+(run.landmark.partner?"":" · Guarded partner at "+(world===6?"palace cache west of generator":Galaxy.landmarks[world].name));
+    if(run.slotCount(false)>=(run.survivor?6:Galaxy.slotLimit))return gear[k][3]+" · Missing "+available.map(p=>gear[p][0]).join(" or ")+(run.landmark.partner?"":" · Guarded partner at "+(world===6?"palace cache west of generator":Galaxy.landmarks[world].name));
     return gear[k][3]+" · Needs "+available.map(p=>gear[p][0]).join(" or ");
   }
   const links=Object.keys(Galaxy.partners).filter(w=>Galaxy.partners[w].includes(k));
   const held=links.filter(w=>run.gear[w]&&run.gear[w]<7);
   let warning="";
-  if(!run.fieldRank(k)&&run.slotCount(false)===Galaxy.slotLimit-1){
+  if(!run.fieldRank(k)&&run.slotCount(false)===(run.survivor?6:Galaxy.slotLimit)-1){
     const stranded=Object.keys(run.gear).filter(w=>Galaxy.partners[w]&&run.gear[w]<7&&!run.banned.has(w)&&!links.includes(w)&&!Galaxy.partners[w].some(p=>run.gear[p]));
     warning="Final passive slot"+(stranded.length?" · Leaves unpaired: "+stranded.map(w=>gear[w][0]).join(", "):"")+" · ";
   }
@@ -403,7 +446,7 @@ function dialog(){
     keys.clear();stick=null;carry=0;syncCampaign(true);
     tag="SUPPLY RECOVERY";title=prizes[0]?.bonusPartner?"Evolution partner recovered":"Upgrade chest";body=prizes[0]?.bonusPartner?"Equipped in a bonus passive slot.":"";
     buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits},i)=>{
-      const evolved=rank===7,label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" Galactic Credits");
+      const evolved=!!Galaxy.partners[id]&&rank===(run.survivor?9:7),label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" Galactic Credits");
       return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
     }).join("")+'</ul>'+(watched?"":'<button class="primary" data-act="close-chest" disabled>Continue</button>')+'</div>';
     if(watched){tag="SPECTATING · "+pilots[watched.pilot].name;body="Your wingmate opened this chest."}
@@ -426,7 +469,7 @@ function dialog(){
       const data=gear[k],lv=run.gear[k]||0,weapon=Boolean(Galaxy.partners[k]);
       const support={stun:["Ion charge","Stun nearby enemies for 3 seconds. Sector bosses recover after half a second.","arc"],heal:["Field bacta","Restore 40 health.","bacta"],credits:["Galactic Credits","Earn 25 Galactic Credits before bonuses.","luck"],overcharge:["Weapon overcharge","Gain 20% weapon damage for 20 mission seconds. Refreshes on use.","lens"]}[k];
       let detail=Galaxy.ranks[k]?.[lv-1]||data?.[1]||support?.[1];
-      if(k==="luck"){
+      if(k==="luck"&&!run.survivor){
         const next=run.nextMiniboss();
         if(next===null)detail+=" All miniboss chests have been rolled.";
         else{
@@ -436,29 +479,36 @@ function dialog(){
       }
       const stat={rockets:["Damage per rocket",66,13],staff:["Damage per blade",30,5],sundering:["Damage per blade",24,5],rotors:["Damage per pass",20,5],lightning:["Damage per pulse",15,3],twins:["Damage per blade",17,4],choke:["Damage",50,16],cleave:["Damage",22,10],gauntlet:["Parry damage",15,7],well:["Damage",14,7],echo:["Troopers",0,1],fault:["Damage",22,6],arc:["Damage",17,4],siphon:["Damage",16,2],cryo:["Damage",5,2],emitter:["Size bonus %",0,22],accelerator:["Shot speed bonus %",0,20],stasis:["Duration bonus %",0,25],bacta:["HP per second",0,.7],archive:["XP bonus %",0,15],luck:["Extra crystal chance %",0,12],beacon:["Threat bonus %",0,12],rescue:["Revives",0,1],holocron:["Power bonus %",0,8],prism:["Size bonus %",0,8],seal:["Threat bonus %",0,8],crest:["Bonus max HP",0,8],cipher:["XP bonus %",0,15],ration:["XP bonus %",0,15],badge:["Revival HP bonus %",0,8],magnet:["Pickup radius bonus",0,32],cell:["Cooldown reduction %",0,8],core:["Bonus max HP",0,18],bolt:["Damage",20,5],throw:["Damage",11,5],remote:["Burn tick",6,2],caster:["Damage",16,5],thermal:["Damage",28,8],saber:["Damage",18,6],pulse:["Damage",17,4],lens:["Power bonus %",0,14],boots:["Speed bonus %",0,12],plating:["Damage blocked",0,2],splitter:["Extra shots",0,1]}[k];
       const preview=rank=>k==="sundering"?Number(Galaxy.dividedBladeDamage(rank).toFixed(1)):k==="lightning"?Number(Galaxy.lightningPulseDamage(rank).toFixed(1)):k==="fault"?Number(Galaxy.forcePushDamage(run.pilot,rank).toFixed(1)):Number(((stat[1]+(weapon&&k!=="echo"?Galaxy.combatTier(rank):rank)*stat[2])*(stat[0].toLowerCase().includes("damage")&&weapon?Galaxy.rankPower(rank):1)+Galaxy.startingBladeBonus(run.pilot,k,Galaxy.combatTier(rank))).toFixed(1));
-      if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(run.nextRank(k))+".";
-      const rank=data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Level-up reward';
-      return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
+      if(run.survivor)detail=data?run.describeRank(k):k==="heal"?"Restore 30 HP.":support?.[1];
+      else if(stat)detail+=" "+(weapon?"Base ":"")+stat[0]+" "+(lv?preview(lv):0)+" → "+preview(run.nextRank(k))+".";
+      const union=run.survivor&&lv===9&&(k==="goldWing"||k==="redWing");
+      const rank=union?"Rebel Air Wing · Rank "+(run.airWingRank||1)+" → "+run.nextRank(k):data?(weapon?'Weapon':'Passive')+' · '+(lv?'Rank '+lv+' → '+run.nextRank(k):'New · rank '+run.nextRank(k)):'Level-up reward';
+      return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(union?data[3]:data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data&&!union?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
     }).join("")+'</div><details class="evolutionlog draft-loadout"><summary>Your loadout</summary>'+loadout()+'</details>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
     else if(!Coop.guest&&!run.signatureDraft&&!run.cards.includes("overcharge")){
-      buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||run.credits<run.redrawCost?'disabled':'')+'><b>Re-roll</b><small>New cards · '+run.redrawCost+' CR</small><small>'+Math.floor(run.credits)+' CR available</small></button>'+
+      buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||run.credits<run.redrawCost?'disabled':'')+'><b>Re-roll</b><small>New cards · '+(run.survivor?run.redrawsLeft+' uses':run.redrawCost+' CR')+'</small><small>'+Math.floor(run.credits)+' CR available</small></button>'+
         '<button data-act="banish-mode" '+(!run.banishes||!run.cards.some(k=>gear[k])?'disabled':'')+'><b>Banish</b><small>Remove a card this run</small><small>'+run.banishes+' use left</small></button>'+
         '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button></div>';
     }
   }else if(mode==="paused"){
     title="Mission paused";tag=worlds[world][0]+" · "+pilots[run.pilot].name+" · "+missionTime(run.stageTime);body="";
-    const controls="Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
+    const controls=run.survivor?"Move with WASD, arrow keys, either stick, or drag on mobile. Collect crystals from fallen enemies. Break supply containers for health and credits.":"Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
     buttons='<div class="actions pause-mission"><button class="primary" data-act="resume">Resume mission</button></div>'+
       '<fieldset class="pause-group"><legend>Audio</legend><div class="actions pause-audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></fieldset>';
     if(!testing&&!Coop.guest){
+      const vendor=Campaign.bank();
+      if(Campaign.merchantOpen(run,vendor)){
+        for(const id of ["disc","booma"])if(!run.gear[id])buttons+='<button data-act="merchant" data-weapon="'+id+'" '+(vendor.credits<1000||run.slotCount(true)>=6||run.banned.has(id)?"disabled":"")+'>Buy '+gear[id][0]+' · 1,000 CR</button>';
+      }
+      if(world===10&&!run.merchantClosed&&!Campaign.bank().transponder&&Math.hypot(run.x,run.y)<150)buttons+='<button data-act="transponder" '+(Campaign.bank().credits<10000?"disabled":"")+'>Buy merchant transponder · 10,000 Galactic Credits</button>';
       buttons+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
-      const next=Galaxy.sectorPhases[world][run.phaseIndex+1];
-      body=(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.duration)+".");
+      const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
+      body=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(Math.min(run.stage.mods.TimeLimit,(Math.floor(run.stageTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<details class="evolutionlog"><summary>Weapon evolutions</summary>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
-        const state=rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.stageTime>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
+        const state=run.survivor?(rank===9?"Evolved":"Rank "+rank+" / "+Galaxy.sheet(k).length):rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.stageTime>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
       }).join("")+'</details>';
     }
@@ -467,7 +517,7 @@ function dialog(){
     syncCampaign(true);
     title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
     body="";
-    buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Return to briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';tone(mode==="won"?660:130,.2);
+    buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Return to briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';menuCue();
   }
   if(Coop.guest&&["lost","won","paused"].includes(mode)){
     body=mode==="paused"?"The host paused the mission.":"";
@@ -499,6 +549,7 @@ $("modal").onclick=e=>{
   const action=b.dataset.act;
   if(b.dataset.next){
     const key=b.dataset.next;Coop.selectNext(key,Number(b.dataset.id));
+    if(key==="pilot")pilotCue(Number(b.dataset.id));
     for(const option of $("modal").querySelectorAll('[data-next="'+key+'"]'))option.setAttribute("aria-pressed",option===b);
     refreshRedeploy();return;
   }
@@ -510,6 +561,8 @@ $("modal").onclick=e=>{
   else if(action==="home"&&Coop.guest)Coop.leave();
   else if(action==="visibility"){profile.publicGame=!profile.publicGame;$("public-game").checked=profile.publicGame;Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="visibility"]').focus()}
   else if(action==="invite")Coop.invite();
+  else if(action==="merchant"&&Campaign.merchantWeapon(run,b.dataset.weapon)){run.merchantVisited=true;syncCampaign(true);screen="";dialog()}
+  else if(action==="transponder"&&world===10&&Math.hypot(run.x,run.y)<150){if(Campaign.buyTransponder(profile))run.merchantVisited=true;screen="";dialog()}
   else if(action==="resume")pause();
   else if(action==="restart")Coop.redeploy();
   else if(action==="shop")openShop();
@@ -576,7 +629,7 @@ function operativeKey(e,k){
       next=options.reduce((best,card)=>distance(card)<distance(best)?card:best);
     }
   }
-  if(next!==cards[rosterOrder.indexOf(pilot)])next.click();
+  if(next!==cards[rosterOrder.indexOf(pilot)]&&next.dataset.recruit!=="true")next.click();
   next.focus();
 }
 $("modal").addEventListener("keydown",e=>{
@@ -604,19 +657,26 @@ function arenaPoint(e){
 arena.onpointerdown=e=>{if(run?.mode!=="play"||showingChest()||stick)return;arena.setPointerCapture(e.pointerId);const point=arenaPoint(e);stick={id:e.pointerId,...point,dx:0,dy:0}};
 arena.onpointermove=e=>{if(stick?.id===e.pointerId){const point=arenaPoint(e);stick.dx=point.x-stick.x;stick.dy=point.y-stick.y}};
 arena.onlostpointercapture=arena.onpointerup=arena.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
+const touchScreen=window.matchMedia("(pointer: coarse)");
+let viewWidth=1,viewHeight=1,renderRatio=1;
 function cameraScale(){
-  const scale=window.matchMedia("(pointer: coarse)").matches?Math.max(.72,Math.min(1,arena.height/420)):Math.max(.4,Math.min(1.45,arena.width/570,arena.height/480));
-  return world===5?Math.max(scale,arena.width/(2*Galaxy.stationDeck-64),arena.height/(Galaxy.stationDeck-Galaxy.stationBridge-32)):scale;
+  if(run?.survivor)return Galaxy.survivorViewScale(viewWidth,viewHeight);
+  const scale=touchScreen.matches?Math.max(.72,Math.min(1,viewHeight/420)):Math.max(.4,Math.min(1.45,viewWidth/570,viewHeight/480));
+  return world===5?Math.max(scale,viewWidth/(2*Galaxy.stationDeck-64),viewHeight/(Galaxy.stationDeck-Galaxy.stationBridge-32)):scale;
 }
-function syncViewport(){if(run){const s=cameraScale();run.setViewport(arena.width/s,arena.height/s)}}
+function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
 function resize(){
   const width=Math.round(window.visualViewport?.width||window.innerWidth),height=Math.round(window.visualViewport?.height||window.innerHeight);
-  document.documentElement.style.setProperty("--screen-width",width+"px");
-  document.documentElement.style.setProperty("--screen-height",height+"px");
+  if(!width||!height)return;
+  document.documentElement.style.setProperty("--screen-width","min("+width+"px, 100dvw)");
+  document.documentElement.style.setProperty("--screen-height","min("+height+"px, 100dvh)");
   const rotated=rotatedPhone();
-  const canvasWidth=rotated?height:width,canvasHeight=rotated?width:height;
-  if(arena.width!==canvasWidth||arena.height!==canvasHeight){
-    arena.width=canvasWidth;arena.height=canvasHeight;stick=null;
+  viewWidth=arena.clientWidth||(rotated?height:width);
+  viewHeight=arena.clientHeight||(rotated?width:height);
+  renderRatio=touchScreen.matches?Math.max(1,Math.min(2,window.devicePixelRatio||1,Math.sqrt(1200000/(viewWidth*viewHeight)))):1;
+  const pixelsWide=Math.round(viewWidth*renderRatio),pixelsHigh=Math.round(viewHeight*renderRatio);
+  if(arena.width!==pixelsWide||arena.height!==pixelsHigh){
+    arena.width=pixelsWide;arena.height=pixelsHigh;stick=null;
   }
   syncViewport();
 }
@@ -635,8 +695,9 @@ document.addEventListener("keydown",phoneLandscape);
 resize();
 function ground(g,W,H,ox,oy,s){
   g.fillStyle="#"+worlds[world][4];g.fillRect(ox,oy,W,H);
+  if(world===10||world===8){TerrainArt.stationFloor(g,ox,oy,W,H,true);return}
   if(world===6){TerrainArt.theedFloor(g,run,ox,oy,W,H);return}
-  if(world===5){TerrainArt.stationFloor(g,ox,oy,W,H);return}
+  if(world===5){TerrainArt.stationFloor(g,ox,oy,W,H,run.survivor);return}
   const tile=84,x0=Math.floor(ox/tile),y0=Math.floor(oy/tile);
   for(let j=y0;j<=(oy+H)/tile;j++)for(let i=x0;i<=(ox+W)/tile;i++){
     const h=Art.hash(i,j),x=(i+h*.8)*tile,y=(j+Art.hash(j+1,i)*.85)*tile;
@@ -644,14 +705,15 @@ function ground(g,W,H,ox,oy,s){
     if(h<.45)continue;
     if(world===2){Art.poly(g,"#597051",[x-7,y-4,x-2,y-1,x,y-8,x+2,y-1,x+7,y-4,x+2,y+2,x-2,y+2])}
     else if(world===4){Art.poly(g,"#823d35",[x-18,y+9,x-3,y,x+7,y+2,x+16,y-4,x+11,y+3,x+3,y+6]);g.fillStyle="#e38b55";g.fillRect(x-3,y+2,8,1)}
-    else {const tint=["#78604a","#66808c","","#775242"][world];Art.poly(g,tint,[x-9,y+2,x-5,y-4,x+3,y-6,x+8,y+1,x+5,y+3]);g.fillStyle="#121a2155";g.fillRect(x-9,y+3,17,2)}
+    else {const tint=["#78604a","#66808c","","#775242"][world]||"#"+worlds[world][3]+"55";Art.poly(g,tint,[x-9,y+2,x-5,y-4,x+3,y-6,x+8,y+1,x+5,y+3]);g.fillStyle="#121a2155";g.fillRect(x-9,y+3,17,2)}
   }
 }
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
 const radar=$("minimap").getContext("2d");
-const crystalSprites=[6,7,9].map((r,i)=>{
+const crystalSprites=[0,1,2].map(i=>{
+  const r=6;
   const sprite=document.createElement("canvas");sprite.width=sprite.height=48;
   const g=sprite.getContext("2d");g.translate(24,24);g.scale(2,2);
   Art.poly(g,"#14293a",[0,-r-2,r*.8+1,-1,0,r+2,-r*.8-1,-1]);
@@ -674,8 +736,9 @@ function drawMinimap(){
     g.fillStyle=color;
     g.font="bold 14px monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(symbol,x,y);
   }
-  for(const d of run.drops)if(d.v<=0)pin(d,d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":"·");
-  if(world===6||!run.landmark.claimed)pin(Galaxy.landmarks[run.world],"#83cafa","◇");
+  for(const c of run.lightSources||[])if(c.hp>0&&Math.hypot(c.x-run.x,c.y-run.y)<=range*1.5)pin(c,"#ffd178","□");
+  for(const d of run.drops)if(d.v<=0)pin(d,d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":d.kind==="bacta"?"+":"◆");
+  if(world===6||!run.survivor&&!run.landmark.claimed)pin(Galaxy.landmarks[Galaxy.sectorTheme(run.world)],"#83cafa","◇");
   if(run.courier)pin(run.courier,"#ffce70","◆");
   if(run.reviveChest)pin(run.reviveChest,"#83ffc3","+");
   if(run.supply)pin(run.supply,"#ffd178","▣");
@@ -684,8 +747,8 @@ function drawMinimap(){
 }
 function draw(){
   drawMinimap();
-  const g=ctx,cw=arena.width,ch=arena.height,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
-  g.setTransform(s,0,0,s,-ox*s,-oy*s);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
+  const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
+  g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
   if(run.reviveChest){
     const pod=run.reviveChest;g.save();g.fillStyle="#164d43";g.strokeStyle="#83ffc3";g.lineWidth=2;
     g.fillRect(pod.x-15,pod.y-11,30,22);g.strokeRect(pod.x-15,pod.y-11,30,22);
@@ -710,15 +773,15 @@ function draw(){
     const lean=reducedMotion?0:Math.sin(Math.PI*Math.min(1,strike));
     g.save();g.translate(ally.x+Math.cos(ally.facing||0)*lean*5,ally.y);
     g.rotate((ally.walkLeft?-1:1)*lean*.15);
-    Art.hero(g,ally.pilot,0,0,1,!([4,11].includes(ally.pilot)&&strike>0),ally,reducedMotion);g.restore();
+    Art.operative(g,ally.pilot,0,0,1,!([4,11].includes(ally.pilot)&&strike>0),ally,reducedMotion);g.restore();
   }
   const camps=[run.rescue,run.secondRescue];
   for(const camp of camps)if(camp&&camp.state!=="rescued"){
     if(camp.pilot===8&&camp.state==="duel")continue;
     const free=camp.state==="clear";
     g.save();g.strokeStyle=free?"#85ffce":"#f6b973";g.lineWidth=3;g.beginPath();g.arc(camp.x,camp.y,33,0,Math.PI*2);g.stroke();
-    Art.hero(g,camp.pilot,camp.x,camp.y,1.1,false);g.textAlign="center";g.fillStyle="#fff";g.font="bold 12px monospace";
-    g.fillText(camp.pilot===8?"Challenge Darth Vader":free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&(e.guardPilot??4+world)===camp.pilot&&e.hp>0).length,camp.x,camp.y-36);g.restore();
+    Art.operative(g,camp.pilot,camp.x,camp.y,1,false);g.textAlign="center";g.fillStyle="#fff";g.font="bold 12px monospace";
+    g.fillText(camp.pilot===8?"Challenge Darth Vader":free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&(e.guardPilot??4+world)===camp.pilot&&e.hp>0).length,camp.x,camp.y-78);g.restore();
   }
   for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
@@ -733,23 +796,35 @@ function draw(){
       g.fillStyle="#ffe09726";g.beginPath();g.ellipse(d.x,d.y+4,15,6,0,0,7);g.fill();
       const top=d.y-16-(reducedMotion?0:Math.sin(run.t*3)*2);
       Art.poly(g,"#ffe3a5",[d.x,top-4,d.x+4,top,d.x,top+4,d.x-4,top]);
-      g.fillStyle=d.rewards===5?"#ba78de":d.rewards===3?"#498ba7":"#b17a42";g.fillRect(d.x-9,d.y-6,18,13);g.fillStyle="#ffe7a2";g.fillRect(d.x-9,d.y-2,18,3);g.fillRect(d.x-2,d.y-4,4,9)}
+      g.save();g.translate(d.x,d.y);g.scale(16*Galaxy.spritePixel/18,15*Galaxy.spritePixel/13);g.translate(-d.x,-d.y);
+      g.fillStyle=d.rewards===5?"#ba78de":d.rewards===3?"#498ba7":"#b17a42";g.fillRect(d.x-9,d.y-6,18,13);g.fillStyle="#ffe7a2";g.fillRect(d.x-9,d.y-2,18,3);g.fillRect(d.x-2,d.y-4,4,9);g.restore()}
     else if(d.kind==="bacta"){
       const y=d.y-(reducedMotion?0:Math.sin(run.t*4)*2);
+      g.save();g.translate(d.x,y);g.scale(16*Galaxy.spritePixel/18,Galaxy.spritePixel);g.translate(-d.x,-y);
       g.fillStyle="#15342f";g.fillRect(d.x-8,y-7,16,14);g.strokeStyle="#91ffba";g.lineWidth=2;g.strokeRect(d.x-8,y-7,16,14);
-      g.fillStyle="#d8ffe5";g.fillRect(d.x-2,y-5,4,10);g.fillRect(d.x-5,y-2,10,4);
+      g.fillStyle="#d8ffe5";g.fillRect(d.x-2,y-5,4,10);g.fillRect(d.x-5,y-2,10,4);g.restore();
+    }else if(d.kind==="relic"){
+      Art.poly(g,"#e9cf83",[d.x,d.y-11,d.x+10,d.y,d.x,d.y+11,d.x-10,d.y]);
+      g.fillStyle="#fcebc4";g.textAlign="center";g.font="bold 11px monospace";g.fillText(Galaxy.relicNames[d.relic],d.x,d.y-17);
     }else if(d.kind==="fieldUpgrade"){
       g.fillStyle="#342643";g.fillRect(d.x-10,d.y-10,20,20);
-      g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 16px monospace";g.fillText("+",d.x,d.y+5);
+      g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 16px monospace";if(Galaxy.sheet(d.id)?.[0].isSpecialOnly){
+        const [color,path]=powerGlyphs[d.id];g.save();g.translate(d.x-10,d.y-10);g.scale(.85,.85);g.strokeStyle=color;g.lineWidth=2;g.stroke(new Path2D(path));g.restore();
+      }else g.fillText("+",d.x,d.y+5);
       g.font="bold 11px monospace";g.fillText(gear[d.id][0],d.x,d.y-15);
     }else if(d.kind&&d.kind!=="xp"){TerrainArt.pickup(g,d)}else{
       const bright=d.v>2?"#dc9fff":d.v>1?"#8fd9ff":"#57f4ee";
       const y=d.y+(reducedMotion?0:Math.sin(run.t*4+d.x*.13)*1.5);
       if(d.pull&&!reducedMotion){const a=Math.atan2(d.y-run.y,d.x-run.x),len=Math.min(18,(d.speed||135)*.04);g.strokeStyle=bright+"90";g.lineWidth=3;g.beginPath();g.moveTo(d.x,y);g.lineTo(d.x+Math.cos(a)*len,y+Math.sin(a)*len);g.stroke()}
-      g.drawImage(crystalSprites[d.v>2?2:d.v>1?1:0],d.x-12,y-12,24,24);
+      const width=11*Galaxy.spritePixel,height=14*Galaxy.spritePixel;
+      g.drawImage(crystalSprites[d.v>2?2:d.v>1?1:0],12,8,24,32,d.x-width/2,y-height/2,width,height);
     }
   }
-  for(const e of run.enemies)if(e.x>ox-(e.aat?64:40)&&e.x<ox+W+(e.aat?64:40)&&e.y>oy-40&&e.y<oy+H+(e.aat?58:40)){
+  const gripMarks=new Map();
+  for(const f of run.fx)if(f.k==="gripMark"&&f.victim!==undefined)gripMarks.set(f.victim,f);
+  for(const e of run.enemies){
+    const padding=48*Art.enemyScale(e);
+    if(e.x<ox-padding||e.x>ox+W+padding||e.y<oy-padding||e.y>oy+H+padding)continue;
     if(e.strikeAt>run.t){
       const remain=e.strikeAt-run.t;
       g.save();g.strokeStyle=e.grasp?"#e2a9ff":"#ff9584";g.fillStyle=e.grasp?"#9022b340":"#cb35394a";g.lineWidth=2;
@@ -789,9 +864,13 @@ function draw(){
     }
     const recoil=!reducedMotion&&e.hit>0?Math.sin(Math.PI*Math.min(1,e.hit/.16))*(e.rank===2?2:4):0;
     if(recoil){g.save();g.translate(Math.cos(e.hitAngle||0)*recoil,Math.sin(e.hitAngle||0)*recoil)}
-    if(e.gripUntil>run.t){
+    const grip=gripMarks.get(e.id);
+    if(grip){
+      CombatArt.grippedEnemy(g,world,e,grip,reducedMotion);
+      gripMarks.delete(e.id);
+    }else if(e.gripUntil>run.t){
       const lift=reducedMotion?4:7+2*Math.sin(run.t*9);
-      if(run.gear.choke===7){
+      if(!run.survivor&&run.gear.choke===7){
         g.save();g.translate(e.x,e.y-lift-6);g.strokeStyle="#ee457c";g.lineWidth=2;
         for(const side of [-1,1]){g.beginPath();g.ellipse(side*e.r*.3,0,e.r*.7,e.r*1.35,side*.48,0,Math.PI*2);g.stroke()}
         g.restore();
@@ -811,10 +890,10 @@ function draw(){
     if(recoil)g.restore();
     if(e.mini!==undefined){
       g.save();g.font="bold 11px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#11151c";g.fillStyle=Galaxy.sectorGlows[world];
-      const name=Galaxy.minibosses[world][e.mini][0]+(e.chestLeader?" · Chest":"");g.strokeText(name,e.x,e.y-e.r*2.5-8);g.fillText(name,e.x,e.y-e.r*2.5-8);g.restore();
+      const name=Galaxy.minibosses[world][e.mini][0]+(e.chestLeader?" · Chest":"");g.strokeText(name,e.x,e.y-e.r*2.5*Art.enemyArtScale-8);g.fillText(name,e.x,e.y-e.r*2.5*Art.enemyArtScale-8);g.restore();
     }
     if(e.frozen>run.t){
-      g.save();g.translate(e.x,e.y);g.scale(e.r/12,e.r/12);
+      g.save();g.translate(e.x,e.y);g.scale(e.r*Art.enemyArtScale/12,e.r*Art.enemyArtScale/12);
       Art.poly(g,"#acefff50",[-13,4,-8,-12,0,-17,10,-10,14,3,6,11,-7,12]);
       Art.poly(g,"#daffffaa",[-8,-12,0,-17,-4,-4,-12,3]);
       Art.poly(g,"#6fcde7aa",[6,11,10,-10,14,3]);g.restore();
@@ -831,8 +910,16 @@ function draw(){
     for(const width of [.40,.76]){g.beginPath();g.ellipse(0,0,r*width,r,0,Math.PI,2*Math.PI);g.stroke()}
     g.beginPath();g.ellipse(0,0,r,r*.33,0,0,Math.PI*2);g.stroke();g.restore();
   }
-  for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color);
-  for(const f of run.fx)if(f.k!=="damage")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  for(const grip of gripMarks.values())CombatArt.effect(g,grip,pilots[pilot].color,reducedMotion);
+  for(const d of run.drops){
+    if(d.v!==0||!d.kind||d.x<ox-16||d.x>ox+W+16||d.y<oy-18||d.y>oy+H+30)continue;
+    const y=d.y-22-(reducedMotion?0:2*Math.sin(run.t*3));
+    const tint=d.kind==="bacta"?"#91ffba":d.kind==="fieldUpgrade"?"#e5b5ff":d.kind==="seismic"?"#99ddff":"#ffd178";
+    Art.poly(g,"#14202b",[d.x-6,y-5,d.x+6,y-5,d.x,y+3]);
+    Art.poly(g,tint,[d.x-4,y-4,d.x+4,y-4,d.x,y+1]);
+  }
+  for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color,reducedMotion);
+  for(const f of run.fx)if(f.k!=="damage"&&(f.k!=="gripMark"||f.victim===undefined))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   for(const h of run.hazards){
     if(h.k==="aatShell"){
       const flight=Math.min(1,Math.max(0,(h.age-.40)/(h.limit-.40)));
@@ -879,7 +966,7 @@ function draw(){
       g.save();g.translate(run.x,run.y);g.rotate(a);
       Art.poly(g,"#ff7b85",[20,-5,24,0,20,5,21,0]);g.restore();
     }
-    if(run.gear.gauntlet===7){
+    if(!run.survivor&&run.gear.gauntlet===7){
       g.strokeStyle="#ff8e9c";g.lineWidth=2;g.beginPath();
       for(let j=0;j<=6;j++){const a=j*Math.PI/3;const x=run.x+Math.cos(a)*30,y=run.y+Math.sin(a)*33;if(j)g.lineTo(x,y);else g.moveTo(x,y)}
       g.stroke();
@@ -888,26 +975,27 @@ function draw(){
   }
   const other=Coop.other();
   if(other&&!other.downed){
-    g.save();g.strokeStyle="#6ddff2";g.lineWidth=2;g.beginPath();g.ellipse(other.x,other.y+10,18,5,0,0,Math.PI*2);g.stroke();
-    Art.hero(g,other.pilot,other.x,other.y,1.12,true,other,reducedMotion);
-    g.font="bold 10px monospace";g.textAlign="center";g.fillStyle="#a6f4ff";g.fillText(Coop.guest?"P1":"P2",other.x,other.y-40);g.restore();
+    g.save();g.strokeStyle="#6ddff2";g.lineWidth=2;g.beginPath();g.ellipse(other.x,other.y,18,5,0,0,Math.PI*2);g.stroke();
+    Art.operative(g,other.pilot,other.x,other.y,1,true,other,reducedMotion);
+    g.font="bold 10px monospace";g.textAlign="center";g.fillStyle="#a6f4ff";g.fillText(Coop.guest?"P1":"P2",other.x,other.y-78);g.restore();
   }
   if(!run.downed){
   g.fillStyle="#101323bd";g.strokeStyle=pilots[pilot].color+"cd";g.lineWidth=1.5;
-  g.beginPath();g.ellipse(run.x,run.y+11,16,6,0,0,Math.PI*2);g.fill();g.stroke();
+  g.beginPath();g.ellipse(run.x,run.y,16,6,0,0,Math.PI*2);g.fill();g.stroke();
   g.save();
   if(run.inv>0)g.globalAlpha=.82;
   const armed=!(pilot===11&&run.fields.some(f=>f.k==="rotors"))&&!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||f.k==="sundering"||(f.k==="twins"&&!f.ally)||f.k==="muzzle");
   if(run.hurtGlow>.16){
     const h=hitPortrait.getContext("2d");
-    h.save();h.clearRect(0,0,192,192);h.setTransform(2,0,0,2,96,112);
-    Art.hero(h,pilot,0,0,1.12,armed,run,reducedMotion);
-    h.globalCompositeOperation="source-atop";h.fillStyle="#ff2424cc";h.fillRect(-48,-56,96,96);h.restore();
-    g.drawImage(hitPortrait,run.x-48,run.y-56,96,96);
-  }else Art.hero(g,pilot,run.x,run.y,1.12,armed,run,reducedMotion);
+    h.save();h.clearRect(0,0,192,192);h.setTransform(2,0,0,2,96,156);
+    Art.operative(h,pilot,0,0,1,armed,run,reducedMotion);
+    h.globalCompositeOperation="source-atop";h.fillStyle="#ff2424cc";h.fillRect(-48,-78,96,96);h.restore();
+    g.drawImage(hitPortrait,run.x-48,run.y-78,96,96);
+  }else Art.operative(g,pilot,run.x,run.y,1,armed,run,reducedMotion);
   g.restore();
-  g.fillStyle="#0b1723";g.fillRect(run.x-18,run.y+20,36,6);
-  g.fillStyle=run.hp/run.maxHp<=.3?"#ff7864":"#77f5a5";g.fillRect(run.x-17,run.y+21,34*run.hp/run.maxHp,4);
+  const bar=run.survivor?56:36,barY=run.y+4;
+  g.fillStyle="#0b1723";g.fillRect(run.x-bar/2,barY,bar,6);
+  g.fillStyle=run.hp/run.maxHp<=.3?"#ff7864":"#77f5a5";g.fillRect(run.x-bar/2+1,barY+1,(bar-2)*run.hp/run.maxHp,4);
   }
   for(const f of run.fields){
     if(f.k==="incendiary")CombatArt.airborneCanisters(g,f,reducedMotion);
@@ -932,7 +1020,11 @@ function draw(){
     if(healAge<1)reward("+"+Math.ceil(run.healAmount)+" HP","#aeffba",run.y-61-(reducedMotion?0:healAge*12),(1-healAge)*4);
     g.restore();
   }
-  g.setTransform(1,0,0,1,0,0);
+  g.setTransform(renderRatio,0,0,renderRatio,0,0);
+  if(run.survivor&&cw>ch*1.6){
+    const side=(cw-ch*1.6)/2;
+    g.fillStyle="#05080d70";g.fillRect(0,0,side,ch);g.fillRect(cw-side,0,side,ch);
+  }
   if(!reducedMotion&&run.mode==="play")CombatArt.seismicFlash(g,run.fields,cw,ch);
   if(run.hurtGlow>0){
     const rim=g.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
@@ -956,7 +1048,7 @@ function draw(){
   let lastMarkerLabel;
   function marker(target,label,color,inset){
     const dx=(target.x-run.x)*s,dy=(target.y-run.y)*s;
-    const edge=Math.min((cw/2-42)/Math.max(1,Math.abs(dx)),Math.max(24,ch/2-115)/Math.max(1,Math.abs(dy)));
+    const edge=Math.min((cw/2-42)/Math.max(1,Math.abs(dx)),Math.max(24,ch/2-Math.min(115,ch*.16))/Math.max(1,Math.abs(dy)));
     if(edge>=1)return;
     const length=Math.hypot(dx,dy),x=cw/2+dx*edge-inset*dx/length,y=ch/2+dy*edge-inset*dy/length;
     g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));Art.poly(g,color,[12,0,-8,-8,-4,0,-8,8]);g.restore();
@@ -989,7 +1081,8 @@ function draw(){
   }
 
 }
-const powerIds=Object.keys(gear);
+const powerIds=Object.keys({...Galaxy.data.weaponIDs,...Galaxy.data.passiveIDs});
+function trainingCap(){if(["darts","flechettes","plasmaDarts"].includes(testPower))return 6;return Galaxy.sheet(testPower).length+(Galaxy.sheet(testPower)[0].evoInto?1:0)}
 for(const k of ["emitter","stasis","splitter","accelerator","cell","lens","holocron"]){const option=document.createElement("option");option.value=k;option.textContent=gear[k][0]+" IV";$("modifier").append(option)}
 for(const [kind,name] of Object.entries(Galaxy.rareSupplies))$("rare-pickups").add(new Option(name,kind));
 $("rare-pickups").onchange=()=>{
@@ -1022,9 +1115,9 @@ $("impact").onclick=()=>{
 $("modifier").onchange=()=>{if(testing)demo()};
 function demo(){
  $("drill-throw").hidden=true;
- const active=gear[testPower].length===4;
- run=new Run(pilot,world);syncViewport();run.training=true;run.nextElite=Infinity;run.spawnAt=Infinity;run.gear={};run.t=1;run.x=0;run.y=0;run.facing=0;
- if(!active)run.gear[pilots[pilot].weapon]=1;
+ const active=gear[testPower].length===4,evolves=!!Galaxy.sheet(testPower)[0].evoInto&&!["darts","flechettes"].includes(testPower);
+ run=new Galaxy.Survivor(pilot,world);syncViewport();run.training=true;run.nextElite=Infinity;run.spawnAt=Infinity;run.gear={};run.t=1;run.x=0;run.y=0;run.facing=0;
+ if(!active)run.gear[Galaxy.starter(pilot)]=1;
  const modifier=$("modifier").value;
  if(active&&modifier)run.gear[modifier]=4;
  $("modlabel").hidden=!active;
@@ -1034,18 +1127,18 @@ function demo(){
  
  for(let j=0;j<8;j++){run.spawn(j%3);const e=run.enemies.at(-1);e.x=32+(j%4)*25;e.y=(j<4?-1:1)*(14+7*(j%3));e.hp=e.maxHp=j===0?165:65}
  if(["magnet","archive","ration","cipher"].includes(testPower))for(let j=0;j<12;j++){const a=j*Math.PI/6,r=80+32*(j%4);run.drops.push({x:Math.cos(a)*r,y:Math.sin(a)*r,v:1})}
- if(active)run.fire(testPower,testRank);
+ run.refreshStats();if(active)run.advanceWeapons(0);
  run.spawnAt=3.5;
  $("zone").textContent="TRAINING / "+worlds[world][0];
  $("swap").value=String(pilot);
  for(const option of $("rack").options)option.textContent=gear[option.value][0];
  $("rack").value=testPower;
  $("grade").replaceChildren();
- for(let rank=1;rank<=(active?7:4);rank++)$("grade").add(new Option(rank===7?"Evolved":"Rank "+rank,rank));
+ for(let rank=1;rank<=trainingCap();rank++)$("grade").add(new Option(evolves&&rank===trainingCap()?"Evolved":"Rank "+rank,rank));
  $("grade").value=String(testRank);
- $("rack").selectedOptions[0].textContent=testRank===7?gear[testPower][3]:gear[testPower][0];
- $("max-rank").textContent=testRank===(active?7:4)?"Base":active?"Evolve":"Max";
- $("rack").title=(testRank>1?Galaxy.ranks[testPower]?.[testRank-2]:null)||gear[testPower][1];
+ $("rack").selectedOptions[0].textContent=evolves&&testRank===trainingCap()?gear[testPower][3]:gear[testPower][0];
+ $("max-rank").textContent=testRank===trainingCap()?"Base":evolves?"Evolve":"Max";
+ $("rack").title=Galaxy.equipmentText[testPower]||Galaxy.describe(Galaxy.sheet(testPower)[0]);
  screen="";carry=0;kitKey="";hud();dialog();draw();
 }
 $("deflect-drill").onclick=()=>{
@@ -1062,13 +1155,13 @@ $("deflect-drill").onclick=()=>{
  draw();
 };
 $("drill-throw").onclick=()=>{if(testing&&run.deflectDrill&&run.mode==="play"&&!run.saberAway)run.fire("throw",1)};
-function swapPilot(){pilot=rosterOrder[(rosterOrder.indexOf(pilot)+1)%rosterOrder.length];testPower=pilots[pilot].weapon;testRank=1;demo()}
+function swapPilot(){pilot=rosterOrder[(rosterOrder.indexOf(pilot)+1)%rosterOrder.length];testPower=Galaxy.starter(pilot);testRank=1;demo()}
 function cyclePower(delta){testPower=powerIds[(powerIds.indexOf(testPower)+delta+powerIds.length)%powerIds.length];testRank=1;demo()}
-function cycleRank(){const cap=gear[testPower].length===4?7:4;testRank=testRank%cap+1;demo()}
-$("test-launch").onclick=()=>{testing=true;$("lab-view").value="loadout";switchLabView();testPower=pilots[pilot].weapon;testRank=1;start();demo()};
-$("max-rank").onclick=()=>{const cap=gear[testPower].length===4?7:4;testRank=testRank===cap?1:cap;demo()};
+function cycleRank(){const cap=trainingCap();testRank=testRank%cap+1;demo()}
+$("test-launch").onclick=()=>{testing=true;$("lab-view").value="loadout";switchLabView();testPower=Galaxy.starter(pilot);testRank=1;start();demo()};
+$("max-rank").onclick=()=>{const cap=trainingCap();testRank=testRank===cap?1:cap;demo()};
 for(const id of rosterOrder)$("swap").add(new Option(pilots[id].name,id));
-$("swap").onchange=()=>{pilot=Number($("swap").value);testPower=pilots[pilot].weapon;testRank=1;demo()};
+$("swap").onchange=()=>{pilot=Number($("swap").value);testPower=Galaxy.starter(pilot);testRank=1;demo()};
 $("grade").onchange=()=>{testRank=Number($("grade").value);demo()};$("replay").onclick=demo;$("leave").onclick=home;
 for(const [name,active] of [["Weapons",true],["Passives",false]]){
   const group=document.createElement("optgroup");group.label=name;

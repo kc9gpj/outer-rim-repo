@@ -1,4 +1,11 @@
 const powerGlyphs={
+ dl44:["#ff956d","M3 8h17v4H9l-2 7H4l1-8M13 6h5"],
+ holdout:["#8abdf8","M4 9h15v3H9l-2 5H4l2-6"],
+ mind:["#afcafe","M2 12q10-13 20 0-10 13-20 0zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+ disc:["#91dcf3","M21 12a9 7 0 1 1-18 0 9 7 0 1 1 18 0zm-5 0a4 2 0 1 1-8 0 4 2 0 1 1 8 0"],
+ booma:["#76acff","M19 13a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM12 1v3M20 4l-2 3"],
+ goldWing:["#ffc96c","M12 2l9 16-8-4v6h-2v-6l-8 4z"],
+ redWing:["#ff8273","M12 2l9 16-8-4v6h-2v-6l-8 4z"],
  rockets:["#ffb376","M5 17q0-10 15-14 0 13-12 16l-4 2zM10 9l5 5M3 18l-1 4 5-2"],
  choke:["#fb8196","M5 13V8l2-2 2 4V4l3-2v8l2-6 2 1-1 7 3-4 2 2-3 8-4 4H9l-4-5z"],
  cleave:["#ff727b","M3 20l5-5m-2-2 5 5M9 14 19 3l2 1-9 12zM4 8l4 1m7 10 4 1"],
@@ -44,6 +51,14 @@ const powerGlyphs={
  cipher:["#dc8fee","M4 20l5-16 5 12 4-12 2 16M6 14h12"],
  ration:["#e6c17e","M4 6h16v14H4zM4 9h16m-13 4h5m-5 3h3"],
  badge:["#adcbec","M5 3h14v12l-7 6-7-6zM8 7l4 3 4-3m-8 5 4 3 4-3"],
+ vault:["#ed926c","M3 19 12 3l9 16H3zm9-16v16m-9 0 9-6 9 6"],
+ silverFocus:["#c7e9ff","M6 7 12 2l6 5v10l-6 5-6-5zm0 0 6 4 6-4m-6 4v11"],
+ goldFocus:["#f5c466","M5 8 12 2l7 6-2 10-5 4-5-4zm0 0 7 4 7-4m-7 4v10"],
+ wardShard:["#76e7cd","M5 5l11-3-4 7 5 4-10 9 2-10z"],
+ wrathShard:["#ff827e","M19 5 8 2l4 7-5 4 10 9-2-10z"],
+ darts:["#89e2ff","M3 20 17 6l4-2-2 4L5 22zm1-6 8-8m0 12 8-8"],
+ flechettes:["#ffd278","M2 17 14 5m-8 16L21 6m-7 15 8-8"],
+ plasmaDarts:["#aa98ff","M2 18 13 7m-7 15L20 8m-5 13 6-6m-6-12 2 2 4-3"],
  heal:["#9be6ab","M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"]
 };
 function powerIcon(id,evolved=false){

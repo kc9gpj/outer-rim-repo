@@ -1,0 +1,143 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {Survivor,data}=require("../engine.js");
+
+function rolls(run,values){
+  run.random=()=>values.length?values.shift():.9999;
+  run.roll();
+  return run.cards;
+}
+
+test("draft favors weapons in the opening levels and can offer a fourth option with Luck",()=>{
+  const run=new Survivor();
+  run.level=2;
+  const cards=rolls(run,[.9,.9,.9,.8,.8,.8]);
+  assert.equal(cards.length,3);
+  assert.ok(cards.every(k=>data.weaponIDs[k]));
+  run.stats.luck=2;
+  assert.equal(rolls(run,[]).length,4);
+});
+
+test("two independent owned-item rolls respect rank gates, parity and banishes",()=>{
+  const run=new Survivor();
+  run.draftUnlocks=Object.keys({...data.weaponIDs,...data.passiveIDs}).filter(id=>id!=="vault");
+  run.gear={saber:2,throw:1,lens:1};
+  run.level=6;
+  assert.deepEqual(rolls(run,[.5,.9,.9,.5,.1,.99,.9]).slice(-2),["lens","throw"]);
+  run.level=7;
+  assert.ok(rolls(run,[.5,.5,.9]).every(id=>!run.gear[id]));
+  run.level=8;
+  assert.equal(rolls(run,[.5,.9,.5,.9,.9]).at(-1),"saber");
+  assert.equal(new Set(run.cards).size,3);
+  run.banned.add("saber");
+  assert.equal(rolls(run,[.5,.9,.9,.9]).at(-1),"throw");
+});
+
+test("Credit Rush enemies release homing coins and extend the rush on collection",()=>{
+  const run=new Survivor();
+  run.t=10;run.drops=[{x:999,y:0,v:0,kind:"credits",coinValue:10}];
+  run.takeCommon("creditRush");
+  assert.equal(run.creditUntil,20);
+  assert.equal(run.drops[0].pull,true);
+  run.random=()=>.7;
+  run.rewardKill({x:10,y:10,gemXP:0});
+  const bonus=run.drops[1];
+  assert.equal(bonus.coinValue,.5);
+  assert.equal(bonus.pull,true);
+  assert.equal(run.credits,0);
+  run.t=13;run.collectCoin(bonus);
+  assert.equal(run.credits,.5);
+  assert.equal(run.creditUntil,20.01);
+  run.collectCoin(run.drops[0]);assert.equal(run.creditUntil,23);
+  run.t=30;run.random=()=>0;
+  const count=run.drops.length;
+  run.rewardKill({x:10,y:10,gemXP:0});
+  assert.equal(run.drops.length,count);
+});
+
+test("Credit Rush clock slows during a freeze and drains faster at high earnings",()=>{
+  const run=new Survivor();
+  run.takeCommon("creditRush");run.takeSupply("stun");
+  run.t=3;run.tickCreditRush(3);
+  assert.equal(run.creditUntil,11.5);
+  run.rushTotal=25000;run.t=12;run.tickCreditRush(3);
+  assert.equal(run.creditUntil,11.25);
+});
+
+test("every sector starts with a reachable credit and cache loot collects immediately on contact",()=>{
+  for(let world=0;world<7;world++)for(const fast of [false,true]){
+    const r=new Survivor(0,world,()=>.1);r.fast=fast;r.seedFieldUpgrades();
+    const near=r.drops.filter(d=>d.kind==="credits"&&Math.hypot(d.x-r.x,d.y-r.y)<300);
+    assert.equal(near.length,1);assert.equal(r.wallAt(r.tileColumn(near[0].x),r.tileRow(near[0].y)),0);
+    r.x=near[0].x;r.y=near[0].y;r.step(.01);
+    assert.ok(r.credits>0);assert.ok(!r.drops.includes(near[0]));
+    const before=r.credits;
+    r.breakCache({x:r.x+20,y:r.y,r:10});const item=r.drops.at(-1);
+    r.step(1/60);assert.ok(r.credits>before);
+    assert.ok(!r.drops.includes(item));
+  }
+});
+
+test("a successful supply roll puts a visible cache within walking distance on every sector",()=>{
+  for(let w=0;w<7;w++){
+    const r=new Survivor(0,w,()=>0);
+    r.setViewport(740,420);r.addLight();const crate=r.crates[0];assert.ok(crate);
+    assert.ok(Math.abs(crate.x-r.x)<370&&Math.abs(crate.y-r.y)<210);
+    const before=r.credits;
+    for(let i=0;i<300&&crate.hp>0;i++){
+      const dx=crate.x-r.x,dy=crate.y-r.y,d=Math.hypot(dx,dy)||1;
+      r.step(1/60,dx/d,dy/d);
+    }
+    assert.ok(crate.hp<=0);
+    assert.ok(r.credits>before||r.drops.some(drop=>drop.kind==="credits"));
+  }
+});
+
+test("the Ilum signet reveals four guarded mission passives with nine ranks",()=>{
+  const ids=["silverFocus","goldFocus","wardShard","wrathShard"];
+  for(let world=0;world<14;world++){
+    const fresh=new Survivor(0,world);
+    fresh.seedFieldUpgrades();
+    assert.ok(fresh.drops.every(d=>!ids.includes(d.id)));
+    const run=new Survivor(0,world);
+    run.knownRelics=[7];run.seedFieldUpgrades();
+    const items=run.drops.filter(d=>ids.includes(d.id));
+    assert.equal(items.length,world<12?4:0);
+    if(world===11){
+      assert.ok(items.every(d=>run.wallAt(run.tileColumn(d.x),run.tileRow(d.y))));
+      run.forceRecall=true;run.director();
+    }
+    for(const d of items){
+      assert.equal(run.canUpgrade(d.id),false);
+      assert.equal(run.wallAt(run.tileColumn(d.x),run.tileRow(d.y)),0);
+      run.takeFieldItem(d.id);
+      assert.equal(run.gear[d.id],1);
+      for(let i=1;i<9;i++)run.upgrade(d.id);
+      assert.equal(run.gear[d.id],9);
+      assert.equal(run.canUpgrade(d.id),false);
+    }
+    if(items.length){
+      assert.ok(Math.abs(run.threat-1.8)<1e-8);
+      Object.assign(run,{x:items[0].x,y:items[0].y});
+      run.director();run.director();
+      assert.equal(run.enemies.filter(e=>e.refID==="MASK_SILVER").length,1);
+    }
+  }
+});
+
+test("six evolved weapons unlock the vault and a field shard can exceed six passive slots",()=>{
+  const run=new Survivor();
+  assert.equal(run.canUpgrade("vault"),false);
+  run.gear={saber:9,throw:9,bolt:9,twins:9,remote:9,lightning:8,splitter:1};
+  assert.equal(run.chest(false,true),"lightning");
+  assert.ok(run.canUpgrade("vault"));
+  for(let i=0;i<8;i++)run.upgrade("vault");
+  assert.ok(Math.abs(run.stats.area-1.25)<1e-8);
+  assert.equal(run.threat,1);
+  run.upgrade("vault");assert.equal(run.threat,2);
+  Object.assign(run.gear,{lens:1,cell:1,boots:1,emitter:1});
+  run.takeFieldItem("wardShard");
+  assert.equal(run.gear.wardShard,1);
+  assert.equal(run.slotCount(false),6);
+  assert.ok(run.canUpgrade("wardShard"));
+});

@@ -1,5 +1,5 @@
 const CoopSync=(()=>{
-  const visualKeys="role rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen gripUntil brandUntil hit hitAngle hp maxHp specialist".split(" ");
+  const visualKeys="role form rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen gripUntil brandUntil hit hitAngle hp maxHp specialist".split(" ");
   const commonKeys=visualKeys.filter(k=>k!=="facingLeft"&&k!=="hit"&&k!=="hitAngle");
   const rounded=(k,v)=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100)/100:v;
   function encoder(){
@@ -83,12 +83,12 @@ const CoopSync=(()=>{
       for(const [drop,old] of crystals)if(!current.has(drop)){expired.push(old.id);crystals.delete(drop)}
       const shots=[],launches=[],finished=[],active=new Set();
       for(const shot of state.shots||[]){
-        if(shot.k!=="bolt"&&shot.k!=="caster"){shots.push(shot);continue}
+        if(shot.k!=="bolt"&&shot.k!=="caster"||shot.reference&&shot.k==="caster"){shots.push(shot);continue}
         active.add(shot);
         if(bolts.has(shot))continue;
         const id=++boltId;
         bolts.set(shot,id);
-        launches.push([id,t,Math.round(shot.x),Math.round(shot.y),Math.round(shot.vx),Math.round(shot.vy),shot.k,shot.size,shot.life,!!shot.evolved,!!shot.squadVolley,shot.allyPilot]);
+        launches.push([id,t,Math.round(shot.x),Math.round(shot.y),Math.round(shot.vx),Math.round(shot.vy),shot.k,shot.size,shot.life,!!shot.evolved,!!shot.squadVolley,shot.allyPilot,shot.id]);
       }
       for(const [shot,id] of bolts)if(!active.has(shot)){finished.push(id);bolts.delete(shot)}
       const delta={};
@@ -115,8 +115,8 @@ const CoopSync=(()=>{
       Object.assign(state,frame.d);
       if(frame.d.shots)otherShots=frame.d.shots;
       for(const id of frame.j||[])bolts.delete(id);
-      for(const [id,t,x,y,vx,vy,k,size,life,evolved,squadVolley,allyPilot] of frame.b||[]){
-        bolts.set(id,{t,x,y,shot:{vx,vy,k,size,max:life,evolved,squadVolley,allyPilot}});
+      for(const [id,t,x,y,vx,vy,k,size,life,evolved,squadVolley,allyPilot,weaponID] of frame.b||[]){
+        bolts.set(id,{t,x,y,shot:{vx,vy,k,size,max:life,evolved,squadVolley,allyPilot,...(weaponID?{id:weaponID,reference:typeof weaponID==="string"}:{})}});
       }
       state.shots=otherShots.slice();
       for(const {t,x,y,shot} of bolts.values()){

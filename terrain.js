@@ -11,7 +11,7 @@ const TerrainArt=(()=>{
     g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();
   }
   let plating;
-  function stationFloor(g,x,y,w,h){
+  function stationFloor(g,x,y,w,h,corridor=false){
     const size=Galaxy.stationSpacing;
     if(!plating){
       const tile=document.createElement("canvas");tile.width=tile.height=192;
@@ -26,6 +26,7 @@ const TerrainArt=(()=>{
       for(let i=0;i<9;i++){ctx.fillStyle="#27343e";ctx.fillRect(117+i*5,81,2,13)}
       plating=g.createPattern(tile,"repeat");
     }
+    if(corridor){g.fillStyle=plating;g.fillRect(x,y,w,h);return}
     for(let row=Math.round(y/size);row<=Math.round((y+h)/size);row++){
       for(let col=Math.round(x/size);col<=Math.round((x+w)/size);col++)deck(g,col*size,row*size);
     }
@@ -99,7 +100,7 @@ const TerrainArt=(()=>{
     g.restore();
   }
   function container(g,c,w){
-    const color=palettes[w];g.save();g.translate(c.x,c.y);
+    const color=palettes[Galaxy.sectorTheme(w)];g.save();g.translate(c.x,c.y);
     if(c.hp<=0){
       for(let i=0;i<4;i++){g.fillStyle=i%2?color[3]:"#354049";g.fillRect(Math.cos(i*2+c.phase)*11,Math.sin(i*2+c.phase)*6,5,2)}
     }else{
@@ -145,6 +146,51 @@ const TerrainArt=(()=>{
   }
   function draw(g,run,x,y,w,h){
     const size=Galaxy.cellSize,pad=65,right=x+w,bottom=y+h;
+    if(run.survivor){
+      const palettes=[["#826344","#c19565"],["#4c697d","#badde3"],["#3a5145","#899675"],["#754a37","#bb8559"],["#483a3b","#a76343"],["#364451","#8296a7"],["#716b61","#c6b993"]];
+      const theme=Galaxy.sectorTheme(run.world),[body,edge]=palettes[theme],tile=run.tileSize;
+      for(let j=run.tileRow(y)-1;j<=run.tileRow(bottom);j++)for(let i=run.tileColumn(x)-1;i<=run.tileColumn(right);i++){
+        if(!run.wallAt(i,j))continue;
+        const px=run.tileX(i),py=run.tileY(j);
+        g.fillStyle=body;g.fillRect(px,py,tile+.4,tile+.4);
+        if(!run.wallAt(i,j+1)){g.fillStyle="#141a24";g.fillRect(px,py+tile-7,tile,7);g.fillStyle=edge;g.fillRect(px,py+tile-9,tile,2)}
+        if(!run.wallAt(i,j-1)){g.fillStyle=edge;g.fillRect(px,py,tile,3)}
+        const variation=Art.hash(i,j);
+        g.save();g.translate(px,py);g.scale(tile/48,tile/48);
+        const seam=8+variation*21;
+        if(theme===0||theme===3||theme===4){
+          Art.poly(g,theme===4?"#682e28":theme===3?"#603c34":"#765037",[0,26,15,seam,38,seam-3,48,7,48,15,32,seam+3,12,seam+5,0,33]);
+          Art.poly(g,theme===4?"#c2663e":"#ffffff26",[4,36,18,31,36,32,20,34]);
+        }else if(theme===1){
+          Art.poly(g,"#96becb",[0,14,seam,2,44,9,23,13,8,32]);
+          Art.poly(g,"#385464",[2,44,17,25,24,25,38,12,24,31,18,30]);
+        }else if(theme===2){
+          for(let n=0;n<3;n++){const cx=(seam+n*17)%48;ellipse(g,cx,10+n*11,9,5,n%2?"#47654a":"#324837");ellipse(g,cx-2,8+n*11,4,1.5,"#728360")}
+        }else{
+          g.strokeStyle=theme===5?"#273340":"#525450";g.lineWidth=2;g.strokeRect(3,4,41,37);
+          g.fillStyle=edge;g.fillRect(7,9,theme===5?15:30,2);
+          if(theme===6){g.fillStyle="#535952";g.fillRect(8,17,29,3);g.fillRect(13,24,19,3)}
+        }
+        g.restore();
+        if(run.world===12){
+          Art.poly(g,"#7196b6",[px+4,py+tile,px+9,py+tile*.28,px+17,py+tile*.16,px+21,py+tile*.68]);
+          Art.poly(g,"#c7e8ff",[px+9,py+tile*.28,px+17,py+tile*.16,px+13,py+tile*.65]);
+        }else if(run.world===10){
+          g.fillStyle="#254755";g.fillRect(px,py,tile,tile);
+          g.strokeStyle="#7bb4bf";g.beginPath();g.moveTo(px+4,py+seam);g.quadraticCurveTo(px+15,py+seam-5,px+31,py+seam);g.stroke();
+        }else if(run.world===5){
+          g.fillStyle="#22333f";g.fillRect(px+3,py+5,tile-6,4);
+          for(let n=0;n<4;n++){g.fillStyle=n===0?"#df875c":"#678799";g.fillRect(px+9+n*8,py+16,5,2)}
+        }else if(run.world===1||run.world===3||run.world===4){
+          g.fillStyle="#ffffff16";g.beginPath();g.moveTo(px,py+tile*.72);g.lineTo(px+tile*.36,py+tile*(.18+.3*variation));g.lineTo(px+tile*.68,py+tile*.31);g.closePath();g.fill();
+        }else if(run.world===2){
+          g.strokeStyle="#23372e";g.lineWidth=3;g.beginPath();g.moveTo(px+tile*.22,py+tile);g.quadraticCurveTo(px+tile*.55,py+tile*.65,px+tile*.68,py);g.stroke();
+        }
+        g.fillStyle=run.world===5?"#a5c6d3":"#ffffff18";g.fillRect(px+8,py+9,run.world===5?8:19,2);
+      }
+      for(const c of run.lightSources)if(c.hp>0&&c.x+20>=x&&c.x-20<=right&&c.y+20>=y&&c.y-20<=bottom)container(g,c,run.world);
+      return;
+    }
     const startX=Math.floor((x-pad)/size+.5),endX=Math.floor((x+w+pad)/size+.5);
     const startY=Math.floor((y-pad)/size+.5),endY=Math.floor((y+h+pad)/size+.5);
     for(let row=startY;row<=endY;row++)for(let col=startX;col<=endX;col++){
@@ -161,10 +207,11 @@ const TerrainArt=(()=>{
           if(run.landmark.mining===r.key){g.fillStyle="#252321";g.fillRect(r.x-12,r.y-22,24,3);g.fillStyle="#ffdd89";g.fillRect(r.x-12,r.y-22,24*progress,3)}
         }
       }
-      if(col===Math.round(Galaxy.landmarks[run.world].x/size)&&row===0&&!run.training&&run.world!==6)landmark(g,run);
+      if(col===Math.round(Galaxy.landmarks[run.world].x/size)&&row===0&&!run.training&&!run.survivor&&run.world!==6)landmark(g,run);
       const c=cell.crate;
-      if(!c.offDeck&&c.x+20>=x&&c.x-20<=right&&c.y+20>=y&&c.y-20<=bottom)container(g,c,run.world);
+      if(!run.survivor&&!c.offDeck&&c.x+20>=x&&c.x-20<=right&&c.y+20>=y&&c.y-20<=bottom)container(g,c,run.world);
     }
+    if(run.survivor)for(const c of run.lightSources)if(c.x+20>=x&&c.x-20<=right&&c.y+20>=y&&c.y-20<=bottom)container(g,c,run.world);
   }
   function seismicCanister(g,armed){
     g.fillStyle="#313b43";g.fillRect(-17,-4,34,8);
@@ -187,6 +234,10 @@ const TerrainArt=(()=>{
   }
   function pickup(g,d){
     g.save();g.translate(d.x,d.y);const credit=d.kind==="credits",magnet=d.kind==="magnet";
+    if(!Galaxy.rareSupplies[d.kind]){
+      const pixels=credit?(d.coinValue>1?16:12):16;
+      const scale=pixels*Galaxy.spritePixel/18;g.scale(scale,scale);
+    }
     ellipse(g,0,0,9,9,"#192b37");g.strokeStyle=credit?"#ffd87e":magnet?"#82ffec":"#bab1ff";g.lineWidth=2;
     if(Galaxy.rareSupplies[d.kind]){
       const tint={seismic:"#99ddff",ywing:"#ffcf79",tiebomber:"#c2cce1",superlaser:"#79ff93",orbital:"#ff6068"}[d.kind];

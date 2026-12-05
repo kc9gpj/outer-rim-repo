@@ -1,7 +1,7 @@
 (()=>{
   const key="outerrim.cloud.v1",button=$("cloud-account"),status=$("cloud-status"),choices=$("cloud-conflict");
   const snapshot=()=>JSON.stringify(Campaign.progress());
-  const blank=()=>{const p=Campaign.progress();return !p.wins.length&&!p.recruits.length&&!p.sector&&!p.routes?.length&&!p.legacySidious&&!p.bank.credits&&!Object.keys(p.bank.ranks).length&&!Object.keys(p.bank.paid).length};
+  const blank=()=>{const p=Campaign.progress();return !p.journal?.totals?.some(Boolean)&&!p.journal?.collection?.length&&!p.bank.crew?.length&&!p.wins.length&&!p.recruits.length&&!p.sector&&!p.routes?.length&&!p.legacySidious&&!p.bank.credits&&!Object.keys(p.bank.ranks).length&&!Object.keys(p.bank.paid).length};
   const binding=()=>JSON.parse(localStorage.getItem(key)||"null");
   const missionChoices=$("mission-conflict");
   let cloud=null,busy=false,pending=false,timer,creditTimer,choice=null,missionChoice=null;

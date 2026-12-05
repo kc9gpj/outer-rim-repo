@@ -30,7 +30,7 @@ const SectorMusic=(()=>{
     lastTry=0;
   }
   function update(audio,world,dueling=false){
-    if(world===6&&dueling)world=7;
+    if(world===6&&dueling)world=7;else if(world!=null)world=Galaxy.sectorTheme(world);
     if(typeof Audio==="undefined")return;
     if(world==null){if(current>=0)pause();return}
     if(current!==world){

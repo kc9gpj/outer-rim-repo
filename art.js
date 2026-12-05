@@ -22,8 +22,28 @@ const Art=(()=>{
       }
       const n=noise(lon*5+world*14,lat*6),n2=noise(lon*18+n,lat*21),ridge=Math.sin(lat*28+n*7+lon*2);
       let tex=world===0?.65+n*.26+ridge*.08:world===1?.64+n*.3+n2*.12:world===2?.47+(n>.48?.25:0)+n2*.24:world===3?.54+n*.31+ridge*.12:.34+(n2>.62&&n>.43?.73:0)+n*.31;
+      let surface=color;
+      if(world===7){
+        surface=n+.18*ridge>.61?[143,131,175]:n>.4?[92,139,96]:[53,88,84];
+        tex=.7+.25*n2;
+      }else if(world===8){
+        surface=n>.55?[177,126,82]:[99,104,97];
+        tex=.68+.3*n2-.12*Math.abs(ridge);
+      }else if(world===9){
+        surface=[176,91,79];tex=.38+.52*n+.17*ridge;
+      }else if(world===10){
+        const cloud=noise(lon*4+Math.sin(lat*6)*1.2,lat*13+n*2);
+        surface=cloud>.56?[159,189,197]:[53,91,116];tex=.62+.34*cloud+.09*n2;
+      }else if(world===11){
+        surface=[203,152,103];tex=.68+.2*n+.14*Math.cos(lat*30+lon*2+5*n);
+      }else if(world===12){
+        surface=n2>.72?[89,138,164]:[182,209,222];tex=.72+.23*n-.13*Math.abs(ridge);
+      }else if(world===13){
+        surface=lon+lat*.65+(n-.5)*1.4>0?[107,92,128]:[173,202,169];
+        tex=.56+.32*n2+.12*ridge;
+      }
       const light=Math.max(.055,(-a*.58-b*.43+z*.34+.24)),rim=Math.pow(1-z,4),i=(y*192+x)*4;
-      for(let k=0;k<3;k++)img.data[i+k]=Math.min(255,color[k]*tex*(light*1.22+.06)+rim*color[k]*.42+(n2-.5)*11);
+      for(let k=0;k<3;k++)img.data[i+k]=Math.min(255,surface[k]*tex*(light*1.22+.06)+rim*surface[k]*.42+(n2-.5)*11);
       img.data[i+3]=255;
     }g.putImageData(img,0,0);
     if(world===5){

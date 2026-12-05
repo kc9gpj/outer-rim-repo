@@ -666,7 +666,7 @@ test("touching a supply box opens it once, including after a partial weapon hit"
   }
 });
 
-test("Vader starts with Force Choke and keeps upgrading it after choosing another discipline",()=>{
+test("Vader starts with Voltaic Orbit and keeps upgrading it after choosing another discipline",()=>{
   const run=new Run(8);
   assert.deepEqual(run.gear,{choke:1});
   run.level=2;run.roll();run.choose(run.cards.indexOf("cleave"));
@@ -1173,4 +1173,90 @@ test("Tatooine and Hoth limit Hurry finale reinforcements while keeping the prec
     run.swarm(phase);
     assert.ok(run.enemies.length>before&&run.enemies.length<=before+36);
   }
+});
+
+test("launch sector gates count unique stage bosses and preserve recruitment across reloads",()=>{
+  const storage=new Map(),fs=require("node:fs"),vm=require("node:vm");
+  const campaign=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
+    Galaxy:require("../engine.js"),localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+  });
+  const p=campaign.profile();
+  assert.equal(campaign.sectorUnlocked(1,p),false);
+  const evidence={counts:[100,10,20,30],level:20,hyper:true,gear:{pulse:7}};
+  campaign.record(p,"one",0,evidence);
+  campaign.record(p,"one",0,evidence);
+  assert.equal(p.journal.totals[0],100);
+  assert.ok(campaign.sectorUnlocked(1,p)&&campaign.sectorUnlocked(7,p));
+  campaign.record(p,"two",6,{hyper:true,maul:true});
+  assert.equal(campaign.sectorUnlocked(8,p),false);
+  assert.equal(campaign.unlockHint(13,p),"");
+  for(let stage=1;stage<=4;stage++)campaign.record(p,"stage"+stage,stage,{level:80,hyper:true});
+  assert.ok(campaign.sectorUnlocked(11,p));
+  assert.equal(campaign.sectorUnlocked(12,p),false);
+  campaign.record(p,"eclipse",10,{eclipse:true});
+  assert.ok(campaign.sectorUnlocked(12,p));
+  campaign.record(p,"passage",12,{relics:[7]});
+  assert.equal(campaign.sectorUnlocked(12,p),false);
+  campaign.saveProfile(p);
+  assert.ok(campaign.profile().journal.eligible.includes(2));
+  const run=new Run();
+  run.missionId="launch-sector-check";
+  run.credits=600;
+  campaign.settle(run);
+  assert.ok(campaign.recruit(p,2));
+  assert.ok(campaign.recruit(p,2));
+  assert.equal(campaign.bank().credits,100);
+  assert.equal(campaign.crewPrice(3),11);
+});
+
+test("fresh and progressed drafts use pickup, time, rank and lifetime unlock criteria",()=>{
+  const G=require("../engine.js"),vm=require("node:vm"),fs=require("node:fs"),storage=new Map();
+  const c=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
+    Galaxy:G,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+  });
+  const p=c.profile(),r=new G.Survivor(),ids=Object.keys({...G.data.weaponIDs,...G.data.passiveIDs});
+  assert.deepEqual(ids.filter(k=>r.canUpgrade(k)).sort(),[...G.startingDraft].sort());
+  const solo=new G.Survivor(13);
+  assert.ok(solo.canUpgrade("staff"));
+  assert.equal(r.canUpgrade("staff"),false);
+  solo.t=899;c.record(p,"maul",6,c.evidence(solo));
+  assert.ok(!p.journal.draftUnlocks.includes("staff"));
+  solo.t=900;c.record(p,"maul",6,c.evidence(solo));
+  assert.ok(p.journal.draftUnlocks.includes("staff"));
+  r.supplyFinds={bacta:4,purge:1,magnet:1,clover:1};
+  r.cachesOpened=19;r.level=10;r.gear.bolt=7;r.t=600;
+  c.record(p,"one",0,c.evidence(r));c.record(p,"one",0,c.evidence(r));
+  assert.equal(p.journal.totals[5],4);
+  assert.ok(["throw","goldWing","core","boots","archive","magnet","luck","splitter"].every(k=>p.journal.draftUnlocks.includes(k)));
+  assert.ok(["pulse","rockets","ration","dl44","redWing"].every(k=>!p.journal.draftUnlocks.includes(k)));
+  const library=new G.Survivor(14,1);
+  library.t=900;library.seedFieldUpgrades();
+  const mask=library.drops.find(d=>d.id==="ration");assert.ok(mask);
+  library.x=mask.x;library.y=mask.y;library.step(.01);
+  assert.equal(library.gear.ration,1);
+  library.cachesOpened=1;library.supplyFinds={bacta:1};
+  c.record(p,"two",1,c.evidence(library));c.saveProfile(p);
+  const next=new G.Survivor();next.draftUnlocks=c.profile().journal.draftUnlocks;
+  assert.ok(["ration","dl44","holdout","rockets","pulse","staff"].every(k=>next.canUpgrade(k)));
+  assert.equal(next.canUpgrade("silverFocus"),false);
+  assert.equal(c.shopCap("redraw",p.journal),0);
+  c.record(p,"rex",7,{pilot:16,level:80,time:900,gear:{vault:9}});
+  assert.equal(c.shopCap("redraw",p.journal),1);
+  assert.equal(c.shopCap("skip",p.journal),1);
+  assert.equal(c.shopCap("prism",p.journal),5);
+});
+
+test("Jango's arena unlock requires one weapon for the full fifteen mission minutes",()=>{
+  const G=require("../engine.js"),vm=require("node:vm"),fs=require("node:fs"),storage=new Map();
+  const c=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
+    Galaxy:G,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+  });
+  const r=new G.Survivor(0,11),p=c.profile();
+  r.fast=true;r.t=449.9;r.takeFieldItem("core");c.record(p,"arena",11,c.evidence(r));
+  assert.ok(!p.journal.eligible.includes(18));
+  r.t=450;c.record(p,"wrong-world",0,c.evidence(r));assert.ok(!p.journal.eligible.includes(18));
+  const two=new G.Survivor(0,11);two.upgrade("bolt");delete two.gear.bolt;two.t=900;
+  c.record(p,"two",11,c.evidence(two));assert.ok(!p.journal.eligible.includes(18));
+  c.record(p,"arena",11,c.evidence(r));c.saveProfile(p);
+  assert.ok(c.profile().journal.eligible.includes(18));assert.equal(c.crewPrice(18),5000);
 });

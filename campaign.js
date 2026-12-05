@@ -19,29 +19,29 @@ const Campaign=(()=>{
     return total;
   }
   function savePlayTime(ms){return write(timeKey,Math.round(ms))}
-  const upgrades={
-    power:{name:"Blaster calibration",effect:"+12% weapon damage",icon:"lens",base:180,max:5},
-    hull:{name:"Shield battery",effect:"+12 starting and maximum HP",icon:"core",base:120,max:5},
-    stride:{name:"Servo boots",effect:"+5% movement speed",icon:"boots",base:240,max:4},
-    pull:{name:"Tractor array",effect:"+16 pickup radius",icon:"magnet",base:150,max:4},
-    volley:{name:"Auxiliary barrel",effect:"+1 projectile per volley",icon:"splitter",base:2500,max:2}
-  };
-  const tradeoffs=["beacon","seal","lure","ration","badge","cipher"];
-  for(const [id,data] of Object.entries(Galaxy.gear)){
-    if(data.length===2)upgrades[id]={name:data[0],effect:data[1],icon:id,base:id==="splitter"?2500:id==="rescue"?1200:360,max:3,tradeoff:tradeoffs.includes(id)};
-  }
+  const shopLabels={seal1:"Equipment seal I",seal2:"Equipment seal II",defang:"Ion inhibitor",redraw:"Tactical redraw",skip:"Reserve orders",banish:"Target exclusion",ration:"Salvage contract",prism:"Jedi mastery"};
+  const upgrades=Object.fromEntries(Object.entries(Galaxy.data.shop).map(([id,item])=>[id,{
+    name:shopLabels[id]||Galaxy.gear[id][0],effect:Galaxy.describe(item.stats)+" per rank.",
+    icon:Galaxy.gear[id]?id:"archive",base:item.base,max:item.max,tradeoff:id==="beacon"
+  }]));
   const legacyBase={power:18,hull:12,stride:24,pull:15,volley:250,splitter:250,rescue:120};
   const bankKey="outerrim.quartermaster.v1";
   function bank(){
     const data=read(bankKey)||{},ranks={},spent={};
+    let refund=0;
     for(const [id,rank] of Object.entries(data.ranks||{})){
+      if(data.rules!==2){
+        if(Number.isInteger(rank)&&rank>0)refund+=data.spent?.[id]??(legacyBase[id]??36)*rank*(rank+1)/2;
+        continue;
+      }
       if(!upgrades[id]||!Number.isInteger(rank)||rank<=0)continue;
       ranks[id]=Math.min(rank,upgrades[id].max);
       const paid=data.spent?.[id];
       spent[id]=Number.isFinite(paid)&&paid>=0?paid:(legacyBase[id]??36)*rank*(rank+1)/2;
     }
     const paid=data.paid&&typeof data.paid==="object"?data.paid:{};
-    return {credits:Number.isFinite(data.credits)&&data.credits>0?Math.floor(data.credits):0,ranks,spent,paid};
+    const sealed=Array.isArray(data.sealed)?data.sealed.filter(k=>Galaxy.sheet(k)||Galaxy.data.items[k]).slice(0,(ranks.seal1||0)+(ranks.seal2||0)):[];
+    return {rules:2,merchant:data.merchant||{},transponder:data.transponder===true,crew:Array.isArray(data.crew)?data.crew:[],sealed,credits:(Number.isFinite(data.credits)&&data.credits>0?Math.floor(data.credits):0)+refund,ranks,spent,paid};
   }
   function recordPayment(account,id,amount){
     const wing=id.startsWith("wing-");
@@ -70,21 +70,41 @@ const Campaign=(()=>{
       account.credits+=credits-previous;recordPayment(account,id,credits);
       write(bankKey,account,"wingcredits");
     }
-    let changed=false;
+    let changed=record(p,id,world,reward.evidence);
     for(const pilot of recruits){
-      if(((world<5&&pilot===world+4)||(world===3&&pilot===11))&&!p.recruits.includes(pilot)){p.recruits.push(pilot);changed=true}
+      if(((world<5&&pilot===world+4)||(world===3&&pilot===11)||pilot===[14,null,9,null,12][world])&&!p.recruits.includes(pilot)){p.recruits.push(pilot);changed=true}
     }
     if(won===true&&!p.wins.includes(world)){p.wins.push(world);changed=true}
-    if(route===true&&openRoute(p,world))changed=true;
+    if(route===true&&openRoute(p,world)){
+      changed=true;
+      if(!reward.evidence){grant(p.journal.maps,world+1);for(let i=1;i<18;i++)if(!oldHint(i,p))grant(p.journal.owned,i)}
+    }
     if(changed)saveProfile(p);
   }
-  function cost(id,rank){return upgrades[id].base*(rank+1)}
+  function cost(id,rank,account=bank()){
+    const total=Object.values(account.ranks).reduce((sum,n)=>sum+n,0);
+    return upgrades[id].base*(rank+1)+(total?Math.floor(20*Math.fround(1.1)**total):0);
+  }
+  function shopCap(id,j){
+    const honors=j.shopHonors||[];
+    if(id==="redraw"||id==="skip")return honors.filter(k=>k.startsWith(id)).length;
+    if(id==="banish")return Math.min(5,Math.max(0,Math.floor((j.collection.length+j.relics.length-50)/10)));
+    if(["prism","seal1","seal2"].includes(id))return honors.includes(id)?upgrades[id].max:0;
+    if(id==="lure"||id==="defang")return 0;
+    return upgrades[id].max;
+  }
   function buy(id){
     const item=upgrades[id],account=bank(),rank=account.ranks[id]||0;
-    if(!item||rank>=item.max)return false;
-    const price=cost(id,rank);
+    if(!item||rank>=shopCap(id,profile().journal))return false;
+    const price=cost(id,rank,account);
     if(account.credits<price)return false;
     account.credits-=price;account.ranks[id]=rank+1;account.spent[id]=(account.spent[id]||0)+price;
+    return write(bankKey,account);
+  }
+  function seal(id){
+    const account=bank(),i=account.sealed.indexOf(id);
+    if(i>=0)account.sealed.splice(i,1);
+    else if(account.sealed.length<(account.ranks.seal1||0)+(account.ranks.seal2||0)&&(Galaxy.sheet(id)||Galaxy.data.items[id]))account.sealed.push(id);
     return write(bankKey,account);
   }
   function refund(){
@@ -92,8 +112,8 @@ const Campaign=(()=>{
     for(const amount of Object.values(account.spent))account.credits+=amount;
     account.ranks={};account.spent={};return write(bankKey,account);
   }
-  function unlockHint(id,{wins,recruits,legacySidious}){
-    if(localBuild)return "";
+  function oldHint(id,{wins,recruits,legacySidious}){
+
     if(id===10&&legacySidious)return "";
     const sector=Galaxy.pilots[id].clearSector;
     if(sector!==undefined)return wins.includes(sector)?"":"Clear "+Galaxy.worlds[sector][0];
@@ -102,19 +122,133 @@ const Campaign=(()=>{
     if(id>=4&&id<=8&&!recruits.includes(id))return "Rescue on "+Galaxy.worlds[id-4][0];
     return "";
   }
-  function sectorUnlocked(id,{sector,wins,routes=[]}){
+  const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000];
+  const pilotHints=["","Defeat 100,000 enemies","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 skeletal infantry","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon"];
+  const sectorHints=["","Reach level 20 on Tatooine","Reach level 40 on Hoth","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
+  const relicNames=Galaxy.relicNames;
+  function journal(data,legacy){
+    if(data)return data;
+    const owned=[0],maps=[0,6];
+    if(legacy){
+      for(let i=1;i<18;i++)if(!oldHint(i,legacy))owned.push(i);
+      for(let i=1;i<7;i++)if(i<=legacy.sector||legacy.routes.includes(i)||i===6&&legacy.wins.includes(0))maps.push(i);
+    }
+    return {owned,maps,eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
+  }
+  function grant(list,id){if(list.includes(id))return false;list.push(id);return true}
+  function unlockHint(id,p){
+    if(!p.journal)return oldHint(id,p);
+    if(localBuild||p.journal.owned.includes(id)||bank().crew.includes(id))return "";
+    return p.journal.eligible.includes(id)?"Recruit · "+crewPrice(id)+" credits":pilotHints[id];
+  }
+  function crewPrice(id,account=bank()){return Math.round(pilotPrices[id]*(10+account.crew.length)/10)}
+  function recruit(p,id){
+    if(!p.journal.eligible.includes(id))return false;
+    const account=bank(),price=crewPrice(id,account);
+    if(account.crew.includes(id))return true;
+    if(account.credits<price)return false;
+    account.credits-=price;account.crew.push(id);return write(bankKey,account);
+  }
+  function merchantOpen(run,account){
+    return run.survivor&&run.mode==="paused"&&(run.world===10||account.transponder)&&Math.hypot(run.x,run.y)<150&&!run.merchantClosed;
+  }
+  function merchantWeapon(run,id){
+    const account=bank();
+    if(!merchantOpen(run,account)||!["disc","booma"].includes(id)||run.gear[id]||run.banned.has(id)||run.slotCount(true)>=6)return false;
+    const receipt=account.merchant;
+    if(receipt.mission!==run.missionId||!receipt.items?.includes(id)){
+      if(account.credits<1000)return false;
+      account.credits-=1000;
+      account.merchant={mission:run.missionId,items:[...(receipt.mission===run.missionId?receipt.items:[]),id]};
+      if(!write(bankKey,account))return false;
+    }
+    run.gear[id]=1;run.usedMultipleWeapons=true;
+    return true;
+  }
+  function buyTransponder(p){
+    const account=bank();
+    if(account.transponder||account.credits<10000)return false;
+    account.credits-=10000;account.transponder=true;
+    if(!write(bankKey,account))return false;
+    grant(p.journal.relics,6);if(p.journal.relics.length===11)grant(p.journal.maps,13);
+    saveProfile(p);return true;
+  }
+  function evidence(run){
+    const pod=[run.rescue,run.secondRescue].find(c=>c?.state==="rescued"&&c.pilot===[14,null,9,null,12][run.world]);
+    return {singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.skeletonKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
+  }
+  function record(p,id,world,v){
+    if(!id||!v||!p.journal)return false;
+    const j=p.journal;
+    let changed=false;
+    const add=(list,n)=>{if(grant(list,n))changed=true};
+    const counts=v.counts,previous=j.missions[id]||[0,0,0,0];
+    if(!Object.hasOwn(j.missions,id)&&Object.keys(j.missions).length>=48)delete j.missions[Object.keys(j.missions)[0]];
+    if(Array.isArray(counts)&&(counts.length===4||counts.length===6)&&counts.every(n=>Number.isSafeInteger(n)&&n>=0)){
+      for(let i=0;i<counts.length;i++)if(counts[i]>(previous[i]||0)){j.totals[i]=(j.totals[i]||0)+counts[i]-(previous[i]||0);previous[i]=counts[i];changed=true}
+      j.missions[id]=previous;
+    }
+    const unlocks=j.draftUnlocks??=[],gear=v.gear||{},finds=v.finds||{};
+    const has=(key,condition)=>{if(condition)add(unlocks,key)};
+    has("throw",finds.purge);has("pulse",j.totals[5]>=5);has("rockets",j.totals[4]>=20);
+    has("lightning",j.totals[0]>=5000);has("disc",j.totals[2]>=3000);has("booma",j.totals[3]>=3000);
+    has("mind",v.time>=1200);has("goldWing",v.time>=600);has("redWing",gear.goldWing>=7);
+    has("caster",v.pilot===6&&v.time>=300);has("fault",v.pilot===9&&v.time>=900);
+    has("staff",v.pilot===13&&v.time>=900);has("sundering",v.pilot===12&&v.time>=900);
+    has("dl44",v.pilot===14&&v.time>=600);has("holdout",v.pilot===14&&v.time>=900);
+    has("core",v.time>=60);has("bacta",v.pilot===4&&v.time>=300);
+    has("cell",Object.keys(gear).filter(k=>Galaxy.data.weaponIDs[k]).length>=6);
+    has("emitter",gear.remote>=4);has("accelerator",gear.choke>=4);has("stasis",gear.caster>=7);has("splitter",gear.bolt>=7);
+    has("boots",v.level>=5);has("archive",v.level>=10);has("magnet",finds.magnet);has("luck",finds.clover);has("ration",v.stoneMask);
+    has("beacon",v.pilot===11&&v.time>=1800);has("rescue",v.pilot===1&&v.time>=1200);
+    const honors=j.shopHonors??=[];
+    if(gear.vault===9)add(honors,"prism");
+    if((world===0||world===6)&&v.time>=1860)add(honors,"forceRecall");
+    if([16,17].includes(v.pilot)&&v.level>=80)add(honors,"redraw"+v.pilot);
+    if(world>=7&&world<=11&&v.time>=[900,1800,1800,900,900][world-7])add(honors,"skip"+world);
+    if(v.banished>=10)add(honors,"seal1");
+    if(v.banished>=20)add(honors,"seal2");
+    for(const kind of Object.keys(finds))if(finds[kind]>0)add(j.collection,"supply/"+kind);
+    if(world===11&&v.time>=900&&v.singleWeapon===true)add(j.eligible,18);
+    const stage=[0,1,2,3,4,1,0][world];
+    if(stage<4&&v.level>=[20,40,60,80][stage]){add(j.maps,stage+1);if(stage===0)add(j.maps,5)}
+    if(v.hyper&&stage!==undefined)add(j.hypers,stage);
+    for(let i=0;i<j.hypers.length;i++)add(j.maps,7+i);
+    if(v.eclipse)add(j.maps,12);
+    for(const relic of v.relics||[])if(Number.isInteger(relic)&&relic>=0&&relic<11)add(j.relics,relic);
+    for(const [k,rank] of Object.entries(v.gear||{}))if(Galaxy.sheet(k)){add(j.collection,k);if(rank===9&&Galaxy.data?.weaponIDs[k])add(j.collection,k+"+")}
+    if(!j.vaultUnlocked&&(v.foundVault||Object.entries(v.gear||{}).filter(([k,n])=>Galaxy.evolvedWeapon(k,n)).length>=6)){j.vaultUnlocked=true;changed=true}
+    if(j.collection.filter(k=>!k.startsWith("supply/")).length>=50)add(j.relics,10);
+    if(j.relics.length===11)add(j.maps,13);
+    if(j.totals[0]>=100000)add(j.eligible,1);
+    if(v.gear?.pulse>=7)add(j.eligible,2);
+    if(j.totals[1]>=1000)add(j.eligible,5);
+    if(v.gear?.rockets>=4)add(j.eligible,7);
+    if(v.credits>=5000)add(j.eligible,8);
+    if(v.gear?.lightning>=4)add(j.eligible,10);
+    if(v.time>=1200&&v.curse>=1.1)add(j.eligible,11);
+    if(v.gear?.mind>=7)add(j.eligible,15);
+    if(j.totals[2]>=3000)add(j.eligible,16);
+    if(j.totals[3]>=3000)add(j.eligible,17);
+    if(v.pod!==undefined&&v.pod===[14,null,9,null,12][world])add(j.eligible,v.pod);
+    if(v.maul&&world===6)add(j.owned,13);
+    return changed;
+  }
+  function sectorUnlocked(id,{sector,wins,routes=[],journal}){
+    if(journal)return !!Galaxy.worlds[id]&&(localBuild||journal.maps.includes(id)&&(id!==12||!journal.relics.includes(7)));
     return !!Galaxy.worlds[id]&&(localBuild||(id===6?wins.includes(0):id<=sector||routes.includes(id)));
   }
   function profile(){
     const data=read(profileKey)||{},ids=(v,min,max)=>Array.isArray(v)?v.filter(i=>Number.isInteger(i)&&i>=min&&i<=max):[];
-    const recruits=ids(data.recruits,4,11).filter(id=>id<=8||id===11);
+    const recruits=ids(data.recruits,4,Galaxy.pilots.length-1);
     const wins=ids(data.wins,0,Galaxy.worlds.length-1);
     for(let i=0;i<Galaxy.worlds.length;i++)if(!wins.includes(i)&&read("outerrim.held."+i)===1)wins.push(i);
     const legacySidious=data.legacySidious===true||(data.legacySidious===undefined&&wins.includes(4));
     const routes=ids(data.routes,1,5);
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
-    return {sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,fast:data.fast===true};
+    const log=journal(data.journal,data.sector!==undefined?{sector,routes,recruits,wins,legacySidious}:null);
+    return {journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
   }
   function saveProfile(p){
     const prev=profile();p.sector=Math.max(p.sector,prev.sector);
@@ -123,8 +257,8 @@ const Campaign=(()=>{
     return write(profileKey,p);
   }
   function progress(){
-    const {sector,routes,recruits,wins,legacySidious}=profile();
-    return {sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
+    const {sector,routes,recruits,wins,legacySidious,journal}=profile();
+    return {journal,sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
   }
   function clearProgress(){
     const {publicGame,fast,music,sound}=profile();
@@ -139,7 +273,7 @@ const Campaign=(()=>{
     if(!Array.isArray(data?.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
     const p=profile();
     for(let i=0;i<Galaxy.worlds.length;i++)localStorage.removeItem("outerrim.held."+i);
-    if(!write(profileKey,{...p,sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
+    if(!write(profileKey,{...p,journal:data.journal||journal(null,{sector:data.sector,routes:data.routes||[],wins:data.wins,recruits:data.recruits,legacySidious:data.legacySidious}),sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
   }
   function checkpoint(run){
     if(run.downed)return false;
@@ -165,7 +299,7 @@ const Campaign=(()=>{
     try{
       const s=data?.state;
       if(![1,2].includes(data?.version)||!s||!Number.isInteger(s.pilot)||!Galaxy.pilots[s.pilot]||!Number.isInteger(s.world)||!Galaxy.worlds[s.world]||!["choice","play","paused"].includes(s.mode)||s.training)return null;
-      const r=new Galaxy.Run(s.pilot,s.world);
+      const r=s.survivor?new Galaxy.Survivor(s.pilot,s.world):new Galaxy.Run(s.pilot,s.world);
       r.missionId=s.missionId||"legacy-"+[s.pilot,s.world,s.t,s.serial].join("-");
       for(const [key,value] of Object.entries(r)){
         if(typeof value==="number"&&!["halfW","halfH","recycleAt"].includes(key)&&!Number.isFinite(s[key]))return null;
@@ -204,7 +338,7 @@ const Campaign=(()=>{
         f.life+=Galaxy.seismicBlastAt-.45;f.max=Galaxy.seismicBlastAt+.55;
       }
       for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=r.finalBossRadius;
-      r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));
+      r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(!s.reference&&s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));
       if(r.mode==="choice"&&!r.cards.length)r.roll(false);
       r.cells.clear();
       for(const [col,row,hp] of crateDamage)r.cell(col,row).crate.hp=hp;
@@ -213,5 +347,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {progress,restoreProgress,clearProgress,playTime,savePlayTime,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {merchantOpen,merchantWeapon,shopCap,progress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();
