@@ -21,7 +21,7 @@ const CombatAudio=(()=>{
   };
   let bus,mapBus,noise,master,context,quiet=false,mapPlayback=false;
   const clipLUFS={
-    "reflect-1":-20.4, "reflect-2":-16.2, "reflect-3":-16.6, "fc1-volley":-13.0, "air-wing-flyby":-18.3, "step-sand-1":-41.7, "step-sand-2":-44.0, "step-sand-3":-41.8, "step-snow-1":-35.6, "step-snow-2":-38.0, "step-snow-3":-36.9, "step-metal-1":-32.5, "step-metal-2":-32.9, "step-metal-3":-31.3, "step-grass-1":-40.4, "step-grass-2":-37.9, "step-grass-3":-40.7, "step-stone-1":-36.8, "step-stone-2":-34.9, "step-stone-3":-37.0, "step-gravel-1":-33.6, "step-gravel-2":-35.2, "step-gravel-3":-36.4,
+    "reflect-1":-20.4, "reflect-2":-16.2, "reflect-3":-16.6, "fc1-volley":-13.0, "air-wing-flyby":-18.3,
     "aat-cannon":-18.4, "air-wing-pass":-33.7, "arc-eaw":-16.6, "arc":-15.4,
     "bacta-use":-18.4, "battle-blaster":-18.4, "blast-eaw":-20.4, "blast":-15.3,
     "boba-pain25":-14.5, "boba-pain50":-15.9, "boba-pain75":-12.6, "boba-rocket-impact":-14.1,
@@ -162,7 +162,7 @@ const CombatAudio=(()=>{
   const lastReaction=[];
   function reactionTake(pilot){
     const previous=lastReaction[pilot];
-    const take=id==="deflect"?((previous??-1)+1)%samples.length:previous===undefined?Math.floor(Math.random()*3):(previous+1+Math.floor(Math.random()*2))%3;
+    const take=previous===undefined?Math.floor(Math.random()*3):(previous+1+Math.floor(Math.random()*2))%3;
     lastReaction[pilot]=take;return take;
   }
   function hurtVoice(audio,pilot,take){
@@ -287,31 +287,15 @@ const CombatAudio=(()=>{
     maulIgnition:[["maul-ignition"],-22,2]
   };
   const battleTake={};
-  const surfaces=["sand","snow","grass","gravel","stone","metal","stone","grass","metal","gravel","metal","sand","snow","stone"];
-  let stepRun,stepPhase=-1,lastStep=-Infinity;
-  function footsteps(audio,run,playing){
-    if(!playing||!audio||quiet||!run.walking||run.downed){stepPhase=-1;return}
-    const phase=Math.floor((run.walkCycle||0)*2);
-    if(stepRun!==run||stepPhase<0){stepRun=run;stepPhase=phase;return}
-    if(stepPhase===phase)return;
-    stepPhase=phase;
-    if(audio.currentTime-lastStep<.21||run.enemies.some(e=>e.hp>0&&(e.x-run.x)**2+(e.y-run.y)**2<160**2))return;
-    lastStep=audio.currentTime;
-    play(audio,"step-"+surfaces[run.world],run);
-  }
   function play(audio,id,run){
     if(!audio)return;
     context=audio;
-    const isMap=mapEvents.has(id)||id.startsWith("step-")||id.startsWith("enemy-");
+    const isMap=mapEvents.has(id)||id.startsWith("enemy-");
     if(quiet&&isMap)return;
     mapPlayback=isMap;
     try{playEvent(audio,id,run)}finally{mapPlayback=false}
   }
   function playEvent(audio,id,run){
-    if(id.startsWith("step-")){
-      const take=((battleTake[id]??Math.floor(Math.random()*3))+1)%3;
-      battleTake[id]=take;fire(id+"-"+(take+1),-37);return;
-    }
     if(["elite","meter"].includes(id))return;
     if(id==="navigation"||readyClips[id]){
       for(const name of Object.values(readyClips).flat())for(const el of clips[name]||[])if(!el.paused)el.pause();
@@ -385,7 +369,7 @@ const CombatAudio=(()=>{
       if(now-(last.enemyHit??-5)<2)return;
       const kind=id.slice(6),count=enemyTakes[kind],previous=lastEnemyTake[kind];
       if(!count)return;
-      const take=id==="deflect"?((previous??-1)+1)%samples.length:previous===undefined?Math.floor(Math.random()*count):(previous+1+Math.floor(Math.random()*(count-1)))%count;
+      const take=previous===undefined?Math.floor(Math.random()*count):(previous+1+Math.floor(Math.random()*(count-1)))%count;
       lastEnemyTake[kind]=take;last.enemyHit=now;
       const fallback=()=>synthesize(audio,"hit",run,0,0);
       if(!fire(id+"-"+(take+1),-29,.95+Math.random()*.1,fallback))fallback();
@@ -472,7 +456,7 @@ const CombatAudio=(()=>{
     if(id==="blast"||id==="break")voice(audio,"sine",125,33,.31,.17,1200);
     if(id==="evolve"||id==="echo"||id==="revive")voice(audio,"sine",480,980,.28,.053,1900,.12);
   }
-  return {play,footsteps,output,setQuiet,loadLightning,syncLightning};
+  return {play,output,setQuiet,loadLightning,syncLightning};
 })();
 const CombatArt=(()=>{
  const tints={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",throw:"#5dff98",twins:"#b8f4ff",handBlades:"#a65cff",rotors:"#6dff9c",staff:"#ff2e4c",rockets:"#ff8a2a",disc:"#8fdcff",booma:"#5f8fff",darts:"#4fd2ff",flechettes:"#ffbb52",plasmaDarts:"#9c86ff",echo:"#6cc2ff",choke:"#ff1f3d"};

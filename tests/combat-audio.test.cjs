@@ -68,10 +68,22 @@ test("deflections rotate, Kyle fires once per volley, and Air Wing alternates by
   const flybys=heard.filter(s=>s.startsWith("air-wing-"));
   assert.ok(passes>=2);assert.equal(flybys.length,passes);
   assert.ok(flybys.every((s,i)=>i===0||s!==flybys[i-1]));
-  kyle.walking=true;kyle.enemies=[];kyle.walkCycle=.1;api.footsteps(audio,kyle,true);
-  kyle.walkCycle=.55;api.footsteps(audio,kyle,true);
-  assert.match(heard.at(-1),/^step-sand-/);
-  const count=heard.length;kyle.enemies=[{x:kyle.x,y:kyle.y,hp:1}];
-  audio.currentTime++;kyle.walkCycle=.1;api.footsteps(audio,kyle,true);
-  assert.equal(heard.length,count);
+
+});
+
+test("taking damage plays a hurt reaction for each operative without interrupting the run",()=>{
+  const heard=[];
+  class Audio{
+    constructor(src){this.src=src;this.paused=true}
+    pause(){}
+    play(){heard.push(this.src);return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  for(let pilot=0;pilot<20;pilot++){
+    const run=new Survivor(pilot,0);
+    run.hurt(4);
+    const before=heard.length;
+    for(const event of run.events)api.play({currentTime:1+pilot*3},event,run);
+    assert.ok(heard.length>before);
+  }
 });

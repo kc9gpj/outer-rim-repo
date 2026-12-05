@@ -116,6 +116,7 @@ function headJarJar(g,B){
 const HEAD=[headMace,headLuke,headYoda,headTrooper,headAhsoka,headLeia,headChewie,headPlo,headVader,headKit,headSidious,headGrievous,headAnakin,headMaul,headHan,headKenobi,headKyle,headJarJar,headTrooper,headMara];
 function cape(g,B,fl){const S=B.sw,[l,d]=B.rb;F(g,l,[-S+1,-10,S-2,-10,S-1,12,1,14.4,-S-1+fl,14.6,-S-2+fl*.6,3]);D(g,d,[-S+1,-10,-.4,-10,-1,14.4,-S-1+fl,14.6,-S-2+fl*.6,3])}
 const stanceShare=.56;
+function gaitWeight(m){return m.walkWeight??(m.walking?1:0)}
 function step(c){const p=c-Math.floor(c);if(p<stanceShare)return[1-2*p/stanceShare,0];const u=(p-stanceShare)/(1-stanceShare);return[u*u*(6-4*u)-1,Math.sin(Math.PI*u)]}
 function leg(g,B,sd,reach,lift,b){const lw=B.lw||1,hx=sd*2.2*duelistStance,hy=2+b,fx=sd*2*duelistStance+reach,fy=15-lift,kx=(hx+fx)/2+1.4+lift*.3,ky=(hy+fy)/2-lift*.35,l=sd<0?B.lg[1]:B.lg[0],bl=sd<0?B.bt[1]:B.bt[0];limb(g,l,B.lg[1],hx,hy,kx,ky,1.7*lw,1.3*lw);limb(g,l,B.lg[1],kx,ky,fx,fy-1.5,1.3*lw,1.05*lw);F(g,bl,[fx-1.4*lw,fy-4,fx+1.3*lw,fy-4,fx+1.5*lw,fy-1.2,fx+3.6*lw,fy-.2,fx+3.4*lw,fy+1,fx-1.8,fy+1]);D(g,B.bt[1],[fx-1.8,fy+.2,fx+3.4*lw,fy+.2,fx+3.4*lw,fy+1,fx-1.8,fy+1])}
 function skirt(g,B,a){const[c0,c1]=B.cl,[r0,r1]=B.rb||B.cl,L=B.sl;if(B.sk1===1){F(g,c0,[-3.4,0,3.4,0,5+a,L,.6,L-1,-5+a*.4,L]);D(g,c1,[-3.4,0,0,0,.6,L-1,-5+a*.4,L])}if(B.sk1===2){F(g,c0,[-3,-1,3,-1,6.4+a,15.4,-6.4+a*.4,15.4]);D(g,c1,[-3,-1,-.4,-1,-1+a*.6,15.4,-6.4+a*.4,15.4]);D(g,"#d6d2c6",[-6.2+a*.4,14.4,6.2+a,14.4,6.4+a,15.4,-6.4+a*.4,15.4])}if(B.sk1===3){F(g,r0,[-4,-1,4,-1,6.4+a,L,-6.4+a*.3,L]);D(g,r1,[-4,-1,-.6,-1,-.2+a*.5,L,-6.4+a*.3,L])}}
@@ -136,7 +137,7 @@ function backArm(g,B,id,armed,sw){const S=B.sw,lw=B.lw||1,sx=-S+1.6,sy=-8.6;let 
 function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&id===17){oct(g,"#5e86ee",hx,hy-2,2.5,1);oct(g,"#c2ecff",hx+.5,hy-3,1,0)}if(armed&&!gun&&id!==10&&id!==17)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2);if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
 function bobaFett(g,x,y,s,m,reduce,jango=false,armed=true){
     const metal=jango?"#c0cbd3":"#748d62",trim=jango?"#386caa":"#984c45";
-    const walk=m.walking&&!reduce,c=m.walkCycle||0,t=c*TAU,stride=walk?Math.sin(t)*3:0,bob=walk?-(Math.cos(t)**2):0;
+    const walk=reduce?0:gaitWeight(m),c=m.walkCycle||0,t=c*TAU,stride=walk*Math.sin(t)*3,bob=-walk*Math.cos(t)**2;
     g.save();g.translate(x,y);g.scale(m.walkLeft?-s:s,s);
     const poly=(color,pts)=>Art.poly(g,color,pts);
     g.fillStyle="#121a2780";g.beginPath();g.ellipse(0,14,10,3,0,0,7);g.fill();
@@ -151,7 +152,7 @@ function bobaFett(g,x,y,s,m,reduce,jango=false,armed=true){
     poly("#546578",[-11,-11,-9,-17,-7,-12,-5,-12,-5,3,-11,3]);
     g.translate(0,-bob);
     for(const side of [-1,1]){
-      const [reach,raise]=walk?step(c+stanceShare/2+(side<0?.5:0)):[0,0],foot=side*4+reach*5,lift=raise*2.6;
+      const [reach,raise]=walk?step(c+stanceShare/2+(side<0?.5:0)):[0,0],foot=side*4+reach*5*walk*(1-.55*Math.abs(Math.sin(m.facing||0))),lift=raise*2.6*walk;
       poly("#373f4d",[side*5,bob,side,1+bob,foot-2,13-lift,foot+3,13-lift]);
       g.fillStyle=metal;g.fillRect(foot*.5+side*2-2,6+bob-lift*.4,4,4);g.fillStyle="#1e2833";g.fillRect(foot-2,11-lift,6,3);
     }
@@ -198,14 +199,14 @@ function bobaFett(g,x,y,s,m,reduce,jango=false,armed=true){
   }
 function hero(g,id,x,y,s=1,armed=true,motion=null,reduce=false,reach=5){
 if(id===7||id===18){bobaFett(g,x,y,s,motion||{},reduce,id===18,armed);return}
-const B=H[id],m=motion||{},walk=!!m.walking,c=m.walkCycle||0,t=c*TAU,sw=walk?Math.sin(t):0,vert=Math.abs(Math.sin(m.facing||0)),an=walk&&!reduce,bob=an?-1.1*Math.cos(t)**2:0,b=bob/B.h,wave=an?sw*.07:0;
-const span=walk?reach*(1-vert*.55):0,raise=walk?2.6*(1+vert*.6):0,[nx,nl]=step(c+stanceShare/2),[fx,fl]=step(c+stanceShare/2+.5);
+const B=H[id],m=motion||{},walk=gaitWeight(m),c=m.walkCycle||0,t=c*TAU,sw=walk*Math.sin(t),vert=Math.abs(Math.sin(m.facing||0)),an=walk&&!reduce,bob=an?-.85*walk*Math.cos(t)**2:0,b=bob/B.h,wave=an?sw*.07:0;
+const span=walk*reach*(1-vert*.65),raise=walk*(B.sk1?1.9:2.3)*(1+vert*.25),[nx,nl]=step(c+stanceShare/2),[fx,fl]=step(c+stanceShare/2+.5);
 g.save();g.translate(x,y);g.scale(s,s);g.lineJoin="round";if(m.walkLeft)g.scale(-1,1);
 g.save();g.translate(0,15);g.scale(B.w,B.h);g.translate(0,-15);
-g.translate(0,b);if(B.cape)cape(g,B,an?Math.sin(t*2)*.8-1.6:0);backArm(g,B,id,armed,sw);
+g.translate(0,b);if(B.cape)cape(g,B,an?walk*(Math.sin(t*2)*.8-1.6):0);backArm(g,B,id,armed,sw);
 g.translate(0,-b);
 leg(g,B,-1,fx*span,fl*raise,b);leg(g,B,1,nx*span,nl*raise,b);
-g.translate(0,b);if(B.sk1)skirt(g,B,walk?nx*1.4:0);torso(g,B,id);g.restore();
+g.translate(0,b);if(B.sk1)skirt(g,B,walk*nx);torso(g,B,id);g.restore();
 g.save();g.translate(0,15-25*B.h+bob+10);HEAD[id](g,B);g.restore();
 g.save();g.translate(0,15);g.scale(B.w,B.h);g.translate(0,b-15);frontArm(g,B,id,armed,sw,wave);g.restore();
 g.restore();
@@ -234,7 +235,7 @@ function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false){
   const [widthScale,heightScale,feet]=operativeFrames[id===18?7:id===19?1:id];
   g.save();g.translate(x,y);g.scale(s*widthScale,s*heightScale);
   const toeOffset=id===7||id===18?1:(3.4*(H[id].lw||1)-1.8)/2,B=H[id];
-  const pace=Galaxy.strideLength(id),reach=Math.max(3.5,Math.min(7.5,stanceShare*pace/(2*s*widthScale*B.w),9*heightScale*B.h/(widthScale*B.w)));
+  const pace=Galaxy.strideLength(id),reach=.75*Math.max(3.5,Math.min(7.5,stanceShare*pace/(2*s*widthScale*B.w),9*heightScale*B.h/(widthScale*B.w)));
   hero(g,id,motion?.walkLeft?toeOffset:-toeOffset,-feet,1,armed,motion,reduce,reach);g.restore();
 }
 function spritePortrait(c,id){

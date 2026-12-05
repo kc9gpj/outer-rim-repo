@@ -1272,7 +1272,6 @@ function updateMissionAudio(){
   const playing=sound&&!document.hidden&&run.mode==="play"&&!showingChest()&&!Coop.blocked();
   const lightningLevel=playing?Math.max(lightningVolume(run.fx),run.wingmate?lightningVolume(run.wingmate.fx):0):0;
   CombatAudio.syncLightning(audio,lightningLevel);
-  CombatAudio.footsteps(audio,run,playing);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
 let lastDraftAt=-Infinity;

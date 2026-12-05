@@ -270,7 +270,7 @@ const Coop=(()=>{
     lastFrame=now;
     const state={reward:rewards()};
     for(const k of ["survivor","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
-    for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","canRedraw","pilot","x","y","facing","walkLeft","walkCycle","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
+    for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","canRedraw","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     for(const k of ["shots","fields","fx"])state[k]=run[k].concat(mate[k]);
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
@@ -283,7 +283,7 @@ const Coop=(()=>{
     state.chestReveals=mate.chestReveals||[];
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
     state.partnerReward=mate.downed?visibleReward(run):null;
-    state.partner={downed:!!run.downed,x:run.x,y:run.y,pilot:run.pilot,hp:run.hp,maxHp:run.maxHp,walkCycle:run.walkCycle,walkLeft:run.walkLeft,walking:run.walking,facing:run.facing};
+    state.partner={downed:!!run.downed,x:run.x,y:run.y,pilot:run.pilot,hp:run.hp,maxHp:run.maxHp,walkCycle:run.walkCycle,walkWeight:run.walkWeight,walkLeft:run.walkLeft,walking:run.walking,facing:run.facing};
     const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state,relativeMotion),events:[...networkEvents]};
     if(compressFrames){
       const text=JSON.stringify(frame),job=CoopSync.pack(text,binaryFrames).catch(()=>text);
@@ -398,10 +398,14 @@ const Coop=(()=>{
       const dx=x/Math.max(1,mag)*speed*dt,dy=y/Math.max(1,mag)*speed*dt;
       if(dt>0)motionHistory.push({start:now-dt*1000,end:now,dx,dy});
       if(motionHistory.length>120)motionHistory.shift();
+      const oldX=run.x,oldY=run.y;
       run.x+=dx+correctionX*adjust;run.y+=dy+correctionY*adjust;
       correctionX*=1-adjust;correctionY*=1-adjust;
       run.resolveTerrain(run,10);
-      if(mag){run.walkCycle=((run.walkCycle||0)+Math.hypot(dx,dy)/Galaxy.strideLength(run.pilot))%1;run.facing=Math.atan2(y,x);run.walking=true;if(Math.abs(x)>.08)run.walkLeft=x<0}
+      const travelled=mag?Math.min(Math.hypot(dx,dy),Math.max(0,((run.x-oldX)*x+(run.y-oldY)*y)/mag)):0;
+      run.walking=travelled>.02;
+      Galaxy.advanceGait(run,dt,travelled,Galaxy.strideLength(run.pilot));
+      if(mag){run.facing=Math.atan2(y,x);if(run.walking&&Math.abs(x)>.08)run.walkLeft=x<0}
     }
     const key=x+","+y;
     if(key!==lastInput||now-inputAt>350){send({type:"move",mission,x,y,at:Math.round(now),w:Math.round(run.halfW*2),h:Math.round(run.halfH*2)});lastInput=key;inputAt=now}

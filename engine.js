@@ -38,6 +38,12 @@ const Galaxy = (() => {
     ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","seeker droid","temple sentinel"]],
     ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]]);
   const strideLength=id=>id===2?48:id===6||id===8?83:70;
+  function advanceGait(actor,dt,distance,stride){
+    const weight=actor.walkWeight||0;
+    actor.walkWeight=actor.walking?Math.min(1,weight+dt*12):Math.max(0,weight-dt*9);
+    if(actor.walking)actor.walkCycle=((actor.walkCycle||0)+distance/stride)%1;
+    else if(!actor.walkWeight)actor.walkCycle=0;
+  }
   const relicNames=["Field manual","Quartermaster cipher","Galactic atlas","Force chronometer","Jedi star chart","Signal amplifier","Merchant transponder","Kyber signet","Forbidden archive","Imperial testament","Memory prism"];
   const sectorTheme=id=>[2,5,4,5,3,1,6][id-7]??id;
   const enemyVoices=[
@@ -461,7 +467,7 @@ const Galaxy = (() => {
       ally.x+=dx;ally.y+=dy;
       const travel=Math.hypot(dx,dy);
       ally.walking=travel>dt*8;
-      ally.walkCycle=((ally.walkCycle||0)+travel/52)%1;
+      advanceGait(ally,dt,travel,52);
       if(ally.walking&&!(ally.attackUntil>this.t)){
         ally.facing=Math.atan2(dy,dx);ally.walkLeft=dx<0;
       }
@@ -2080,10 +2086,8 @@ const Galaxy = (() => {
       if(this.walking&&patch&&this.world===0&&!this.crossedDune){
         this.crossedDune=true;this.events.add("quote:sand");
       }
-      if(this.walking){
-        this.walkCycle=((this.walkCycle||0)+travelled/strideLength(this.pilot))%1;
-        if(Math.abs(mx)>.08)this.walkLeft=mx<0;
-      }else this.walkCycle=0;
+      advanceGait(this,dt,travelled,strideLength(this.pilot));
+      if(this.walking&&Math.abs(mx)>.08)this.walkLeft=mx<0;
     }
     step(dt,mx=0,my=0,clockOverflow=0){
       if(this.mode!=="play")return;
@@ -2250,7 +2254,7 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {strideLength,relicNames,sectorTheme,rareSupplies,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,dividedBladeDamage,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,stationSpacing,stationDeck,stationBridge,cellSize,gear,ranks,Run,duration,phases,sectorPhases};
+  return {strideLength,advanceGait,relicNames,sectorTheme,rareSupplies,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,dividedBladeDamage,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,stationSpacing,stationDeck,stationBridge,cellSize,gear,ranks,Run,duration,phases,sectorPhases};
 })();
 const survivorRules=typeof module!=="undefined"?require("./survivor.js")(Galaxy,require("./survivor-data.js")):createSurvivorRules(Galaxy,SurvivorData);
 Object.assign(Galaxy,survivorRules);
