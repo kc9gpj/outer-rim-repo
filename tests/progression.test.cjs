@@ -1316,7 +1316,7 @@ test("Death Star cipher pickups survive a checkpoint and unlock Mara after her d
 
 test("Kyle counts Imperial trooper species independently of the wave template",()=>{
   const run=new (require("../engine.js").Survivor)(16,5);
-  for(const species of ["womp rat","snowtrooper","stormtrooper","scout trooper"])
+  for(const species of ["womp rat","snowtrooper","stormtrooper","scout trooper","clone trooper","snowtrooper recruit","Jawa"])
     run.rewardKill({refID:"SKELETON",species,x:0,y:0,gemXP:0});
   assert.equal(run.trooperKills,3);
 });

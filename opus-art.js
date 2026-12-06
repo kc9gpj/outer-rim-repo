@@ -519,16 +519,44 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp";
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=motion2";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105];
-function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false){
+const operativeMotion=typeof Image==="function"?new Image():null;
+const enemyMotion=typeof Image==="function"?new Image():null;
+if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp";
+if(enemyMotion)enemyMotion.src="media/field-sprites/enemy-motion.webp";
+const motionRows={2:0,6:1,7:2,8:3,9:4,10:5,11:6,18:7,19:8};
+const lastPose=new WeakMap();
+function accentPose(id,actor,time,identity){
+  let pose=lastPose.get(identity);
+  if(!pose||pose.id!==id||time<pose.time){
+    pose={id,left:!!actor.walkLeft,walking:!!actor.walking,turn:-Infinity,stop:-Infinity,time};
+    lastPose.set(identity,pose);
+  }
+  if(pose.left!==!!actor.walkLeft)pose.turn=time;
+  if(pose.walking&&!actor.walking)pose.stop=time;
+  pose.left=!!actor.walkLeft;pose.walking=!!actor.walking;pose.time=time;
+  const turned=time-pose.turn,stopped=time-pose.stop;
+  switch(id){
+    case 7:case 18:return turned<.09;
+    case 8:return stopped<.22||(!pose.walking&&time%3.8<1.3);
+    case 9:return turned<.16;
+    case 10:return time%4.3>3.99&&time%4.3<4.14;
+    case 11:return stopped>.06&&stopped<.19;
+    case 19:return turned<.14||stopped<.18;
+    default:return false;
+  }
+}
+function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false,time=motion?.t,identity=motion){
   if(operativeAtlas?.naturalWidth===720){
     const cycle=motion?.walkCycle||0;
     const frame=!reduce&&motion&&gaitWeight(motion)>.06?1+Math.floor((cycle-Math.floor(cycle))*4):0;
     const scale=s*operativeScale[id];
     g.save();g.translate(x,y);g.scale(motion?.walkLeft?-scale:scale,scale);
     g.imageSmoothingEnabled=false;
-    g.drawImage(operativeAtlas,(frame+(armed?0:5))*72,id*72,72,72,-31,-68,72,72);g.restore();return;
+    const animate=!reduce&&motion&&Number.isFinite(time)&&motionRows[id]!==undefined&&operativeMotion?.naturalWidth===720;
+    const row=animate?motionRows[id]*2+Number(accentPose(id,motion,time,identity)):id;
+    g.drawImage(animate?operativeMotion:operativeAtlas,(frame+(armed?0:5))*72,row*72,72,72,-31,-68,72,72);g.restore();return;
   }
   const [widthScale,heightScale,feet]=operativeFrames[id];
   g.save();g.translate(x,y);g.scale(s*widthScale,s*heightScale);
@@ -768,7 +796,7 @@ function useSector(w){
   if(typeof Image!=="function")return;
   sectorSheet=new Image();
   sectorSheet.onload=()=>{if(cachedSector===w){bodyFrames.clear();troopSheets.clear()}};
-  sectorSheet.src="media/field-sprites/sector-"+w+".webp";
+  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v=motion2";
 }
 function sectorSprite(w,role,boss,mini,variant){
   if(boss)return w<7?15:6;
@@ -795,19 +823,34 @@ function pitDroid(g,p){
   g.fillStyle="#322f30";g.fillRect(4,-11,4,3);g.fillStyle="#cfd2ad";g.fillRect(6,-11,1,1);
   bone(g,"#ad865f","#55483e",0,-5,-3-step,-2,-1-step,1,1.2,.9,.7);
 }
-function treadwell(g,p,ice=false){
-  const panel=ice?"#8599a5":"#ac9069",edge=ice?"#bdd0d5":"#d2b38c";
-  F(g,"#383c3d",[-8,3,-6,1,7,1,9,4,7,7,-6,7,-8,5]);
-  for(let i=0;i<5;i++){g.fillStyle="#757571";g.fillRect(-6+i*3+(Math.sin(p)>.1?1:0),5,1,1)}
-  F(g,panel,[-8,2,-6,-2,4,-3,8,0,7,3,-6,4]);
-  g.fillStyle=edge;g.fillRect(-5,-2,7,1);g.fillRect(0,-9,2,7);
-  F(g,panel,[-3,-10,-2,-12,5,-12,7,-10,5,-8,-2,-8]);
-  g.fillStyle="#232f34";g.fillRect(0,-11,2,2);g.fillRect(4,-11,2,2);
+function jawa(g,p){
+  const step=Math.sin(p)*1.8;
   for(const side of [-1,1]){
-    const tip=side*(7+Math.sin(p));
-    bone(g,panel,"#4d5050",side*3,-1,side*6,-3,tip,-6,1,.8,.6);
-    g.fillStyle=edge;g.fillRect(tip-1,-7,2,1);
+    limb(g,"#513a2e","#342722",side*2,3,side*(2+step),8,1.7,1.5);
   }
+  F(g,"#8f5437",[-4,-9,3,-9,5,-4,7+step*.3,5,3,6,0,5,-5,7,-7,5,-5,-3]);
+  D(g,"#673f30",[-4,-6,-1,-4,-3,5,-6,6]);
+  D(g,"#ae7450",[-2,-6,0,-4,-1,4,-3,5]);
+  F(g,"#9f6441",[-7,-9,-5,-14,-2,-17,3,-16,6,-12,5,-8,1,-6,-4,-7]);
+  D(g,"#282121",[-3,-12,1,-14,5,-13,4,-9,0,-8,-3,-9]);
+  g.fillStyle="#ffca60";g.fillRect(-1,-12,1.4,1.2);g.fillRect(2,-12,1.4,1.2);
+  D(g,"#48312b",[-4,-7,-2,-8,4,-1,3,1]);
+  g.fillStyle="#c19660";g.fillRect(-1,-5,2,1.5);
+  F(g,"#79462f",[-4,-6,-2,-5,2,-2,1,0,-4,-2]);
+  pistol(g,4,-2);
+}
+function cloneTrooper(g,p){
+  const step=Math.sin(p)*2.4;
+  for(const side of [-1,1]){
+    bone(g,side<0?"#a1acb4":"#dce2e4","#707e87",side*2,0,side*2+step*side,4,side*2+step*side,8,1.9,1.5,1.2);
+  }
+  F(g,"#b7c4ca",[-5,-12,4,-11,4,-4,3,1,-4,1,-5,-5]);
+  D(g,"#eff1ec",[-4,-11,3,-11,4,-8,1,-6,-3,-7]);
+  D(g,"#35424a",[-4,-3,4,-3,4,-1,-4,-1]);
+  F(g,"#e2e7e6",[-4,-12,-5,-16,-3,-20,-1,-21,0,-23,1,-21,4,-20,6,-16,5,-12,2,-10,-1,-12]);
+  D(g,"#929fa6",[-4,-16,-2,-19,-2,-13,0,-11,-3,-12]);
+  D(g,"#1d2933",[-2,-17,5,-17,5,-16,2,-15,2,-12,0,-13,0,-15,-2,-16]);
+  rifle(g,5,-4);limb(g,"#d7dfe0","#7c8991",-3,-9,2,-4,1.8,1.3);
 }
 function veermok(g,p){
   const roll=Math.sin(p)*2;
@@ -826,7 +869,9 @@ function fieldTroop(g,world,form,p){
   }
   if(world===13&&form===5){darkDuelist(g,p,true);return}
   if(world===0&&form===0){pitDroid(g,p);return}
-  if(world===0&&form===3||world===1&&form===0){treadwell(g,p,world===1);return}
+  if(world===0&&form===3){jawa(g,p);return}
+  if(world===1&&form===0){snow(g,p,"#a1b3bf");return}
+  if(world===10&&form%3===0){cloneTrooper(g,p);return}
   if(form===3&&world===6){veermok(g,p);return}
   const lineups=[[rat,tusken,scav,rat,tusken,crawler],[snow,snow,probe,wampa,snow,atat],
     [scout,seeker,speeder,boarWolf,scout,atst],[geo,b1,droideka,geo,b1,acklay],
@@ -834,7 +879,7 @@ function fieldTroop(g,world,form,p){
     [gungan,b1,droideka,veermok,b1,aat]];
   g.save();
   if(form===4)g.scale(1.13,1.06);
-  lineups[Galaxy.sectorTheme(world)][form](g,p,accent);
+  lineups[Galaxy.sectorTheme(world)][form](g,p,world===0&&form===4?"#a48d77":accent);
   if(form===4){F(g,accent,[-6,-11,1,-12,3,-9,-4,-7]);D(g,"#342e32",[-5,-9,1,-10,-1,-8])}
   g.restore();
 }
@@ -856,7 +901,7 @@ function vehicleRow(w,role,boss,mini,variant){
   }
   return -1;
 }
-function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,boss,mini,variant)){
+function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,boss,mini,variant),accent=-1){
   useSector(w);
   const poses=16,frame=Math.floor(((phase%TAU+TAU)%TAU)*poses/TAU);
   const duelist=w===5&&(mini===1||mini===4);
@@ -864,13 +909,16 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   const slot=sectorSprite(w,role,boss,mini,variant);
   const pixelBody=sectorSheet?.naturalWidth===640&&row<0;
   const pose=pixelBody?Math.floor(frame/4):frame;
-  const key=[row,slot,variant,pose,Number(flash)].join("/");
+  const key=[row,slot,variant,pose,Number(flash),accent].join("/");
   if(bodyFrames.has(key))return bodyFrames.get(key);
   const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
   const ctx=canvas.getContext("2d");
   ctx.setTransform(2,0,0,2,80,80);ctx.lineJoin="round";
   if(variant==="vader"||variant==="mara"){
     operative(ctx,variant==="vader"?8:19,0,8,variant==="vader"?.9:.73,true);
+  }else if(accent>=0){
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(enemyMotion,(row>=0?Math.floor(frame/2):Math.floor(frame/4))*160,accent*128,160,128,-40,-40,80,64);
   }else if(row>=0&&vehicleAtlas?.naturalWidth){
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(vehicleAtlas,Math.floor(frame/2)*160,row*128,160,128,-40,-40,80,64);
@@ -892,15 +940,17 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   }
   bodyFrames.set(key,canvas);return canvas;
 }
-const softHitFlash=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const motionPreference=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let softHitFlash=motionPreference?.matches;
+motionPreference?.addEventListener?.("change",event=>{softHitFlash=event.matches;troopSheets.clear();bodyFrames.clear()});
 const enemyArtScale=1.6;
 function enemyScale(e){return enemyArtScale*(e.aat?1.68:e.fambaa?1.3:e.walker==="atat"?2.35:e.walker==="atst"?1.65:e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):e.rank===2?2.1*e.r/28:e.rank===1?1.45:1)}
-function enemy(g,w,e,time){
+function enemy(g,w,e,time,target){
 if(e.mara||e.vader){
   const clock=e.frozen>time?e.frozenAt??0:time;
   const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;
   g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(3)";
-  operative(g,e.vader?8:19,e.x,e.y+(e.vader?18:0),e.vader?1.48:1.15,true,{walking:!e.strikeAt,walkCycle:cycle,walkLeft:e.facingLeft});
+  operative(g,e.vader?8:19,e.x,e.y+(e.vader?18:0),e.vader?1.48:1.15,true,{walking:!e.strikeAt,walkCycle:cycle,walkLeft:e.facingLeft},softHitFlash,clock,e);
   g.restore();return;
 }
 const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
@@ -908,28 +958,40 @@ const variant=e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.b
 const row=vehicleRow(w,role,r===2,e.mini,variant);
 const vehicleTime=e.frozen>time?Math.round((e.frozenAt??0)*100)/100:time;
 const p=row>=0&&Number.isFinite(vehicleTime)?Math.round(e.phase||0)+vehicleTime*(row===2?5:row<2?10:7):(e.phase||0)+(Number.isFinite(vehicleTime)?vehicleTime*6:e.x*.035);
+let accent=-1;
+if(!softHitFlash&&enemyMotion?.naturalWidth===1280&&Number.isFinite(time)&&!(e.frozen>time)){
+  if(row===3)accent=3;
+  else if(target&&w===0&&variant===1&&!e.harmless){
+    const reach=(e.bodyR||e.r)+(target.playerRadius||8)+Math.max(8,(e.speed||0)*.25);
+    if((target.x-e.x)**2+(target.y-e.y)**2<reach*reach)accent=0;
+  }else if(target&&w===1&&variant===2){
+    const dx=(target.x-e.x)*f;
+    if(Math.abs(dx)>8)accent=dx<0?1:2;
+  }
+}
 const groundY=e.y-8*sc*(1-1/enemyArtScale);
 if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   useSector(w);
   const flash=e.hit>0;
-  const key=(Number.isInteger(e.form)?8+e.form:e.specialist?3:role)*2+Number(flash);
+  const key=((Number.isInteger(e.form)?8+e.form:e.specialist?3:role)*2+Number(flash))*5+accent+1;
+  const poses=accent<0?16:row===3?8:4;
   let sheet=troopSheets.get(key);
   if(!sheet){
-    const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=512;
+    const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=poses*32;
     sheet={canvas,ctx:canvas.getContext("2d"),ready:new Set()};troopSheets.set(key,sheet);
   }
-  const pose=Math.floor(((p%TAU+TAU)%TAU)*16/TAU)+(f<0?16:0);
+  const pose=Math.floor(((p%TAU+TAU)%TAU)*poses/TAU)+(f<0?poses:0);
   const x=pose%8*160,y=Math.floor(pose/8)*128;
   if(!sheet.ready.has(pose)){
     const c=sheet.ctx;c.save();c.imageSmoothingEnabled=false;c.translate(x+80,y+80);c.scale(f*2,2);
     c.fillStyle="#06090e77";c.beginPath();c.ellipse(0,8,11,3.6,0,0,TAU);c.fill();
-    c.drawImage(enemyBody(w,role,false,p,flash,undefined,variant,row),-40,-40,80,64);c.restore();sheet.ready.add(pose);
+    c.drawImage(enemyBody(w,role,false,p,flash,undefined,variant,row,accent),-40,-40,80,64);c.restore();sheet.ready.add(pose);
   }
   g.drawImage(sheet.canvas,x,y,160,128,e.x-40*sc,groundY-40*sc,80*sc,64*sc);return;
 }
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
-g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0,e.mini,variant,row),-40,-40,80,64);
+g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0,e.mini,variant,row,accent),-40,-40,80,64);
 if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&((w===0||w===4)&&role===0||w===1&&role===1)){
   D(g,"#e5c69d",[-6,-7,-3,-11,-4,-6,-1,-9,-2,-5]);
 }else if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&row!==1){

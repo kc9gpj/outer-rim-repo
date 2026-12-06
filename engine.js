@@ -33,7 +33,7 @@ const Galaxy = (() => {
   worlds.push(["Felucia","Spore Gardens","Ancient Felucian","ace978","404734",["spore pod","fungal stalk","jungle rancor"]],
     ["Ord Mantell","Salvage Fields","Scrap Warlord","d9a273","453d39",["salvage droid","mercenary","scrap walker"]],
     ["Dathomir","Burial Grounds","Nightbrother Elder","e6827a","4c3037",["burial guardian","nightbrother","undead Nightsister"]],
-    ["Kamino","Tipoca Platforms","Kaminoan Sentinel","88d4dc","344555",["training remote","security droid","aqua droid"]],
+    ["Kamino","Tipoca Platforms","Kaminoan Sentinel","88d4dc","344555",["clone trooper","security droid","aqua droid"]],
     ["Petranaki Arena","Geonosian Gauntlet","Arena Champion","eca16a","593d31",["picador","Geonosian guard","arena beast"]],
     ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","seeker droid","temple sentinel"]],
     ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]]);

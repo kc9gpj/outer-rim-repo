@@ -1,6 +1,6 @@
 (()=>{
   for(const [id,containerSelector,contentSelector] of [
-    ["unlocks",".unlock-space","#unlock-list"],["menu",".briefing",":scope > section"],["shop",".shop-scroll","#shop-content"],["modal","#modal",".dialog"],["lobby",".lobby-content","#lobby-rooms"],["lab","#lab","#lab-sheet"]
+    ["unlocks",".unlock-space","#unlock-list"],["menu",".briefing",":scope > section"],["shop",".shop-scroll","#shop-content"],["modal","#modal",".dialog"],["lobby",".lobby-content","#lobby-rooms"]
   ]){
     const screen=document.getElementById(id);
     let frame=0;

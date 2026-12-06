@@ -52,26 +52,28 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 </details>
 
-[Chest flyby GIF](media/chest-flyby.gif) · [Seismic charge clip with audio](media/seismic-drop.mp4)
+| Chest flyby GIF | [Seismic charge clip with audio](media/seismic-drop.mp4) |
+| --- | --- |
+| ![Chest flyby](media/chest-flyby.gif) | ![Seismic charge](media/seismic-drop.gif) |
 
 ## Enemies
 
 | Sector clip | Enemies |
 | --- | --- |
-| [Tatooine](media/guide/enemies-0.gif) | pit droid, salvage treadwell, sand creature, scavenger droid, dune tracker, Tusken raider |
-| [Hoth](media/guide/enemies-1.gif) | maintenance treadwell, Imperial walker, probe droid, blizzard scout, snowtrooper, wampa |
-| [Endor](media/guide/enemies-2.gif) | scout trooper, AT-ST, boar-wolf, speeder scout, seeker droid, forest patrol |
-| [Geonosis](media/guide/enemies-3.gif) | Geonosian drone, acklay, Geonosian warrior, B1 battle droid, droideka, hive sentry |
-| [Mustafar](media/guide/enemies-4.gif) | lava flea, lava behemoth, Mustafarian guard, sentry droid, mining droid, dark acolyte, Imperial Testament keeper |
-| [Death Star](media/guide/enemies-5.gif) | stormtrooper, dark trooper, repeater trooper, naval sentry, Royal Guard, mouse droid |
-| [Naboo](media/guide/enemies-6.gif) | Gungan warrior, veermok, AAT, droideka, OOM commander, B1 battle droid, Darth Maul |
-| [Felucia](media/guide/enemies-7.gif) | spore pod, jungle rancor, fungal stalk |
-| [Ord Mantell](media/guide/enemies-8.gif) | salvage droid, scrap walker, mercenary |
-| [Dathomir](media/guide/enemies-9.gif) | burial guardian, undead Nightsister, nightbrother, ossuary guardian |
-| [Kamino](media/guide/enemies-10.gif) | training remote, aqua droid, security droid, eclipse sentinel |
-| [Petranaki Arena](media/guide/enemies-11.gif) | picador, arena beast, Geonosian guard |
-| [Ilum](media/guide/enemies-12.gif) | crystal moth, temple sentinel, seeker droid |
-| [Mortis](media/guide/enemies-13.gif) | The Son |
+| **Tatooine**<br>![Tatooine enemies](media/guide/enemies-0.gif) | pit droid, Jawa, sand creature, scavenger droid, dune tracker, Tusken raider |
+| **Hoth**<br>![Hoth enemies](media/guide/enemies-1.gif) | snowtrooper recruit, Imperial walker, probe droid, blizzard scout, snowtrooper, wampa |
+| **Endor**<br>![Endor enemies](media/guide/enemies-2.gif) | scout trooper, AT-ST, boar-wolf, speeder scout, seeker droid, forest patrol |
+| **Geonosis**<br>![Geonosis enemies](media/guide/enemies-3.gif) | Geonosian drone, acklay, Geonosian warrior, B1 battle droid, droideka, hive sentry |
+| **Mustafar**<br>![Mustafar enemies](media/guide/enemies-4.gif) | lava flea, lava behemoth, Mustafarian guard, sentry droid, mining droid, dark acolyte, Imperial Testament keeper |
+| **Death Star**<br>![Death Star enemies](media/guide/enemies-5.gif) | stormtrooper, dark trooper, repeater trooper, naval sentry, Royal Guard, mouse droid |
+| **Naboo**<br>![Naboo enemies](media/guide/enemies-6.gif) | Gungan warrior, veermok, AAT, droideka, OOM commander, B1 battle droid, Darth Maul |
+| **Felucia**<br>![Felucia enemies](media/guide/enemies-7.gif) | spore pod, jungle rancor, fungal stalk |
+| **Ord Mantell**<br>![Ord Mantell enemies](media/guide/enemies-8.gif) | salvage droid, scrap walker, mercenary |
+| **Dathomir**<br>![Dathomir enemies](media/guide/enemies-9.gif) | burial guardian, undead Nightsister, nightbrother, ossuary guardian |
+| **Kamino**<br>![Kamino enemies](media/guide/enemies-10.gif) | clone trooper, aqua droid, security droid, eclipse sentinel |
+| **Petranaki Arena**<br>![Petranaki Arena enemies](media/guide/enemies-11.gif) | picador, arena beast, Geonosian guard |
+| **Ilum**<br>![Ilum enemies](media/guide/enemies-12.gif) | crystal moth, temple sentinel, seeker droid |
+| **Mortis**<br>![Mortis enemies](media/guide/enemies-13.gif) | The Son |
 
 The four Kyber Signet pickups each have a Sith sentinel. [Wave tables](survivor-data.js) · [Encounter rules](survivor.js)
 

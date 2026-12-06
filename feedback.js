@@ -34,7 +34,7 @@ const CombatAudio=(()=>{
     "enemy-acolyte-2":-19.4, "enemy-acolyte-3":-19.4, "enemy-acolyte-4":-20.4, "enemy-beast-1":-19.4,
     "enemy-beast-2":-19.4, "enemy-beast-3":-19.5, "enemy-droid-1":-19.4, "enemy-droid-2":-19.4,
     "enemy-droid-3":-19.4, "enemy-droid-4":-20.4, "enemy-galak-1":-18.7, "enemy-raider-1":-19.4,
-    "enemy-raider-2":-19.4, "enemy-seeker-1":-21.4, "enemy-trooper-1":-19.4, "enemy-trooper-2":-19.4,
+    "enemy-jawa-1":-13.5, "enemy-jawa-2":-12.7, "enemy-raider-2":-19.4, "enemy-seeker-1":-21.4, "enemy-trooper-1":-19.4, "enemy-trooper-2":-19.4,
     "enemy-trooper-3":-19.4, "enemy-trooper-4":-20.5, "enemy-wampa-1":-19.4, "enemy-wampa-2":-19.4,
     "enemy-wampa-3":-19.5, "enemy-wampa-4":-20.4, "enemy-womprat-1":-20.2, "enemy-womprat-2":-22.0,
     "enemybolt-eaw":-16.9, "evolve-eaw":-16.9, "evolve":-15.7, "fambaa-shield":-14.7,
@@ -227,7 +227,7 @@ const CombatAudio=(()=>{
     {clip:"hurt-anakin"}, {clip:"hurt-maul"}, {clip:"hurt-han"},
     {clip:"hurt-obi"}, {clip:["kyle-pain25","kyle-pain50","kyle-pain75"]}, {clip:"bossk-hurt"}, {clips:["boba-pain25","boba-pain50","boba-pain75"],rate:1}, {clip:"mara-hurt"}
   ];
-  const enemyTakes={galak:1,seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
+  const enemyTakes={jawa:2,galak:1,seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
   const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
   const synthDefaults=new Set(["enemyBolt","shatter"]);
   const unavailable=new Set();

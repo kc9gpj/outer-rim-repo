@@ -237,7 +237,7 @@ async function phoneLandscape(){
 
   }catch{}finally{phoneFullscreenPending=false;resize()}
 }
-function start(restored=null){if(!testing&&!restored)world=Campaign.playableSector(world,profile);phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;
+function start(restored=null){if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;
   if(!restored&&!testing){
     run.forceRecall=profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -736,7 +736,9 @@ function ground(g,W,H,ox,oy,s){
     else {const tint=["#78604a","#66808c","","#775242"][world]||"#"+worlds[world][3]+"55";Art.poly(g,tint,[x-9,y+2,x-5,y-4,x+3,y-6,x+8,y+1,x+5,y+3]);g.fillStyle="#121a2155";g.fillRect(x-9,y+3,17,2)}
   }
 }
-const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionPreference=window.matchMedia("(prefers-reduced-motion: reduce)");
+let reducedMotion=motionPreference.matches;
+motionPreference.addEventListener("change",event=>{reducedMotion=event.matches});
 const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
 const radar=$("minimap").getContext("2d");
@@ -852,7 +854,7 @@ function draw(){
     const lean=reducedMotion?0:Math.sin(Math.PI*Math.min(1,strike));
     g.save();g.translate(ally.x+Math.cos(ally.facing||0)*lean*5,ally.y);
     g.rotate((ally.walkLeft?-1:1)*lean*.15);
-    Art.operative(g,ally.pilot,0,0,1,!([4,11].includes(ally.pilot)&&strike>0),ally,reducedMotion);g.restore();
+    Art.operative(g,ally.pilot,0,0,1,!([4,11].includes(ally.pilot)&&strike>0),ally,reducedMotion,run.t);g.restore();
   }
   const camps=[run.rescue,run.secondRescue];
   for(const camp of camps)if(camp&&camp.state!=="rescued"){
@@ -960,7 +962,7 @@ function draw(){
         for(const side of [-1,1]){g.beginPath();g.ellipse(side*e.r*.3,0,e.r*.7,e.r*1.35,side*.48,0,Math.PI*2);g.stroke()}
         g.restore();
       }
-      g.save();g.translate(0,-lift);Art.enemy(g,world,e,run.t);g.restore();
+      g.save();g.translate(0,-lift);Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);g.restore();
       g.strokeStyle="#ff617a";g.lineWidth=2;g.beginPath();g.ellipse(e.x,e.y-lift-4,e.r*.75,3,0,0,7);g.stroke();
       for(let i=0;i<2;i++){
         const h=(i+.5)*e.r*.62;
@@ -968,10 +970,10 @@ function draw(){
         g.ellipse(e.x,e.y-lift-h,e.r*(.85-i*.15),3,i?.28:-.28,0,Math.PI*1.65);g.stroke();
       }
     }else if(!reducedMotion&&e.action==="acklay"){
-      g.save();g.translate(e.x,e.y+e.r);g.scale(1,1+.16*Math.min(1,e.clock/.65));g.translate(-e.x,-e.y-e.r);Art.enemy(g,world,e,run.t);g.restore();
+      g.save();g.translate(e.x,e.y+e.r);g.scale(1,1+.16*Math.min(1,e.clock/.65));g.translate(-e.x,-e.y-e.r);Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);g.restore();
     }else if(!reducedMotion&&world===3&&e.role===2&&e.rank!==2&&!e.action&&!(e.frozen>run.t)){
-      g.save();g.translate(e.x,e.y);g.rotate(run.t*7);g.scale(.83,.83);g.translate(-e.x,-e.y);Art.enemy(g,world,e,run.t);g.restore();
-    }else Art.enemy(g,world,e,run.t);
+      g.save();g.translate(e.x,e.y);g.rotate(run.t*7);g.scale(.83,.83);g.translate(-e.x,-e.y);Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);g.restore();
+    }else Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);
     if(recoil)g.restore();
     if(e.mini!==undefined){
       g.save();g.font="bold 11px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#11151c";g.fillStyle=Galaxy.sectorGlows[world];
@@ -1061,7 +1063,7 @@ function draw(){
   const other=Coop.other();
   if(other&&!other.downed){
     g.save();g.strokeStyle="#6ddff2";g.lineWidth=2;g.beginPath();g.ellipse(other.x,other.y,18,5,0,0,Math.PI*2);g.stroke();
-    Art.operative(g,other.pilot,other.x,other.y,1,true,other,reducedMotion);
+    Art.operative(g,other.pilot,other.x,other.y,1,true,other,reducedMotion,run.t);
     g.font="bold 10px monospace";g.textAlign="center";g.fillStyle="#a6f4ff";g.fillText(Coop.guest?"P1":"P2",other.x,other.y-78);g.restore();
   }
   if(!run.downed){
@@ -1177,6 +1179,64 @@ function trainingEvolves(id){return !!Galaxy.data.weaponIDs[id]&&!!Galaxy.sheet(
 function trainingCap(id=testPower){return Galaxy.sheet(id).length+Number(trainingEvolves(id))}
 const practiceModifierRank=id=>Math.min(4,Galaxy.sheet(id).length);
 let practiceModifier="";
+const labTabs=[...$("lab").querySelectorAll("[data-lab-panel]")];
+const practiceGroups={
+  "lab-operatives":{"Jedi":[0,1,2,4,9,15,16],"Rebels":[5,6,14,19],"Dark side":[8,10,12,13],"Hunters & troops":[3,7,11,17,18]},
+  "lab-gear":{"Sabers":["saber","throw","twins","rotors","sundering","staff","handBlades"],"Force":["pulse","choke","fault","lightning","mind"],"Blasters":["bolt","caster","dl44","holdout"],"Launchers":["plasmaDarts","flechettes","darts","rockets","disc"],"Support":["remote","booma","goldWing","redWing"]},
+  "lab-passives":{"Armament":["lens","emitter","accelerator","stasis","splitter","cell"],"Survival":["plating","core","bacta","boots","magnet","rescue"],"Rewards":["luck","archive","ration","beacon"],"Relics":["vault","silverFocus","goldFocus","wardShard","wrathShard"]},
+  "modlabel":{"Power":["","emitter","splitter","cell"],"Handling":["stasis","accelerator","lens"]},
+  "lab-pickups":{"Support":["seismic","ywing","superlaser"],"Strikes":["tiebomber","orbital","gunship"]}
+};
+function fitPracticeOptions(){
+  const panel=$("lab-options");
+  if(panel.hidden)return;
+  const field=$("lab-sheet").querySelector("fieldset:not([hidden])");
+  const groups=practiceGroups[field.id],nav=$("lab-groups");
+  const previous=nav.dataset.field===field.id?nav.dataset.group:"";
+  nav.hidden=true;nav.replaceChildren();field.classList.remove("grouped");
+  if(!groups)return;
+  const options=[...field.querySelectorAll("button[data-value]")];
+  for(const b of options)b.hidden=false;
+  if(panel.scrollHeight<=panel.clientHeight+1)return;
+  field.classList.add("grouped");nav.hidden=false;nav.dataset.field=field.id;
+  function select(label){
+    nav.dataset.group=label;
+    const values=groups[label].map(String);
+    for(const b of options)b.hidden=!values.includes(b.dataset.value);
+    for(const b of nav.children)b.setAttribute("aria-pressed",String(b.textContent===label));
+    panel.scrollTop=0;
+  }
+  for(const label of Object.keys(groups)){
+    const b=document.createElement("button");b.type="button";b.textContent=label;
+    b.onclick=()=>select(label);nav.append(b);
+  }
+  const selected=options.find(b=>b.getAttribute("aria-pressed")==="true");
+  select(previous&&groups[previous]?previous:Object.keys(groups).find(k=>groups[k].map(String).includes(selected?.dataset.value))||Object.keys(groups)[0]);
+}
+new ResizeObserver(()=>{
+  $("game").style.setProperty("--lab-height",$("lab").offsetHeight+"px");
+  fitPracticeOptions();
+}).observe($("lab"));
+window.addEventListener("resize",fitPracticeOptions);
+function showLabPanel(id){
+  $("lab-options").hidden=!id;
+  for(const tab of labTabs){
+    const open=tab.dataset.labPanel===id;
+    $(tab.dataset.labPanel).hidden=!open;
+    tab.setAttribute("aria-expanded",String(open));
+  }
+  if(id)fitPracticeOptions();
+}
+function closeLabPanel(){
+  const tab=labTabs.find(button=>button.getAttribute("aria-expanded")==="true");
+  showLabPanel("");
+  tab?.focus({preventScroll:true});
+}
+for(const tab of labTabs)tab.onclick=()=>showLabPanel(tab.getAttribute("aria-expanded")==="true"?"":tab.dataset.labPanel);
+$("lab-sheet").addEventListener("click",e=>{if(e.target.closest("button"))closeLabPanel()});
+$("lab").addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!$("lab-options").hidden){e.preventDefault();e.stopPropagation();closeLabPanel()}
+});
 function labButtons(id,items,choose){
   const group=$(id);
   for(const [value,name] of items){
@@ -1217,7 +1277,9 @@ function demo(){
  if(!active)run.gear[Galaxy.starter(pilot)]=1;
  const modifier=practiceModifier;
  if(active&&modifier)run.gear[modifier]=practiceModifierRank(modifier);
- $("modlabel").hidden=!active;
+ const modifierTab=labTabs.find(tab=>tab.dataset.labPanel==="modlabel");
+ if(modifierTab)modifierTab.hidden=!active;
+ if(!active&&!$("modlabel").hidden)showLabPanel("");
  if(active)run.gear[testPower]=testRank;
  else for(let rank=0;rank<testRank;rank++)run.upgrade(testPower);
  if(["siphon","bacta"].includes(testPower))run.hp=run.maxHp*.5;
@@ -1228,14 +1290,14 @@ function demo(){
  run.refreshStats();if(active)run.advanceWeapons(0);
  run.spawnAt=3.5;
  $("zone").textContent="TRAINING / "+worlds[world][0];
- markLab("swap",pilot);markLab("rack",testPower);markLab("grade",testRank);markLab("modifier",modifier);
+ markLab("swap",pilot);markLab("rack",testPower);markLab("lab-passive-list",testPower);markLab("grade",testRank);markLab("modifier",modifier);
  for(const button of $("grade").children){
    const rank=Number(button.dataset.value);
    button.hidden=rank>trainingCap();
    button.textContent=evolves&&rank===trainingCap()?"Evolved":String(rank);
  }
  $("max-rank").textContent=testRank===trainingCap()?"Base":evolves?"Evolve":"Max";
- $("rack").title=Galaxy.equipmentText[testPower]||Galaxy.describe(Galaxy.sheet(testPower)[0]);
+ $(active?"rack":"lab-passive-list").title=Galaxy.equipmentText[testPower]||Galaxy.describe(Galaxy.sheet(testPower)[0]);
  screen="";carry=0;kitKey="";hud();dialog();draw();
 }
 $("deflect-drill").onclick=()=>{
@@ -1258,7 +1320,9 @@ function cycleRank(){const cap=trainingCap();testRank=testRank%cap+1;demo()}
 $("test-launch").onclick=()=>{testing=true;testPower=Galaxy.starter(pilot);testRank=1;start();demo()};
 $("max-rank").onclick=()=>{const cap=trainingCap();testRank=testRank===cap?1:cap;demo()};
 labButtons("swap",rosterOrder.map(id=>[id,pilots[id].name]),id=>{pilot=Number(id);testPower=Galaxy.starter(pilot);testRank=1;demo()});
-labButtons("rack",powerIds.map(id=>[id,gear[id][0]]),id=>{testPower=id;testRank=1;demo()});
+for(const [group,items] of [["rack",Galaxy.data.weaponIDs],["lab-passive-list",Galaxy.data.passiveIDs]]){
+  labButtons(group,Object.keys(items).map(id=>[id,gear[id][0]]),id=>{testPower=id;testRank=1;demo()});
+}
 labButtons("grade",Array.from({length:Math.max(...powerIds.map(id=>trainingCap(id)))},(_,i)=>[i+1,i+1]),rank=>{testRank=Number(rank);demo()});
 $("replay").onclick=demo;$("leave").onclick=home;
 let seismicQuiet=false;
@@ -1293,7 +1357,7 @@ function frame(now){
     const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
     if(dir!==previousPadDirection&&dir||held.some((b,i)=>b&&!previousPadButtons[i]))document.body.classList.add("pad-nav");
     const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
-    if(labFocus&&pressed(1))document.activeElement.blur();
+    if(labFocus&&pressed(1)){if($("lab-options").hidden)document.activeElement.blur();else closeLabPanel()}
     else if(!$("unlocks").hidden&&pressed(1))$("unlocks-back").click();
     else if(!$("lobby").hidden&&pressed(1))$("lobby-back").click();
     else if(!$("shop").hidden&&pressed(1))closeShop();

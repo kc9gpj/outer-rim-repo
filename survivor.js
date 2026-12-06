@@ -34,8 +34,8 @@ function createSurvivorRules(Galaxy,data){
     rotors:"Throw heavy spinning sabers in high arcs.",sundering:"Rapid forward saber strikes grow stronger in motion.",staff:"Leave spinning saberstaffs while moving. Stop to send them in your last direction."
   };
   const species=[
-    ["pit droid","Tusken raider","scavenger droid","salvage treadwell","dune tracker","sand creature"],
-    ["maintenance treadwell","snowtrooper","probe droid","wampa","blizzard scout","Imperial walker"],
+    ["pit droid","Tusken raider","scavenger droid","Jawa","dune tracker","sand creature"],
+    ["snowtrooper recruit","snowtrooper","probe droid","wampa","blizzard scout","Imperial walker"],
     ["scout trooper","seeker droid","speeder scout","boar-wolf","forest patrol","AT-ST"],
     ["Geonosian drone","B1 battle droid","droideka","Geonosian warrior","hive sentry","acklay"],
     ["lava flea","dark acolyte","sentry droid","Mustafarian guard","mining droid","lava behemoth"],
@@ -51,6 +51,7 @@ function createSurvivorRules(Galaxy,data){
     ["trooper","acolyte","trooper","seeker","trooper","droid"],
     ["gungan","droid","droid","beast","droid","droid"]
   ];
+  const speciesVoice={Jawa:"jawa","snowtrooper recruit":"trooper","clone trooper":"trooper"};
   const stageItems={
     TOWER: [
       ["DURATION", 0.0, 18618.2, 1.0],
@@ -637,7 +638,7 @@ function createSurvivorRules(Galaxy,data){
         if(pilot===3&&!this.enemies.some(other=>other.prize&&other.hp>0))this.events.add("areaSecure");
         if(weapon==="remote"||weapon==="rockets")this.events.add("quote:wilhelm");
       }
-      if(/trooper$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
+      if(e.species!=="clone trooper"&&/trooper$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
       if(e.mara){this.maraDefeated=true;this.notice="Mara Jade can now be recruited";this.messageUntil=this.t+6;this.events.add("level")}
       if(e.refID==="BUER")this.buerKills=(this.buerKills||0)+1;
       if(e.unlockHyper)this.hyperEarned=true;
@@ -736,7 +737,7 @@ function createSurvivorRules(Galaxy,data){
       const category=boss?5:row.maxHp>=16?4:row.maxHp>=7?2:row.maxHp>=3?1:row.speed>125?0:3;
       this.spawn(category%3,boss?1:0,a,boss?referenceBossRadius:Math.min(15,7+(row.scale||1)*2+category*.5),position);
       const e=this.enemies.at(-1);if(!position)Object.assign(e,this.entryPoint(a,80,e.r));
-      e.refID=id;e.species=(species[this.world]||Galaxy.worlds[this.world][5])[species[this.world]?category:category%3];e.voice=enemyVoice[Galaxy.sectorTheme(this.world)][category];e.form=category;
+      e.refID=id;e.species=(species[this.world]||Galaxy.worlds[this.world][5])[species[this.world]?category:category%3];e.voice=speciesVoice[e.species]??enemyVoice[Galaxy.sectorTheme(this.world)][category];e.form=category;
       e.hp=e.maxHp=Math.max(.1,row.maxHp*(row.skills?.includes(0)?this.level:this.threat)*this.stage.mods.EnemyHealthMultiplier);
       e.speed=baseSpeed*.28*(row.speed+(row.maxSpeed>0?this.random()*(row.maxSpeed-row.speed):0))/100*this.stage.mods.EnemySpeed*this.threat;
       const ramp=this.stage.mods.TimeMods;

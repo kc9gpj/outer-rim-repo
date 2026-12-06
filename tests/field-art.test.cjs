@@ -8,7 +8,8 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
   const draws=[];
   const g=new Proxy({drawImage:(...args)=>draws.push(args)},{get:(obj,key)=>obj[key]??(()=>{})});
   class Image {
-    set src(file){
+    set src(url){
+      const file=url.split("?")[0];
       const data=fs.readFileSync(path.join(__dirname,"..",file));
       this.file=file;
       if(file.endsWith(".webp")){
@@ -17,7 +18,9 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
       }
     }
   }
-  const context=vm.createContext({Image,Art:{},Galaxy:require("../engine.js"),document:{createElement:()=>({getContext:()=>g})}});
+  let preferenceChanged;
+  const matchMedia=()=>({matches:false,addEventListener:(_,callback)=>{preferenceChanged=callback}});
+  const context=vm.createContext({Image,matchMedia,Art:{},Galaxy:require("../engine.js"),document:{createElement:()=>({getContext:()=>g})}});
   vm.runInContext(fs.readFileSync(require.resolve("../opus-art.js"),"utf8"),context);
   for(const [id] of context.Galaxy.pilots.entries()){
     for(const armed of [true,false]){
@@ -27,6 +30,21 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
       assert.deepEqual([x,y],[(armed?4:9)*72,id*72]);
     }
   }
+  for(const id of [7,18,9,19]){
+    const actor={walking:true,walkCycle:.25,walkLeft:false};
+    const frame=(time,reduce=false)=>{
+      context.Art.operative(g,id,0,0,1,true,actor,reduce,time);
+      const [image,x,y]=draws.pop();
+      return [image.file,x,y];
+    };
+    frame(1);
+    actor.walkLeft=true;
+    const turn=frame(2),settled=frame(2.3);
+    assert.equal(turn[0],"media/field-sprites/operative-motion.webp");
+    assert.equal(turn[1],settled[1]);
+    assert.equal(turn[2],settled[2]+72);
+    assert.equal(frame(3,true)[0],"media/field-sprites/operatives.webp");
+  }
   for(const duel of ["vader","mara"]){
     const actor={[duel]:true,x:5,y:5,phase:0};
     const frame=(time)=>{context.Art.enemy(g,4,actor,time);return draws.pop()[1]};
@@ -34,6 +52,16 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
     actor.frozen=3;actor.frozenAt=.25;
     assert.equal(frame(1),frame(2));
   }
+  const tusken={x:0,y:0,r:10,form:1,role:1,rank:0,hp:1,maxHp:1};
+  function raiderSheets(){
+    draws.length=0;
+    context.Art.enemy(g,0,tusken,1,{x:2,y:0,playerRadius:8});
+    return draws.map(([image])=>image.file).filter(Boolean);
+  }
+  assert.ok(raiderSheets().includes("media/field-sprites/enemy-motion.webp"));
+  preferenceChanged({matches:true});
+  assert.ok(raiderSheets().includes("media/field-sprites/sector-0.webp"));
+  preferenceChanged({matches:false});
   for(const [world] of context.Galaxy.worlds.entries()){
     for(const [boss,variant,slot] of [[false,1,1],[true,undefined,world<7?15:6]]){
       if(boss&&world===1)continue;

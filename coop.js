@@ -313,7 +313,7 @@ const Coop=(()=>{
   }
   function receive(msg){
     if((msg.mission??0)!==mission){
-      detach();run=null;kitKey="";lastVitals="";keys.clear();stick=null;
+      detach();partner=null;run=null;kitKey="";lastVitals="";keys.clear();stick=null;
       lastInput="";inputAt=0;mission=msg.mission;
     }
     const now=performance.now(),previousX=run?.x,previousY=run?.y,previousDown=run?.downed;
@@ -330,7 +330,7 @@ const Coop=(()=>{
       pilot=msg.state.pilot;world=msg.state.world;run=msg.state.survivor?new Galaxy.Survivor(pilot,world):new Run(pilot,world);run.coopActive=true;MenuMusic.stop();$("menu").hidden=true;$("game").hidden=false;$("lab").hidden=true;resize();screen="";
     }
     nextPlanet=msg.state.nextPlanet??null;wingPilot=msg.state.nextHost??null;
-    partner={...msg.state.partner};round=msg.round;guestSeconds=msg.seconds;
+    partner=Object.assign(partner||{},msg.state.partner);round=msg.round;guestSeconds=msg.seconds;
     Object.assign(run,msg.state);
     if(!receivedAt)TerrainArt.prepare(run);
     run.shots=msg.state.shots.map(shot=>({...shot}));
