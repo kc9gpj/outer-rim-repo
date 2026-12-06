@@ -104,3 +104,18 @@ test("a surviving troop flashes once on the guest even if the hit ended between 
   assert.equal(next.struck,undefined);
   assert.equal(decode(next).enemies[0].hit,0);
 });
+
+test("a guest joining or receiving a second ion freeze keeps the host's original freeze time",()=>{
+  const {Survivor}=require("../engine.js"),run=new Survivor(8,1,()=>0);
+  const walker=run.spawnUnit("BAT1");
+  Object.assign(walker,{walker:"atat",freezeRes:0});
+  const encode=encoder(),decode=decoder();
+  const state=()=>({t:run.t,enemies:[walker],fx:[]});
+  const frame=()=>decode(encode(state())).enemies[0];
+  run.t=3.25;run.takeSupply("stun");assert.equal(frame().frozenAt,3.25);
+  run.t=6;run.takeSupply("stun");
+  const late=decoder()(encoder()(state())).enemies[0];
+  assert.equal(late.walker,"atat");assert.equal(late.frozenAt,3.25);
+  assert.equal(frame().frozen,16);
+  run.t=17;run.takeSupply("stun");assert.equal(frame().frozenAt,17);
+});

@@ -129,3 +129,151 @@ test("native opening passes fill the minimum first and then add open-stage group
     assert.equal(run.enemies.filter(e => !e.departAt).length, expected);
   }
 });
+
+test("Hoth and Death Star use open lanes and reject blocked spawn points", () => {
+  for (const world of [1, 5]) {
+    const run = new Survivor(0, world);
+    for (const side of [0, .9]) for (let i = 0; i < 15; i++) {
+      const draws = [side, (i + .5) / 15];
+      run.random = () => draws.shift() ?? .5;
+      const e = run.spawnRegular("MUD");
+      assert.ok(e);
+      assert.equal(run.wallAt(run.tileColumn(e.x), run.tileRow(e.y)) & 1, 0);
+    }
+    run.regularEntry = () => ({x: 617.5, y: 459.2});
+    assert.equal(run.spawnRegular("MUD"), undefined);
+  }
+});
+
+test("Ilum fills its wave from both ends of the corridor and respects the population target", () => {
+  for (const fast of [false, true]) {
+    const run = new Survivor(0, 12);
+    run.fast = fast;
+    run.setViewport(960, 600);
+    run.x = 1900;
+    for (const side of [0, .9]) for (let i = 0; i < 5; i++) {
+      const draws = [side, (i + .5) / 5];
+      run.random = () => draws.shift() ?? .5;
+      const p = run.regularEntry();
+      assert.equal(Math.sign(p.x - run.x), side ? 1 : -1);
+      assert.ok(Math.abs(p.x - run.x) > run.halfW);
+      assert.equal(run.tileRow(p.y), run.tileRow(0) + i - 2);
+      assert.equal(run.wallAt(run.tileColumn(p.x), run.tileRow(p.y)), 0);
+    }
+    run.director();
+    const target = Math.ceil(run.stage.waves[0].minimum * run.threat);
+    assert.ok(run.enemies.length > 0 && run.enemies.length < target);
+    while (run.enemies.length < target - 1) run.spawnRegular("MOON_BAT");
+    run.t = run.spawnAt;
+    run.director();
+    assert.equal(run.enemies.length, target);
+    run.t = run.spawnAt;
+    run.director();
+    assert.equal(run.enemies.length, target);
+  }
+});
+
+test("Dathomir uses the skeleton stream count and builds timed firing columns in both modes", () => {
+  for (const fast of [false, true]) {
+    const run = new Survivor(0, 9, () => .5);
+    run.fast = fast;
+    run.setViewport(720, 400);
+    const events = run.stage.waves.flatMap(w => w.events || []);
+    const streams = events.filter(e => e.eventType === "SKELESTREAM");
+    assert.equal(streams.length, 18);
+    for (const event of streams) {
+      run.enemies=[];run.waveEvent(event);
+      assert.equal(run.enemies.length,event.moreZ);
+      assert.ok(run.enemies.every(e=>Math.abs(e.y-run.y)<run.halfH));
+    }
+    run.enemies=[];
+    run.waveEvent({...streams[0], moreX: 4});
+    assert.equal(run.enemies.length, 4);
+    assert.ok(run.enemies.every(e => e.refID === "XLDRAGON3_FLAG" && Math.cos(e.pathAngle) * e.x < 0));
+    for (const minute of [22, 24, 26]) {
+      run.enemies = [];
+      run.t = minute * 60 / (fast ? 2 : 1);
+      run.director();
+      const walls = () => run.enemies.filter(e => e.refID === "PILE4_SCALED" && e.stayOnCourse);
+      const pairs = (minute - 20) / 2;
+      const wall = run.pileWalls[0];
+      assert.equal(walls().length, 0);
+      run.t += .061;
+      run.director();
+      assert.equal(walls().length, pairs * 2);
+      assert.ok(walls()[0].x < walls()[pairs].x);
+      run.t += 5;
+      run.director();
+      assert.equal(walls().length, wall.rows * pairs);
+      const pile = walls()[0], {x, y} = pile;
+      run.advanceEnemy(pile, 1, 0, 1, .1);
+      assert.deepEqual([pile.x, pile.y], [x, y]);
+      assert.ok(run.hazards.some(h => h.shooter === pile.id));
+      run.t = wall.end;
+      run.advanceEnemy(pile, 1, 0, 1, .1);
+      assert.equal(pile.hp, 0);
+    }
+  }
+});
+
+test("Dathomir water rises, hits submerged players, syncs to guests and rewards a dismissal once", () => {
+  const {encoder, decoder} = require("../coop-sync.js");
+  for (const fast of [false, true]) {
+    const run = new Survivor(0, 9, () => .5);
+    run.fast = fast;
+    run.setViewport(720, 400);
+    run.t = 1200 / (fast ? 2 : 1);
+    run.director();
+    const boss = run.enemies.find(e => e.drowner);
+    const initialY = boss.y, hp = boss.hp;
+    run.advanceEnemy(boss, 1, 0, 1, .1);
+    assert.ok(boss.y < initialY && boss.x < run.x);
+    const guest = decoder()(encoder()({t: run.t, enemies: [boss], fx: []}));
+    assert.equal(guest.enemies[0].drowner, true);
+    run.damage(boss, hp);
+    run.damage(boss, hp, 0, 0, "mind");
+    assert.equal(boss.hp, hp);
+    assert.ok(!boss.retreating);
+    const playerHp = run.hp;
+    run.t += 1.01;
+    run.advanceEnemy(boss, 1, 0, 1, .1);
+    assert.equal(run.hp, playerHp);
+    run.y = boss.y + 4;
+    run.advanceEnemy(boss, 1, 0, 1, .1);
+    assert.equal(run.hp, playerHp - (10 - run.stats.armor));
+    run.gear.mind = 9; run.attack({id: "mind", i: 0, count: 1});
+    assert.ok(boss.retreating);
+    const chests = () => run.drops.filter(d => d.v === -1).length;
+    const first = chests();
+    assert.ok(first > 0);
+    run.damage(boss, hp, 0, 0, "purge");
+    assert.equal(chests(), first);
+    run.t += 1;
+    run.advanceEnemy(boss, 1, 0, 1, .1);
+    assert.equal(boss.hp, 0);
+  }
+});
+
+test("Dathomir scales newly spawned enemies on whole mission minutes in both modes",()=>{
+  for(const fast of [false,true]){
+    const run=new Survivor(0,9,()=>.5);run.fast=fast;
+    const initial=run.spawnUnit("SKELETON",false,0);
+    for(const seconds of [59,60,600,1200,1740]){
+      run.t=seconds/(fast?2:1);
+      const next=run.spawnUnit("SKELETON",false,0),minute=Math.floor(seconds/60);
+      assert.equal(next.maxHp,initial.maxHp*(1+.15*minute));
+      assert.equal(next.speed,initial.speed*(1+.025*minute));
+    }
+  }
+});
+
+test("Petranaki attack formations enter from reachable floor at desktop zoom",()=>{
+  const run=new Survivor(0,11,()=>.51);
+  run.setViewport(1474,829);
+  for(const wave of run.stage.waves)for(const event of wave.events||[]){
+    if(!["BAT_SWARM","GHOST_SWARM","JELLY_SWARM","DRAGON_SWARM"].includes(event.eventType))continue;
+    run.enemies=[];run.waveEvent(event,wave);
+    assert.ok(run.enemies.length);
+    assert.ok(run.enemies.every(e=>!run.wallAt(run.tileColumn(e.x),run.tileRow(e.y))));
+  }
+});

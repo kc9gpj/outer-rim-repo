@@ -119,14 +119,28 @@ const Galaxy = (() => {
     cell:["Energy cell","Reduce weapon cooldowns by 8%."],
     core:["Shield core","Gain 18 maximum health and restore 26 health."]
   };
-  const rareSupplies={seismic:"Seismic charge",ywing:"Y-wing bombing run",superlaser:"Death Star superlaser",tiebomber:"TIE bomber run",orbital:"Star Destroyer orbital strike"};
+  const rareSupplies={seismic:"Seismic charge",ywing:"Y-wing bombing run",superlaser:"Death Star superlaser",tiebomber:"TIE bomber run",orbital:"Star Destroyer orbital strike",gunship:"Republic gunship sweep"};
   const tieBomb={damage:160,radius:85};
-  const bomberLanes={ywing:[-46,46],tiebomber:[-138,-46,46,138]};
+  const bomberLanes={ywing:[-138,-46,46,138],tiebomber:[-138,-46,46,138]};
   function bomberPosition(field,age){
     return field.r*((age-.6)*(.4/.48)-.6);
   }
   const seismicRadius=1020,seismicFlashAt=1,seismicBlastAt=1.12,seismicSoundAt=seismicBlastAt+.5;
-  const rareKinds=Object.keys(rareSupplies);
+  const rareKinds=["seismic","ywing","superlaser","tiebomber","orbital"];
+  function rareDrop(world,random,seismic=false){
+    if(world===3)return "gunship";
+    return seismic?"seismic":rareKinds[Math.floor(random()*rareKinds.length)];
+  }
+  function gunshipPass(f,age,i){
+    const returning=age>=7;
+    const u=(age-(returning?7:0)-i*.68)/4.9;
+    if(u<0||u>1)return null;
+    const side=i%2?1:-1,dir=(i<2?1:-1)*(returning?-1:1);
+    const x=dir*(2*u-1)*(f.r+88),y=side*f.height*(i<2?.41:.67)+Math.sin(u*4+i)*12;
+    const tx=x+dir*(f.r*.56+Math.sin(u*7+i)*f.r*.18);
+    const ty=y-side*f.height*(.22+.34*Math.sin(u*7+i));
+    return {x,y,dir,tx,ty,firing:u>.09&&u<.92};
+  }
   const slotLimit=5;
   const alternatePartners={rockets:[],staff:[],
     rotors:["plating"],lightning:["lens"],choke:["holocron"],cleave:["emitter"],gauntlet:["core"],
@@ -344,19 +358,20 @@ const Galaxy = (() => {
     }
     breakCache(e){
       const roll=this.random();
-      const kind=roll<.21?"bacta":roll<.49?"credits":roll<.54?"magnet":roll<.656?"stun":roll<.966?"xp":roll<.970?"seismic":rareKinds[Math.floor(this.random()*rareKinds.length)];
+      const kind=roll<.21?"bacta":roll<.49?"credits":roll<.54?"magnet":roll<.656?"stun":roll<.966?"xp":rareDrop(this.world,this.random,roll<.970);
       this.drops.push({x:e.x,y:e.y,v:kind==="xp"?4:0,kind});
       this.events.add("cache");this.fx.push({k:"spark",x:e.x,y:e.y,a:e.phase,r:25,life:.24});
     }
     takeSupply(kind,owner=this.scoreOwner){
       if(rareSupplies[kind]){
-        const max=kind==="orbital"?8:kind==="superlaser"?3:kind==="tiebomber"?2.65:kind==="ywing"?2.4:seismicBlastAt+.55;
+        const max=kind==="gunship"?14:kind==="orbital"?8:kind==="superlaser"?3:kind==="tiebomber"?2.65:kind==="ywing"?2.4:seismicBlastAt+.55;
         const drop={x:this.x,y:this.y};
+        if(kind==="gunship")drop.height=this.halfH||300;
         if(owner!==this.scoreOwner)drop.scoreOwner=owner;
         if(kind==="seismic"){
           drop.releaseX=this.x+(this.walkLeft?-8:8);drop.releaseY=this.y-3;
         }
-        this.fields.push({k:kind,...drop,r:kind==="tiebomber"?(this.halfH||300)+40:Math.min(this.halfW||420,520),max,life:max,ticks:0});
+        this.fields.push({k:kind,...drop,r:kind==="gunship"?(this.halfW||420):kind==="tiebomber"?(this.halfH||300)+40:Math.min(this.halfW||420,520),max,life:max,ticks:0});
         this.notice=rareSupplies[kind];this.messageUntil=this.t+max;
         if(kind!=="seismic"&&kind!=="orbital")this.events.add(kind);
         return;
@@ -364,7 +379,7 @@ const Galaxy = (() => {
       if(kind==="credits"){this.notice="+"+this.earnCredits(10)+" Galactic Credits"}
       if(kind==="magnet"){for(const d of this.drops)if(d.v>0)d.pull=true;this.notice="Tractor beacon · crystals recalled"}
       if(kind==="stun"){
-        for(const e of this.enemies)if(Math.hypot(e.x-this.x,e.y-this.y)<240)e.frozen=Math.max(e.frozen||0,this.t+(e.rank===2?.5:3));
+        for(const e of this.enemies)if(Math.hypot(e.x-this.x,e.y-this.y)<240)this.freezeEnemy(e,Math.max(e.frozen||0,this.t+(e.rank===2?.5:3)));
         this.fx.push({k:"pulse",a:0,arc:Math.PI,x:this.x,y:this.y,r:240,life:.32});this.notice="Ion charge · nearby enemies stunned";
       }
       this.events.add(kind==="magnet"?"tractorBeacon":kind==="stun"?"ionCharge":"supply");this.messageUntil=this.t+2;
@@ -540,10 +555,14 @@ const Galaxy = (() => {
       const excess=radius-knee;
       return knee+(limit-knee)*excess/(limit-knee+excess);
     }
+    freezeEnemy(e,until){
+      if(!(e.frozen>this.t))e.frozenAt=this.t;
+      e.frozen=until;
+    }
     setViewport(width,height){
       this.halfW=width/2;this.halfH=height/2;
       const limit=this.areaLimit;
-      for(const field of this.fields)if(field.k==="well"||field.k==="incendiary")field.r=Math.min(field.r,limit);
+      for(const field of this.fields)if(!field.reference&&(field.k==="well"||field.k==="incendiary"))field.r=Math.min(field.r,limit);
       for(const shot of this.shots){
         if(shot.k==="thermal")shot.blast=Math.min(shot.blast,limit);
         if(shot.k==="remote")shot.orbit=Math.min(shot.orbit,limit);
@@ -1194,7 +1213,7 @@ const Galaxy = (() => {
       }
       e.x+=(dx/d*forward-dy/d*side)*e.speed*dt;e.y+=(dy/d*forward+dx/d*side)*e.speed*dt;
     }
-    get saberAway(){return this.shots.some(s=>s.k==="throw"&&s.allyPilot===undefined&&s.life>0)}
+    get saberAway(){return this.shots.some(s=>s.k==="throw"&&(!s.reference||s.id==="throw")&&s.allyPilot===undefined&&s.life>0)}
     deflectBolt(h){
       if(this.pilot!==1||!this.walking||!h.deflectable||this.t<(this.deflectAt||0)||this.saberAway)return false;
       const dx=h.x-this.x,dy=h.y-this.y,dist=Math.hypot(dx,dy);
@@ -1432,7 +1451,7 @@ const Galaxy = (() => {
         row.damage+=dealt;
         const key=visualWeapon==="incendiary"?"remote":visualWeapon;
         if(key)row.weapons[key]=(row.weapons[key]||0)+dealt;
-        if(n>=e.hp){row.kills++;if(e.mini!==undefined||e.rank===2)row.bosses++}
+        if(n>=e.hp){row.kills++;if((e.remainingLives||1)===1&&(e.vader||e.mini!==undefined||e.rank===2||e.refID&&e.rank===1))row.bosses++}
       }
       e.hp-=n;
       if(n>0){e.hit=.12;if(e.hp>0&&!e.crate)e.lastHitAt=this.t}
@@ -1494,7 +1513,7 @@ const Galaxy = (() => {
             (this.rewardedWaves??=[]).push(e.mini);this.drops.push(drop);
           }
           if(e.mini===undefined&&!this.survivor)this.events.add("elite");
-          if(!this.training&&this.random()<.09)this.drops.push({kind:rareKinds[Math.floor(this.random()*rareKinds.length)],v:0,x:e.x-16,y:e.y});
+          if(!this.training&&this.random()<.09)this.drops.push({kind:rareDrop(this.world,this.random),v:0,x:e.x-16,y:e.y});
           this.fx.push({k:"elite",x:e.x+10,y:e.y,r:36,life:.55});
         }
         if(this.world===6&&this.boss&&e.rank===2)this.mode="won";
@@ -1534,6 +1553,27 @@ const Galaxy = (() => {
     }
     updateStrike(f,targets){
       const age=f.max-f.life,lanes=bomberLanes[f.k],vertical=f.k==="tiebomber";
+      if(f.k==="gunship"){
+        const focus=this.wingmate&&this.wingmate.scoreOwner===f.scoreOwner?this.wingmate:this;
+        f.x=focus.x;f.y=focus.y;
+        while(f.ticks<f.max*4&&age+.00001>=f.ticks*.25){
+          const at=f.ticks++*.25;
+          if(at===7)this.events.add("gunship");
+          if(at===.5||at===7.5)this.events.add("gunshipBeam");
+          for(let i=0;i<4;i++){
+            const p=gunshipPass(f,at,i);if(!p?.firing)continue;
+            const ax=p.x+p.dir*40,ay=p.y,dx=p.tx-ax,dy=p.ty-ay,len=dx*dx+dy*dy||1;
+            for(const e of targets){
+              if(e.hp<=0)continue;
+              const ex=e.x+(e.bodyX||0)-f.x-ax,ey=e.y+(e.bodyY||0)-f.y-ay;
+              const t=Math.max(0,Math.min(1,(ex*dx+ey*dy)/len));
+              if(Math.hypot(ex-t*dx,ey-t*dy)<30+(e.bodyR||e.r))
+                this.damage(e,800*(1+this.stageTime/600),Math.atan2(dy,dx),0,"gunship","gunship",f.scoreOwner);
+            }
+          }
+        }
+        return;
+      }
       if(f.k==="orbital"){
         const interval=f.max/32;
         while(f.ticks<32){
@@ -1932,7 +1972,7 @@ const Galaxy = (() => {
           this.damage(e,(drain?16+lv*2:5+lv*2)*power,b,0,k);if(!e.crate)hits++;
           if(!drain&&!e.crate){
             const duration=this.controlDuration(e,(e.rank===2?.15:e.mini!==undefined?.22:.65)*this.sustain*(1+lv*.08));
-            if(duration)e.frozen=Math.max(e.frozen||0,this.t+duration);
+            if(duration)this.freezeEnemy(e,Math.max(e.frozen||0,this.t+duration));
           }
         }
         if(drain&&evolved&&hits)this.hp=Math.min(this.maxHp,this.hp+Math.min(3,hits));
@@ -2163,7 +2203,7 @@ const Galaxy = (() => {
         if(this.world===6&&this.boss&&!e.skirmisher&&e.rank!==2)continue;
         if(d>this.recycleAt&&this.world===6&&this.boss)continue;
         if(d>this.recycleAt&&(e.rank||!e.refID||e.departAt)&&!e.stayOnCourse){if(e.marchUntil){e.rallyX=this.x;e.rallyY=this.y}e.action=null;e.route=null;const pos=this.entryPoint(this.random()*tau,540,e.r);e.x=pos.x;e.y=pos.y;continue}
-        if(e.frozen>this.t){e.hit=Math.max(0,e.hit-dt);continue}
+        if(e.frozen>this.t){if(e.stayOnCourse&&e.departAt&&this.t>=e.departAt)e.hp=0;e.hit=Math.max(0,e.hit-dt);continue}
         const startX=e.x;
         if(this.world===5&&this.crossStationBridge(e,d,dt)){e.hit=Math.max(0,e.hit-dt);continue}
         if(e.action){this.encounterMove(e,dx,dy,d,dt)}else if(e.route?.length&&d>75){
@@ -2222,9 +2262,9 @@ const Galaxy = (() => {
           }
           if(this.survivor&&g.kind==="relic")this.takeRelic(g.relic);
           else if(this.survivor&&g.kind==="codeCylinder")this.advanceMaraTrail(g);
-          else if(this.survivor&&g.kind==="fieldUpgrade"){collector.takeFieldItem(g.id);if(g.maraKey)this.advanceMaraTrail(g);this.events.add("supply")}
+          else if(this.survivor&&g.kind==="fieldUpgrade"){collector.takeFieldItem(g.id,this);if(g.maraKey)this.advanceMaraTrail(g);this.events.add("supply")}
           else if(this.survivor&&g.kind==="credits")this.collectCoin(g);
-          else if(this.survivor&&["clover","purge","flame","creditRush"].includes(g.kind)){this.takeCommon(g.kind)}
+          else if(this.survivor&&["clover","flame","creditRush"].includes(g.kind)){this.takeCommon(g.kind,collector)}
           else if(g.kind==="fieldUpgrade"){
             const id=this.canUpgrade(g.id)?g.id:Object.keys(this.gear).find(k=>!partners[k]&&this.canUpgrade(k));
             if(id){this.upgrade(id);this.notice=gear[id][0]+" · rank "+this.gear[id]}
@@ -2232,7 +2272,7 @@ const Galaxy = (() => {
             this.messageUntil=this.t+3;this.events.add("supply");
           }else if(g.kind==="bacta")collector.collectBacta();
           else if(g.kind&&g.kind!=="xp")this.takeSupply(g.kind,collector.scoreOwner);
-          else if(g.v<0)this.openChest(g.rewards||1,!!g.rewards,g.canEvolve??true);
+          else if(g.v<0)this.openChest(g.rewards||1,!!g.rewards,g.prizeTypes??g.canEvolve??true);
           else this.collectXP(g.v);
           g.gone=true;
         }
@@ -2251,7 +2291,7 @@ const Galaxy = (() => {
       this.checkLevel();
     }
   }
-  return {strideLength,advanceGait,relicNames,sectorTheme,rareSupplies,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,dividedBladeDamage,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,stationSpacing,stationDeck,stationBridge,cellSize,gear,ranks,Run,duration,phases,sectorPhases};
+  return {strideLength,advanceGait,relicNames,sectorTheme,rareSupplies,rareDrop,gunshipPass,bomberLanes,bomberPosition,seismicRadius,seismicFlashAt,seismicBlastAt,dividedBladeDamage,combatTier,lightningPulseDamage,forcePushDamage,startingBladeBonus,rankPower,pilots,worlds,minibosses,sectorGlows,landmarks,tactics,sectors,slotLimit,partners,stationSpacing,stationDeck,stationBridge,cellSize,gear,ranks,Run,duration,phases,sectorPhases};
 })();
 const survivorRules=typeof module!=="undefined"?require("./survivor.js")(Galaxy,require("./survivor-data.js")):createSurvivorRules(Galaxy,SurvivorData);
 Object.assign(Galaxy,survivorRules);

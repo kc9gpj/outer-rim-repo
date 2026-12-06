@@ -43,6 +43,7 @@ test("deflections rotate, Kyle fires once per volley, and Air Wing alternates by
   const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
   const audio={currentTime:1};
   const luke=new Survivor(1,0);luke.walking=true;luke.facing=0;
+  luke.gear.twins=1;luke.attack({id:"twins",i:0,count:1});luke.events.clear();
   for(let i=0;i<3;i++){
     luke.t=audio.currentTime++;
     assert.ok(luke.deflectBolt({x:luke.x+12,y:luke.y,vx:-100,vy:0,deflectable:true}));

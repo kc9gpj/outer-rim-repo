@@ -106,6 +106,7 @@ test("the Ilum signet reveals four guarded mission passives with nine ranks",()=
     if(world===11){
       assert.ok(items.every(d=>run.wallAt(run.tileColumn(d.x),run.tileRow(d.y))));
       run.forceRecall=true;run.director();
+      assert.ok(run.sentinelSites.every(site=>!site.awake));
     }
     for(const d of items){
       assert.equal(run.canUpgrade(d.id),false);
@@ -191,6 +192,7 @@ test("group boss waves roll one standard chest from the carrier's final life",()
     r.t+=1;r.director();
     const returned=r.enemies.find(e=>e.hp>0&&e.prize);
     r.damage(returned,returned.hp);
+    assert.equal(r.scorecard[r.scoreOwner].bosses,count);
     assert.equal(r.drops.filter(d=>d.v<0).length,1);
   }
 });
@@ -202,4 +204,16 @@ test("Mara's fractional credit pickups bank a whole credit on every fifth coin",
     assert.equal(Math.floor(run.credits),Math.floor(i/5));
   }
   assert.equal(run.credits,2);
+});
+
+test("a Library weapon slot upgrades an owned weapon on collection",()=>{
+  const prize=data.stages.LIBRARY.waves.find(w=>w.treasure?.prizeTypes[0]==="EXISTING_WEAPON").treasure;
+  for(let seed=1;seed<=200;seed++){
+    let state=seed;
+    const run=new Survivor(0,1,()=>((state=Math.imul(state,1664525)+1013904223>>>0)/2**32));
+    run.gear={saber:1,plating:1};run.setViewport(960,600);
+    run.rewardChest({x:run.x,y:run.y,prize:{...prize,chances:[0,0,100]}});
+    run.step(1/60);
+    assert.equal(run.chestReveals[0][0].id,"saber");
+  }
 });

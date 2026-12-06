@@ -11,7 +11,7 @@
       const metric=counts[id];
       return [pilots[id].name,!hint,!hint?"Recruited":metric&&!j.eligible.includes(id)?counter(j.totals[metric[0]],metric[1],metric[2]):hint];
     });
-    if(group==="Sectors")return sectorOrder.map(id=>[worlds[id][0],j.maps.includes(id),j.maps.includes(id)?"Unlocked":id>=7&&id<=11?counter(j.hypers.length,id-6,"distinct 25-minute bosses defeated"):Campaign.sectorHints[id]]);
+    if(group==="Sectors")return sectorOrder.map(id=>[worlds[id][0],j.maps.includes(id),!j.maps.includes(id)&&id>=7&&id<=11?counter(j.hypers.length,id-6,"distinct 25-minute bosses defeated"):Campaign.sectorProgress(id,j)]);
     if(group==="Relics"){
       const hints=["Find on Hoth or Death Star","Find on Endor","Find on Endor","Find on Geonosis","Find on Geonosis","Find on Ord Mantell","Buy from the merchant for 10,000 credits","Follow the passage on Ilum","Defeat the Dathomir guardian","Defeat the Mustafar testament keeper with the Kyber Signet",counter(j.collection.filter(k=>!k.startsWith("supply/")).length,50,"equipment entries")];
       return Campaign.relicNames.map((name,id)=>[name,j.relics.includes(id),j.relics.includes(id)?"Recovered":hints[id]]);
@@ -26,7 +26,7 @@
       return rows.map(([name,earned,hint])=>[name,earned,earned?"Unlocked":hint]);
     }
     const hints={
-      throw:"Find a sector purge",pulse:counter(j.totals[5],5,"bacta pickups"),rockets:counter(j.totals[4],20,"caches opened"),lightning:counter(j.totals[0],5000,"enemies defeated"),disc:counter(j.totals[2],3000,"troopers defeated"),booma:counter(j.totals[3],3000,"horned sentries defeated"),
+      throw:"Find a seismic charge or a Geonosis gunship pickup",pulse:counter(j.totals[5],5,"bacta pickups"),rockets:counter(j.totals[4],20,"caches opened"),lightning:counter(j.totals[0],5000,"enemies defeated"),disc:counter(j.totals[2],3000,"troopers defeated"),booma:counter(j.totals[3],3000,"horned sentries defeated"),
       mind:"Survive 20 minutes",goldWing:"Survive 10 minutes",redWing:"Reach Gold Squadron VII",caster:"Survive 5 minutes with Chewbacca",fault:"Survive 15 minutes with Kit Fisto",staff:"Survive 15 minutes with Maul",sundering:"Survive 15 minutes with Anakin",dl44:"Survive 10 minutes with Han",holdout:"Survive 15 minutes with Han",
       core:"Survive 1 minute",bacta:"Survive 5 minutes with Ahsoka",cell:"Hold six different weapons",emitter:"Reach Incendiary Grenade IV",accelerator:"Reach Voltaic Orbit IV",stasis:"Reach Bowcaster VII",splitter:"Reach E-11 VII",boots:"Reach operative level 5",archive:"Reach operative level 10",magnet:"Find a tractor beacon",luck:"Find a lucky clover",ration:"Find a Salvage Contract",beacon:"Survive 30 minutes with Grievous",rescue:"Survive 20 minutes with Luke",vault:"Hold six evolved weapons"
     };

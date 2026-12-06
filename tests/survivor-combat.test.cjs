@@ -121,10 +121,10 @@ test("beacon and blaster unions consume both max weapons and preserve the free s
 });
 
 test("a purge prevents another life and partial freeze resistance rolls per enemy",()=>{
-  const r=new Survivor();const e=r.spawnUnit("BAT1");
+  const r=new Survivor(15);r.setViewport(800,450);const e=r.spawnUnit("BAT1",false,0,{x:10,y:0});
   e.freezeRes=.5;r.random=()=>.3;r.takeSupply("stun");assert.ok(!e.frozen);
   r.random=()=>.8;r.takeSupply("stun");assert.equal(e.frozen,10);
-  e.remainingLives=3;r.takeCommon("purge");assert.equal(e.hp<=0,true);assert.ok(!r.returningEnemies?.length);
+  e.remainingLives=3;r.setViewport(800,450);r.gear.mind=1;r.attack({id:"mind",i:0,count:1});assert.equal(e.hp<=0,true);assert.ok(!r.returningEnemies?.length);
 });
 
 test("orbiting bolts use Bible projectile size independently of orbit radius",()=>{
@@ -148,7 +148,7 @@ test("Jango evolves six-rank gauntlets twice from ordinary chests and leaves dam
   for(const [key,next] of [["darts","flechettes"],["flechettes","plasmaDarts"]]){
     for(let i=1;i<6;i++)r.upgrade(key);
     assert.equal(r.gear[key],6);
-    assert.equal(r.chest(false,false),next);
+    assert.equal(r.chest(false,key==="darts"?"EXISTING_WEAPON":false),next);
     assert.deepEqual(r.gear,{[next]:1});
     assert.equal(r.slotCount(true),1);
   }
@@ -304,4 +304,68 @@ test("Bossk's Stasis Chamber evolves the canister into a guaranteed single gas b
   run.advanceWeapons(.02);run.advanceWeapons(.02);
   assert.equal(run.fx.filter(f=>f.k==="dioxisVent").length,1);
   assert.ok(run.events.has("dioxisVent"));
+});
+
+test("a sentinel resists purge and debuffs while ordinary enemies remain vulnerable",()=>{
+  const r=new Survivor(0,1,()=>.5);
+  const sentinel=r.spawnUnit("MASK_SILVER",true,0,{x:20,y:0});
+  const trooper=r.spawnUnit("SKELENIN1",false,0,{x:24,y:0});
+  r.gear.fault=9;
+  const speed=sentinel.speed;
+  r.blast("fault",0,0,100,.1,"circle");
+  assert.equal(sentinel.speed,speed);
+  assert.ok(trooper.slowFactor<1);
+  r.setViewport(800,450);r.gear.mind=1;r.attack({id:"mind",i:0,count:1});
+  assert.ok(sentinel.hp>0);
+  assert.ok(trooper.hp<=0);
+});
+
+test("Geonosis pools rare support rolls into the gunship sweep",()=>{
+  const {worlds,rareDrop,bomberLanes}=require("../engine.js");
+  for(let world=0;world<worlds.length;world++){
+    const run=new Survivor(0,world);
+    for(const roll of [.967,.971,.979,.985,.993,.999]){
+      run.random=()=>roll;
+      run.breakCache({x:0,y:0});
+      assert.equal(run.drops.pop().kind,world===3?"gunship":rareDrop(world,()=>roll,roll<.970));
+    }
+  }
+  assert.equal(new Set(bomberLanes.ywing).size,4);
+});
+
+test("gunship beams sweep their drawn lanes in both modes and leave the operative unharmed",()=>{
+  const {gunshipPass}=require("../engine.js");
+  for(const fast of [false,true]){
+    const run=new Survivor(0,3,()=>.5);
+    run.fast=fast;run.setViewport(1280,720);run.takeSupply("gunship");
+    const field=run.fields[0],hp=run.hp,at=3;
+    const passes=Array.from({length:4},(_,i)=>gunshipPass(field,at,i));
+    assert.ok(passes.every(p=>p.firing&&Math.abs(p.y)>75));
+    assert.ok(passes.some(p=>p.y<0)&&passes.some(p=>p.y>0));
+    const p=passes[0],enemy=run.spawnUnit(run.stage.waves[0].enemies[0],false,0,{x:p.tx,y:p.ty});
+    const distant=run.spawnUnit(enemy.refID,false,0,{x:9999,y:9999});
+    field.ticks=at*4;field.life=field.max-at;
+    run.updateStrike(field,[enemy,distant]);
+    assert.ok(enemy.hp<=0);assert.equal(distant.hp,distant.maxHp);
+    assert.equal(run.hp,hp);
+    assert.equal(field.max,14);
+    const second=gunshipPass(field,10,0);
+    assert.equal(second.dir,-p.dir);
+    enemy.x=second.tx;enemy.y=second.ty;enemy.hp=enemy.maxHp=750;
+    field.ticks=40;field.life=4;run.updateStrike(field,[enemy,distant]);
+    assert.ok(enemy.hp<=0);assert.equal(distant.hp,distant.maxHp);
+    run.updateFields(4.1);
+    assert.equal(run.fields.includes(field),false);
+  }
+});
+
+test("Stasis extends the evolved Bowcaster bolt without delaying the next volley",()=>{
+  const intervals=[],lifetimes=[];
+  for(const rank of [0,5]){
+    const r=new Survivor(6,0);r.gear={caster:9,stasis:rank};r.refreshStats();
+    r.timer.caster=0;r.advanceWeapons(0);
+    intervals.push(r.timer.caster);lifetimes.push(r.shots[0].life);
+  }
+  assert.equal(intervals[1],intervals[0]);
+  assert.ok(lifetimes[1]>lifetimes[0]);
 });

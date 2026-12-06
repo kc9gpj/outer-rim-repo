@@ -170,10 +170,10 @@ test("Returning Star has its own projectile pool and a spent slot can fire again
 
 test("Maul replaces his oldest planted saber when his projectile pool fills",()=>{
   const r=new Survivor(13);r.walking=true;
-  for(let i=0;i<201;i++)r.attack({id:"staff",i,count:201});
-  assert.equal(r.shots.length,200);
+  for(let i=0;i<401;i++)r.attack({id:"staff",i,count:401});
+  assert.equal(r.shots.length,400);
   assert.equal(r.shots[0].index,1);
-  assert.equal(r.shots.at(-1).index,200);
+  assert.equal(r.shots.at(-1).index,400);
 });
 
 test("co-op revival pods fit bounded arenas and stay in linear stage corridors",()=>{
@@ -202,5 +202,30 @@ test("Kamino lets a live eclipse sentinel finish its duel past the pursuit clock
     const repeat=new Survivor(0,10,()=>.5);repeat.fast=fast;repeat.knownRelics=[7];
     repeat.t=r.t;repeat.director();
     assert.ok(repeat.enemies.some(e=>e.reaper));
+  }
+});
+
+test("distant placement requests on bounded stages return usable floor",()=>{
+  for(const world of [11,12,13]){
+    const run=new Survivor(0,world);
+    for(const x of [-12000,12000])for(const y of [-12000,12000]){
+      const pos=run.openGround({x,y},18);
+      assert.equal(run.wallAt(run.tileColumn(pos.x),run.tileRow(pos.y)),0);
+      assert.equal(run.resolveTerrain({...pos},18),false);
+      if(world===12)assert.equal(pos.x,x);
+    }
+  }
+});
+
+test("Mustafar gives the Testament Keeper its own finale until the relic is collected",()=>{
+  for(const fast of [false,true]){
+    const r=new Survivor(0,4);r.fast=fast;r.knownRelics=[7];r.t=1800/(fast?2:1);
+    r.director();
+    const keeper=r.enemies.find(e=>e.testamentKeeper);
+    assert.ok(keeper);r.t+=61;r.director();assert.ok(!r.reaperTime);
+    r.damage(keeper,keeper.hp);
+    const prize=r.drops.find(d=>d.kind==="relic"&&d.relic===9);
+    assert.ok(prize);r.x=prize.x;r.y=prize.y;r.step(1/60);
+    assert.equal(r.mode,"won");assert.ok(r.foundRelics.includes(9));
   }
 });

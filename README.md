@@ -127,7 +127,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 
 | Requirement | Adds to future drafts |
 | --- | --- |
-| Find a sector purge, tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
+| Find a seismic charge (gunship on Geonosis), tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
 | Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
 | Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 horned sentries | Force Lightning / Kyle’s FC-1 / Bossk’s Dioxis Canister |
 | Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Mind Trick |

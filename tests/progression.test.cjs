@@ -822,7 +822,7 @@ test("underleveled duelists take harder telegraphed hits from Vader and Maul",()
   }
 });
 
-test("resuming a boss duel restores the sector's collision radius, including older Maul saves", () => {
+test("resuming a boss duel restores the sector's collision radius, including older Maul and Mortis saves", () => {
   const fs = require("node:fs");
   const vm = require("node:vm");
   const storage = new Map();
@@ -830,8 +830,8 @@ test("resuming a boss duel restores the sector's collision radius, including old
     Galaxy: require("../engine.js"),
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) }
   });
-  for (const [world, radius] of [[5, 42], [6, 20]]) {
-    const run = new Run(0, world);
+  for (const [world, radius] of [[5, 42], [6, 20], [13, 17]]) {
+    const run = world===13 ? new (require("../engine.js").Survivor)(0,world) : new Run(0, world);
     run.fast=true;
     run.t = 1800;
     if (world === 6) run.x = 1710;
@@ -842,14 +842,16 @@ test("resuming a boss duel restores the sector's collision radius, including old
     assert.ok(campaign.checkpoint(run));
     const restored=campaign.restore().enemies.find(e=>e.rank===2);
     assert.equal(restored.r,radius);assert.equal(restored.speed,boss.speed);
+    if(world===13)assert.equal(restored.bodyR,radius);
     const key="outerrim.mission.v2",older=JSON.parse(storage.get(key));
     delete older.enemyPace;
     older.state.enemies.find(e=>e.rank===2).speed=80;
     storage.set(key,JSON.stringify(older));
     const migrated=campaign.restore();
-    assert.equal(migrated.enemies.find(e=>e.rank===2).speed,84);
+    const expectedSpeed=world===13?80:84;
+    assert.equal(migrated.enemies.find(e=>e.rank===2).speed,expectedSpeed);
     campaign.checkpoint(migrated);
-    assert.equal(campaign.restore().enemies.find(e=>e.rank===2).speed,84);
+    assert.equal(campaign.restore().enemies.find(e=>e.rank===2).speed,expectedSpeed);
   }
 });
 
@@ -1225,7 +1227,7 @@ test("fresh and progressed drafts use pickup, time, rank and lifetime unlock cri
   assert.ok(!p.journal.draftUnlocks.includes("staff"));
   solo.t=900;c.record(p,"maul",6,c.evidence(solo));
   assert.ok(p.journal.draftUnlocks.includes("staff"));
-  r.supplyFinds={bacta:4,purge:1,magnet:1,clover:1};
+  r.supplyFinds={bacta:4,seismic:1,magnet:1,clover:1};
   r.cachesOpened=19;r.level=10;r.gear.bolt=7;r.t=600;
   c.record(p,"one",0,c.evidence(r));c.record(p,"one",0,c.evidence(r));
   assert.equal(p.journal.totals[5],4);

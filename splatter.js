@@ -44,7 +44,7 @@ const Splatter=(()=>{
     if(!dead&&run.t-(lastHit.get(e)??-1)<.18)return;
     lastHit.set(e,run.t);
     let list=byRun.get(run);if(!list){list=[];byRun.set(run,list)}
-    const kind=material(run.world,e),pattern=e.frozen>run.t?"ice":patterns[weapon]||"jet";
+    const kind=material(Galaxy.sectorTheme(run.world),e),pattern=e.frozen>run.t?"ice":patterns[weapon]||"jet";
     const size=dead?(e.rank===2?2.1:e.rank?1.45:1):.58;
     const seed=e.id*13+Math.floor(run.t*10),parts=[];
     if(pattern==="cut")angle+=(Art.hash(seed,9)>.5?1:-1)*.95;

@@ -57,7 +57,7 @@ function shop(){
   seals.hidden=!capacity;
   if(capacity){
     $("seal-count").textContent=account.sealed.length+" / "+capacity;
-    const labels={COIN:"Single credit",COINBAG1:"Credit pouch",COINBAGMAX:"Credit cache",ROAST:"Bacta",VACUUM:"Tractor beacon",ROSARY:"Sector purge",NFT:"Flamethrower",OROLOGION:"Ion charge",GILDED:"Credit rush",CLOVER:"Lucky charm"};
+    const labels={COIN:"Single credit",COINBAG1:"Credit pouch",COINBAGMAX:"Credit cache",ROAST:"Bacta",VACUUM:"Tractor beacon",ROSARY:"Bonus seismic charge",NFT:"Flamethrower",OROLOGION:"Ion charge",GILDED:"Credit rush",CLOVER:"Lucky charm"};
     for(const id of [...Object.keys(Galaxy.data.weaponIDs),...Object.keys(Galaxy.data.passiveIDs),...Object.keys(labels)]){
       let button=$("seal-"+id);
       if(!button){button=document.createElement("button");button.id="seal-"+id;button.className="secondary";button.textContent=gear[id]?.[0]||labels[id];button.onclick=()=>{Campaign.seal(id);shop()};$("seal-options").append(button)}
@@ -185,12 +185,12 @@ function select(){
     button.classList.toggle("unrecruited",!!hint);
     button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
-  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorHints[i]:"";b.title=b.disabled?hint.textContent:worlds[i][0]});
+  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorProgress(i,profile.journal):"";b.title=b.disabled?hint.textContent:worlds[i][0]});
   if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"")+(world===4?" Follow Vader’s marker for an optional duel.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
   if(world>=7){
-    const briefing=["Clear a path through stationary spore colonies.","Patrols from a different normal sector arrive each minute.","Hunt the ossuary guardian south of spawn.","Collect field upgrades around the platforms. Pause at spawn to visit the merchant. Watch for the eclipse at 14:00.","Face successive waves of arena bosses.","Follow the passage east and recover the kyber signet.","Defeat the Son at the altar."];
+    const briefing=["Clear a path through stationary spore colonies.","Patrols from a different normal sector arrive each minute.","Hunt the ossuary guardian south of spawn.","Collect field upgrades around the platforms. Pause at spawn to visit the merchant."+(profile.journal.relics.includes(7)?"":" Watch for the eclipse at "+missionTime(840,profile.fast)+"."),"Face successive waves of arena bosses. Force Recall draws field upgrades inside the arena.","Follow the passage east and recover the kyber signet.","Defeat the Son at the altar."];
     $("brief").textContent=briefing[world-7];if(world>=12)$("objective").textContent=briefing[world-7];
   }
   if(!Coop.guest)$("launch").textContent=(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0];
@@ -237,7 +237,7 @@ async function phoneLandscape(){
 
   }catch{}finally{phoneFullscreenPending=false;resize()}
 }
-function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;
+function start(restored=null){if(!testing&&!restored)world=Campaign.playableSector(world,profile);phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;
   if(!restored&&!testing){
     run.forceRecall=profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -252,7 +252,7 @@ function start(restored=null){phoneLandscape();unlockAudio();MenuMusic.stop();Se
     run.vaultUnlocked=run.vaultUnlocked||!!profile.journal.vaultUnlocked;
     run.knownRelics=profile.journal.relics.slice();run.seedFieldUpgrades();
   }
-  if(!testing)run.beginRescue(profile.recruits);cloudCheckpointAt=checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();hud();syncCampaign(true);if(restored)dialog()}
+  if(!testing)run.beginRescue(profile.recruits);cloudCheckpointAt=checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();TerrainArt.prepare(run);previous=performance.now();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
   if(old&&!Campaign.settle(old))return;
   start()};
@@ -281,7 +281,7 @@ function syncCampaign(force=false){
 }
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world;choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
+function home(){Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
@@ -722,6 +722,7 @@ document.addEventListener("keydown",phoneLandscape);
 resize();
 function ground(g,W,H,ox,oy,s){
   g.fillStyle="#"+worlds[world][4];g.fillRect(ox,oy,W,H);
+  if(run.survivor&&world!==6){TerrainArt.sectorFloor(g,world,ox,oy,W,H);return}
   if(world===10||world===8){TerrainArt.stationFloor(g,ox,oy,W,H,true);return}
   if(world===6){TerrainArt.theedFloor(g,run,ox,oy,W,H);return}
   if(world===5){TerrainArt.stationFloor(g,ox,oy,W,H,run.survivor);return}
@@ -808,8 +809,20 @@ function draw(){
   if(drafting&&frozenDraft===run&&draftWidth===arena.width&&draftHeight===arena.height)return;
   frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
   drawMinimap();
+  TerrainArt.prepare(run);
   const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
   g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
+  const drowner=world===9&&run.enemies.find(e=>e.drowner&&e.hp>0);
+  if(drowner&&drowner.y<oy+H){
+    const y=Math.max(oy,drowner.y);
+    g.fillStyle="#407f7470";g.fillRect(ox,y,W,oy+H-y);
+    g.strokeStyle="#99ddba";g.lineWidth=2;g.beginPath();
+    for(let x=Math.floor(ox/12)*12;x<=ox+W+12;x+=12){
+      const wave=y+2*Math.sin(x*.034+(reducedMotion?0:run.t*2));
+      if(x<=ox)g.moveTo(x,wave);else g.lineTo(x,wave);
+    }
+    g.stroke();
+  }
   if(run.reviveChest){
     const pod=run.reviveChest;g.save();g.fillStyle="#164d43";g.strokeStyle="#83ffc3";g.lineWidth=2;
     g.fillRect(pod.x-15,pod.y-11,30,22);g.strokeRect(pod.x-15,pod.y-11,30,22);
@@ -822,10 +835,15 @@ function draw(){
   if(run.courier){
     const d=run.courier;g.save();g.translate(d.x,d.y);
     g.rotate(d.horizontal?(d.direction<0?Math.PI:0):d.direction*Math.PI/2);
-    g.fillStyle="#16181c";g.fillRect(-10,-7,5,14);g.fillRect(5,-7,5,14);
+    for(const x of [-11,7])for(const y of [-6,5]){
+      g.fillStyle="#080a10";g.fillRect(x,y,5,4);g.fillStyle="#58626a";g.fillRect(x+1,y+1,3,1);
+    }
     Art.poly(g,"#090d12",[-15,-4,-9,-8,8,-8,15,-3,15,5,-15,5]);
     Art.poly(g,"#454a4e",[-13,-3,-8,-7,7,-7,12,-3]);
-    g.fillStyle="#666c70";g.fillRect(-7,-9,9,2);g.fillRect(4,-9,3,2);
+    Art.poly(g,"#29333c",[-14,-2,10,-2,15,1,13,4,-14,4]);
+    g.fillStyle="#667179";g.fillRect(-9,-8,12,2);g.fillRect(-7,-10,8,2);
+    g.fillStyle="#181e27";for(let x=-9;x<4;x+=3)g.fillRect(x,-2,1,5);
+    g.fillStyle="#89969a";g.fillRect(6,-6,3,1);
     g.fillStyle="#ffcf69";g.fillRect(10,-2,3,2);g.restore();
   }
   for(const trooper of run.squad||[])Art.hero(g,3,trooper.x,trooper.y,.78,true,trooper,reducedMotion);
@@ -844,6 +862,7 @@ function draw(){
     Art.operative(g,camp.pilot,camp.x,camp.y,1,false);g.textAlign="center";g.fillStyle="#fff";g.font="bold 12px monospace";
     g.fillText(camp.pilot===8?"Challenge Darth Vader":free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&(e.guardPilot??4+world)===camp.pilot&&e.hp>0).length,camp.x,camp.y-78);g.restore();
   }
+  if(run.fields.some(f=>f.k==="orbital"))Art.destroyer(g,ox+W*.71,oy+H*.15,2.4);
   for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
   const itemGuides=[],showItems=profile.itemGuides&&hasItemAtlas();
@@ -941,7 +960,7 @@ function draw(){
         for(const side of [-1,1]){g.beginPath();g.ellipse(side*e.r*.3,0,e.r*.7,e.r*1.35,side*.48,0,Math.PI*2);g.stroke()}
         g.restore();
       }
-      g.save();g.translate(0,-lift);Art.enemy(g,world,e);g.restore();
+      g.save();g.translate(0,-lift);Art.enemy(g,world,e,run.t);g.restore();
       g.strokeStyle="#ff617a";g.lineWidth=2;g.beginPath();g.ellipse(e.x,e.y-lift-4,e.r*.75,3,0,0,7);g.stroke();
       for(let i=0;i<2;i++){
         const h=(i+.5)*e.r*.62;
@@ -949,10 +968,10 @@ function draw(){
         g.ellipse(e.x,e.y-lift-h,e.r*(.85-i*.15),3,i?.28:-.28,0,Math.PI*1.65);g.stroke();
       }
     }else if(!reducedMotion&&e.action==="acklay"){
-      g.save();g.translate(e.x,e.y+e.r);g.scale(1,1+.16*Math.min(1,e.clock/.65));g.translate(-e.x,-e.y-e.r);Art.enemy(g,world,e);g.restore();
+      g.save();g.translate(e.x,e.y+e.r);g.scale(1,1+.16*Math.min(1,e.clock/.65));g.translate(-e.x,-e.y-e.r);Art.enemy(g,world,e,run.t);g.restore();
     }else if(!reducedMotion&&world===3&&e.role===2&&e.rank!==2&&!e.action&&!(e.frozen>run.t)){
-      g.save();g.translate(e.x,e.y);g.rotate(run.t*7);g.scale(.83,.83);g.translate(-e.x,-e.y);Art.enemy(g,world,e);g.restore();
-    }else Art.enemy(g,world,e);
+      g.save();g.translate(e.x,e.y);g.rotate(run.t*7);g.scale(.83,.83);g.translate(-e.x,-e.y);Art.enemy(g,world,e,run.t);g.restore();
+    }else Art.enemy(g,world,e,run.t);
     if(recoil)g.restore();
     if(e.mini!==undefined){
       g.save();g.font="bold 11px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#11151c";g.fillStyle=Galaxy.sectorGlows[world];
@@ -1141,7 +1160,7 @@ function draw(){
     marker(maul||Galaxy.landmarks[6],label,"#ff9d88",0);
   }
   if(nearestChest)marker(nearestChest,"Chest","#ffcc70",32);
-  const boss=run.enemies.find(e=>e.vader&&Math.hypot(e.x-run.x,e.y-run.y)<340)||run.enemies.find(e=>e.rank===2)||run.enemies.find(e=>e.mini!==undefined);
+  const boss=run.enemies.find(e=>e.vader&&Math.hypot(e.x-run.x,e.y-run.y)<340)||run.enemies.find(e=>e.rank===2)||run.enemies.find(e=>e.hp>0&&(e.mini!==undefined||run.survivor&&e.rank===1));
   if(boss){
     const bx=(boss.x-ox)*s,by=(boss.y-oy)*s;
     if(boss!==vader&&boss!==maul&&(bx<side+30||bx>cw-side-30||by<95||by>ch-50)){
@@ -1149,12 +1168,14 @@ function draw(){
       g.save();g.translate(x,y);g.rotate(Math.atan2(by-ch/2,bx-cw/2));Art.poly(g,"#ff9d88",[12,0,-7,-7,-4,0,-7,7]);g.restore();
     }
     g.fillStyle="#151924dd";g.fillRect(cw*.25,ch-47,cw*.5,6);g.fillStyle=boss.enraged?"#ff4433":"#ff947a";g.fillRect(cw*.25,ch-47,cw*.5*boss.hp/boss.maxHp,6);
-    g.fillStyle="#ffe5da";g.textAlign="center";g.font="bold 13px monospace";g.fillText((boss.vader?"Darth Vader":boss.mini===undefined?worlds[world][2]:Galaxy.minibosses[world][boss.mini][0]).toUpperCase()+(boss.enraged?" · ENRAGED":""),cw*.5,ch-53);
+    g.fillStyle="#ffe5da";g.textAlign="center";g.font="bold 13px monospace";g.fillText((boss.vader?"Darth Vader":boss.mini!==undefined?Galaxy.minibosses[world][boss.mini][0]:boss.rank===2?worlds[world][2]:boss.mara?"Mara Jade":boss.eclipse?"Eclipse Sentinel":boss.testamentKeeper?"Testament Keeper":boss.archiveKeeper?"Archive Keeper":boss.species||"Miniboss").toUpperCase()+(boss.enraged?" · ENRAGED":""),cw*.5,ch-53);
   }
 
 }
 const powerIds=Object.keys({...Galaxy.data.weaponIDs,...Galaxy.data.passiveIDs});
-function trainingCap(){if(["darts","flechettes","plasmaDarts"].includes(testPower))return 6;return Galaxy.sheet(testPower).length+(Galaxy.sheet(testPower)[0].evoInto?1:0)}
+function trainingEvolves(id){return !!Galaxy.data.weaponIDs[id]&&!!Galaxy.sheet(id)[0].evoInto&&!["darts","flechettes"].includes(id)}
+function trainingCap(id=testPower){return Galaxy.sheet(id).length+Number(trainingEvolves(id))}
+const practiceModifierRank=id=>Math.min(4,Galaxy.sheet(id).length);
 let practiceModifier="";
 function labButtons(id,items,choose){
   const group=$(id);
@@ -1167,7 +1188,7 @@ function labButtons(id,items,choose){
 function markLab(id,value){
   for(const button of $(id).children)button.setAttribute("aria-pressed",String(button.dataset.value===String(value)));
 }
-labButtons("modifier",[["","None"],...["emitter","stasis","splitter","accelerator","cell","lens","holocron"].map(k=>[k,gear[k][0]+" IV"])],id=>{practiceModifier=id;demo()});
+labButtons("modifier",[["","None"],...["emitter","stasis","splitter","accelerator","cell","lens"].map(k=>[k,gear[k][0]+" "+["","I","II","III","IV"][practiceModifierRank(k)]])],id=>{practiceModifier=id;demo()});
 labButtons("rare-pickups",Object.entries(Galaxy.rareSupplies),kind=>{
   if(testing&&run?.mode==="play")run.drops.push({kind,v:0,x:run.x+42,y:run.y+12});
 });
@@ -1191,17 +1212,18 @@ $("impact").onclick=()=>{
 
 function demo(){
  $("drill-throw").hidden=true;
- const active=gear[testPower].length===4,evolves=!!Galaxy.sheet(testPower)[0].evoInto&&!["darts","flechettes"].includes(testPower);
+ const active=!!Galaxy.data.weaponIDs[testPower],evolves=trainingEvolves(testPower);
  run=new Galaxy.Survivor(pilot,world);syncViewport();run.training=true;run.nextElite=Infinity;run.spawnAt=Infinity;run.gear={};run.t=1;run.x=0;run.y=0;run.facing=0;
  if(!active)run.gear[Galaxy.starter(pilot)]=1;
  const modifier=practiceModifier;
- if(active&&modifier)run.gear[modifier]=4;
+ if(active&&modifier)run.gear[modifier]=practiceModifierRank(modifier);
  $("modlabel").hidden=!active;
  if(active)run.gear[testPower]=testRank;
  else for(let rank=0;rank<testRank;rank++)run.upgrade(testPower);
  if(["siphon","bacta"].includes(testPower))run.hp=run.maxHp*.5;
  
- for(let j=0;j<8;j++){run.spawn(j%3);const e=run.enemies.at(-1);e.x=32+(j%4)*25;e.y=(j<4?-1:1)*(14+7*(j%3));e.hp=e.maxHp=j===0?165:65}
+ const targetType=run.stage.waves[0].enemies[0]||"BAT1";
+ for(let j=0;j<8;j++){const e=run.spawnUnit(targetType,false,0,{x:32+(j%4)*25,y:(j<4?-1:1)*(14+7*(j%3))});e.hp=e.maxHp=j===0?165:65}
  if(["magnet","archive","ration","cipher"].includes(testPower))for(let j=0;j<12;j++){const a=j*Math.PI/6,r=80+32*(j%4);run.drops.push({x:Math.cos(a)*r,y:Math.sin(a)*r,v:1})}
  run.refreshStats();if(active)run.advanceWeapons(0);
  run.spawnAt=3.5;
@@ -1237,7 +1259,7 @@ $("test-launch").onclick=()=>{testing=true;testPower=Galaxy.starter(pilot);testR
 $("max-rank").onclick=()=>{const cap=trainingCap();testRank=testRank===cap?1:cap;demo()};
 labButtons("swap",rosterOrder.map(id=>[id,pilots[id].name]),id=>{pilot=Number(id);testPower=Galaxy.starter(pilot);testRank=1;demo()});
 labButtons("rack",powerIds.map(id=>[id,gear[id][0]]),id=>{testPower=id;testRank=1;demo()});
-labButtons("grade",Array.from({length:Math.max(...powerIds.map(id=>Galaxy.sheet(id).length+1))},(_,i)=>[i+1,i+1]),rank=>{testRank=Number(rank);demo()});
+labButtons("grade",Array.from({length:Math.max(...powerIds.map(id=>trainingCap(id)))},(_,i)=>[i+1,i+1]),rank=>{testRank=Number(rank);demo()});
 $("replay").onclick=demo;$("leave").onclick=home;
 let seismicQuiet=false;
 function setSeismicQuiet(quiet){

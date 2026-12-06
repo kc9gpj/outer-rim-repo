@@ -1,6 +1,6 @@
 const Coop=(()=>{
   const token=new URLSearchParams(location.hash.slice(1)).get("join");
-  let connection=null,url="",mate=null,returning=null,identity="",partner=null,mx=0,my=0,inputAt=0,lastFrame=0,lastInput="",round=0,lastLevel=0,ui="";
+  let connection=null,url="",mate=null,returning=null,identity="",partner=null,mx=0,my=0,inputAt=0,lastFrame=0,lastInput="",round=0,ui="";
   let encode=CoopSync.encoder(),decode=CoopSync.decoder();
   let relativeMotion=false,binaryFrames=false,compressFrames=false,pendingFrame=null;
   let guest=!!token,browsedRoom="",requestedInvite=false,listing=null,lastListed=0,retryAt=0;
@@ -99,21 +99,21 @@ const Coop=(()=>{
     mate.onCredit=amount=>{run.credits=Math.round((run.credits+amount)*100)/100;run.onCredit(amount)};
 
     if(!resume)mate.equip(redraw?{redraw}:{});
-    if(mate.mode==="choice"&&(mate.level<run.level||run.mode!=="choice"))mate.choose(0);
-    mate.chestReveals=[];mate.x=run.x+32;mate.y=run.y;run.resolveTerrain(mate,10);
+    mate.setViewport(guestWidth,guestHeight);
+    mate.x=run.x+32;mate.y=run.y;run.resolveTerrain(mate,10);
     if(run.survivor)mate.lightSources=run.lightSources;
     mate.region="";mate.cells=run.cells;mate.rubble=run.rubble;mate.updateRegion();
     mate.t=run.t;mate.fast=run.fast;mate.stageOffset=run.stageOffset;
-    for(let lv=mate.level+1;lv<=run.level;lv++){mate.level=lv;mate.roll();if(lv!==run.level||run.mode!=="choice")mate.choose(0)}
+    advanceGuestLevel();
     mate.scoreOwner="P2/"+mate.pilot;
     mate.damage=(enemy,damage,angle,push,weapon,visual)=>run.damage(enemy,damage,angle,push,weapon,visual,mate.scoreOwner);
     Object.defineProperty(run,"wingmate",{value:mate,configurable:true});
     for(const actor of [mate,run])Object.defineProperty(actor,"coopActive",{value:true,configurable:true});
-    scale(run,true);round++;lastLevel=run.level;mx=my=0;lastFrame=0;
+    scale(run,true);round++;mx=my=0;lastFrame=0;
   }
   function validUnlocks(keys){return Array.isArray(keys)?Object.keys({...Galaxy.data.weaponIDs,...Galaxy.data.passiveIDs}).filter(k=>keys.includes(k)):[]}
   function redeploy(){
-    const destination=nextPlanet??world,operative=nextPilot??pilot;
+    const {planet:destination,pilot:operative}=nextCrew();
     if(!mate){disconnect();world=destination;pilot=operative;start();return}
     send({type:"rewards",reward:rewards()});
     const redraw=mate.perks?.redraw||0,nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks;
@@ -131,7 +131,7 @@ const Coop=(()=>{
     }
   }
   function nextCrew(){
-    return {planet:nextPlanet??world,pilot:nextPilot??pilot,wing:wingPilot??other()?.pilot};
+    return {planet:guest?(run?.nextPlanet??world):Campaign.playableSector(nextPlanet??world,profile),pilot:nextPilot??pilot,wing:wingPilot??other()?.pilot};
   }
   function disconnect(){
     if(mate&&run)send({type:"rewards",reward:rewards()});
@@ -156,7 +156,7 @@ const Coop=(()=>{
     sock.onopen=()=>{if(join)send({type:"join",pilot,redraw:Campaign.bank().ranks.redraw||0,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
     sock.onclose=()=>{
       if(sock!==connection)return;
-      connection=null;listing=null;retryAt=performance.now()+15000;if(guest||mate)detach();url="";
+      connection=null;listing=null;retryAt=performance.now()+15000;if(mate)returning=mate;if(guest||mate)detach();url="";
       if(browsedRoom){
         const playing=!!run;
         browsedRoom="";
@@ -202,7 +202,8 @@ const Coop=(()=>{
         mx=Math.max(-1,Math.min(1,msg.x));my=Math.max(-1,Math.min(1,msg.y));inputAt=performance.now();
         inputStamp=Number.isFinite(msg.at)?msg.at:0;appliedSeconds=0;
         if(Number.isFinite(msg.w)&&Number.isFinite(msg.h)){
-          guestWidth=Math.max(320,Math.min(8192,msg.w));guestHeight=Math.max(240,Math.min(8192,msg.h));
+          const width=Math.max(320,Math.min(8192,msg.w)),height=Math.max(240,Math.min(8192,msg.h));
+          if(width!==guestWidth||height!==guestHeight){guestWidth=width;guestHeight=height;mate.setViewport(width,height)}
         }
       }
       if(msg.type==="redraw"&&msg.round===round&&mate.mode==="choice"&&mate.survivor&&mate.canRedraw&&mate.redrawsLeft>0){mate.draftAction("redraw");round++}
@@ -251,7 +252,14 @@ const Coop=(()=>{
   function after(){
     if(!mate)return;
     run.updateCoopRevival();
-    if(run.level!==lastLevel&&mate.mode!=="choice"){lastLevel=run.level;mate.level=run.level;if(mate.survivor)mate.refreshStats();if(!mate.downed)mate.roll();round++}
+    advanceGuestLevel();
+  }
+  function advanceGuestLevel(){
+    if(mate.level>=run.level||mate.mode!=="play"||["lost","won"].includes(run.mode))return;
+    mate.level=mate.downed?run.level:mate.level+1;
+    if(mate.survivor)mate.refreshStats();
+    if(!mate.downed)mate.roll();
+    round++;
   }
   const blocked=()=>guest?waiting:!!mate&&(mate.mode==="choice"||!!mate.chestReveals?.length);
   function other(){
@@ -279,7 +287,8 @@ const Coop=(()=>{
     state.drops=state.drops.filter(d=>d.v<=0||near(d));
     state.fx=state.fx.filter(f=>f.k!=="spark"&&f.k!=="damage"||near(f));
     state.mode=["lost","won"].includes(run.mode)?run.mode:mate.mode==="choice"?"choice":run.mode==="paused"?"paused":"play";
-    if(["won","lost"].includes(state.mode)){state.nextPlanet=nextPlanet??world;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
+    if(["won","lost"].includes(state.mode)){state.nextPlanet=nextCrew().planet;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
+    if(mate.mode==="choice")state.level=mate.level;
     state.chestReveals=mate.chestReveals||[];
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
     state.partnerReward=mate.downed?visibleReward(run):null;
@@ -323,6 +332,7 @@ const Coop=(()=>{
     nextPlanet=msg.state.nextPlanet??null;wingPilot=msg.state.nextHost??null;
     partner={...msg.state.partner};round=msg.round;guestSeconds=msg.seconds;
     Object.assign(run,msg.state);
+    if(!receivedAt)TerrainArt.prepare(run);
     run.shots=msg.state.shots.map(shot=>({...shot}));
     run.hazards=msg.state.hazards.map(hazard=>({...hazard}));
     run.updateRegion();
