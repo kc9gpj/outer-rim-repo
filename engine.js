@@ -373,7 +373,7 @@ const Galaxy = (() => {
         }
         this.fields.push({k:kind,...drop,r:kind==="gunship"?(this.halfW||420):kind==="tiebomber"?(this.halfH||300)+40:Math.min(this.halfW||420,520),max,life:max,ticks:0});
         this.notice=rareSupplies[kind];this.messageUntil=this.t+max;
-        if(kind!=="seismic"&&kind!=="orbital")this.events.add(kind);
+        if(kind!=="seismic")this.events.add(kind);
         return;
       }
       if(kind==="credits"){this.notice="+"+this.earnCredits(10)+" Galactic Credits"}
@@ -490,6 +490,7 @@ const Galaxy = (() => {
       }
       if(!target){ally.fireAt=this.t+.12;return}
       const angle=Math.atan2(target.y-ally.y,target.x-ally.x),weapon=pilots[ally.pilot].weapon;
+      const owner="ally/"+ally.pilot;
       const damage=43+Math.min(25,this.combatTime/60)*3;
       if(weapon==="twins"&&range>106+target.r){ally.fireAt=this.t+.12;return}
       if(weapon==="rockets"){
@@ -511,13 +512,13 @@ const Galaxy = (() => {
       }
       if(weapon!=="thermal")this.events.add(weapon);
       if(weapon==="choke"){
-        this.grip(target,damage,.75,false);ally.fireAt=this.t+1.9;return;
+        this.grip(target,damage,.75,false,owner);ally.fireAt=this.t+1.9;return;
       }
       if(weapon==="arc"||weapon==="siphon"){
         const drain=weapon==="siphon";
         const zap=(from,to,power)=>{
           this.fx.push({k:drain?"tether":"arc",x:from.x,y:from.y,tx:to.x,ty:to.y,a:angle,r:2,life:.32});
-          this.damage(to,power,Math.atan2(to.y-from.y,to.x-from.x),0,weapon);
+          this.damage(to,power,Math.atan2(to.y-from.y,to.x-from.x),0,weapon,weapon,owner);
         };
         zap(ally,target,damage);
         if(drain)this.fx.push({k:"siphon",x:ally.x,y:ally.y,r:40,a:angle,arc:Math.PI,life:.32});
@@ -530,7 +531,7 @@ const Galaxy = (() => {
       const saber=weapon==="throw",grenade=weapon==="thermal",speed=grenade?370:480;
       for(let i=0;i<(saber?2:1);i++){
         const aim=angle+(saber?(i-.5)*.085:0),life=grenade?.55:.78;
-        const shot={k:weapon,allyPilot:ally.pilot,x:ally.x,y:ally.y,vx:speed*Math.cos(aim),vy:speed*Math.sin(aim),speed,angle:aim,life,max:life,size:1,hit:new Set(),damage:damage*(saber?.53:grenade?1.25:1),pierce:saber?2:1};
+        const shot={k:weapon,allyPilot:ally.pilot,scoreOwner:owner,x:ally.x,y:ally.y,vx:speed*Math.cos(aim),vy:speed*Math.sin(aim),speed,angle:aim,life,max:life,size:1,hit:new Set(),damage:damage*(saber?.53:grenade?1.25:1),pierce:saber?2:1};
         if(grenade)Object.assign(shot,{landX:target.x,landY:target.y,flight:.46,blast:49});
         this.shots.push(shot);
       }
@@ -848,7 +849,10 @@ const Galaxy = (() => {
       }
       if(!this.hp){
         if(this.coopActive){this.downed=true;this.walking=false;this.kx=this.ky=0;this.shots=[];this.fields=[]}
-        else this.mode=this.reaperTime?"won":"lost";
+        else{
+          if(!this.reaperTime&&this.mode!=="lost")this.events.add("defeat");
+          this.mode=this.reaperTime?"won":"lost";
+        }
       }
     }
     revivalSite(survivor,angle,distance){
@@ -1228,13 +1232,16 @@ const Galaxy = (() => {
       if(this.deflectDrill){this.notice="Deflected";this.messageUntil=this.t+.6}
       return true;
     }
+    hazardOverlaps(x,y,radius,legacyBody){
+      return Math.hypot(x-this.x-(this.bodyOffsetX||0),y-this.y-(this.bodyOffsetY||0))<radius+(this.playerRadius||legacyBody);
+    }
     advanceHazards(dt){
       for(const h of this.hazards){
         if(this.world===6&&Math.hypot(h.x-1920,h.y)<245){h.age=h.limit;continue}
         if(h.k==="aatShell"){
           h.age+=dt;
           if(h.age<h.limit)continue;
-          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+8)target.hurt(h.damage??13,Math.atan2(target.y-h.fromY,target.x-h.fromX));
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(target.hazardOverlaps(h.x,h.y,h.r,8))target.hurt(h.damage??13,Math.atan2(target.y-h.fromY,target.x-h.fromX));
           this.fx.push({k:"booma",x:h.x,y:h.y,r:h.r,life:.32,tank:true});continue;
         }
         if(h.k==="booma"||h.k==="crossbolt"||h.k==="ewokSpear"){
@@ -1258,6 +1265,7 @@ const Galaxy = (() => {
         if(h.wait>0){h.wait-=dt;if(h.wait<=0&&h.k==="bolt")this.events.add(this.world===5&&h.heavy?"stationCannon":"enemyBolt");continue}
         h.age+=dt;
         if(h.k==="bolt"){
+          if(this.survivor&&this.shotWall(h.x,h.y,h.vx*dt,h.vy*dt)){h.age=h.limit;continue}
           h.x+=h.vx*dt;h.y+=h.vy*dt;
           if(h.cover||this.world===1){
             const cell=this.cell(Math.round(h.x/cellSize),Math.round(h.y/cellSize));
@@ -1271,12 +1279,12 @@ const Galaxy = (() => {
           }else{
             const mate=this.wingmate;
             if(mate&&!mate.downed&&mate.deflectBolt(h))continue;
-            if(mate&&!mate.downed&&Math.hypot(mate.x-h.x,mate.y-h.y)<13){
+            if(mate&&!mate.downed&&mate.hazardOverlaps(h.x,h.y,0,13)){
               mate.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy);h.age=h.limit;continue;
             }
             const distance=Math.hypot(this.x-h.x,this.y-h.y);
             if(distance<=27&&this.deflectBolt(h))continue;
-            if(distance<13){
+            if(this.hazardOverlaps(h.x,h.y,0,13)){
               this.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy);h.age=h.limit;
               if(this.deflectDrill){this.notice=this.saberAway?"Saber away":"Bolt hit";this.messageUntil=this.t+.6}
             }
@@ -1630,7 +1638,7 @@ const Galaxy = (() => {
               const distance=Math.max(0,Math.hypot(e.x-f.tx,e.y-f.ty)-e.r);
               if(distance>=f.r)continue;
               const strength=Math.min(1,1.3-.8*distance/f.r);
-              this.damage(e,f.damage*strength,Math.atan2(e.y-f.ty,e.x-f.tx),24*strength,"rockets");
+              this.damage(e,f.damage*strength,Math.atan2(e.y-f.ty,e.x-f.tx),24*strength,"rockets","rockets",f.scoreOwner);
             }
           }
           continue;
@@ -1669,10 +1677,10 @@ const Galaxy = (() => {
       if(evolved)this.fx.push({k:"gripCollapse",x:e.x,y:e.y-5,r:Math.min(38,e.r+15),life:.32});
       this.damage(e,damage,Math.atan2(e.y-this.y,e.x-this.x),0,"choke","choke",owner);
     }
-    grip(e,damage,hold,evolved){
+    grip(e,damage,hold,evolved,owner=this.scoreOwner){
       const duration=this.controlDuration(e,hold*(e.rank===2?.35:e.mini!==undefined?.45:1));
-      if(!duration){this.releaseGrip(e,damage,evolved);return}
-      e.gripUntil=this.t+duration;e.gripDamage=damage;e.gripOwner=this.scoreOwner;e.evolvedGrip=evolved;e.dash=0;e.windup=0;
+      if(!duration){this.releaseGrip(e,damage,evolved,owner);return}
+      e.gripUntil=this.t+duration;e.gripDamage=damage;e.gripOwner=owner;e.evolvedGrip=evolved;e.dash=0;e.windup=0;
     }
     castDiscipline(k,lv){
       if(k==="gauntlet"){
@@ -1748,16 +1756,16 @@ const Galaxy = (() => {
         const lateral=dy*cos-dx*sin,offset=(depth-crossing)*.38;
         for(const side of [-1,1]){
           if(e.hp>0&&Math.abs(lateral-side*offset)<=10+e.r)
-            this.damage(e,damage,Math.atan2(dy,dx),6,"twins");
+            this.damage(e,damage,Math.atan2(dy,dx),6,"twins","twins",origin===this?this.scoreOwner:"ally/"+origin.pilot);
         }
       }
     }
     startRotors(angle,reach,damage,evolved,owner=this){
-      this.fields.push({k:"rotors",ally:owner!==this,x:owner.x,y:owner.y,a:angle,r:reach,damage,evolved,life:.56,max:.56,ticks:0});
+      this.fields.push({k:"rotors",ally:owner!==this,allyPilot:owner!==this?owner.pilot:undefined,x:owner.x,y:owner.y,a:angle,r:reach,damage,evolved,life:.56,max:.56,ticks:0});
       this.events.add("rotors");
     }
     updateRotors(f,targets){
-      const owner=f.ally?this.secondAlly:this;
+      const owner=f.ally?(f.allyPilot===undefined?this.secondAlly:[this.ally,this.secondAlly].find(a=>a?.pilot===f.allyPilot)):this;
       if(!owner){f.life=0;return}
       f.x=owner.x;f.y=owner.y;
       const c=Math.cos(f.a),s=Math.sin(f.a),r=f.r;
@@ -1767,7 +1775,7 @@ const Galaxy = (() => {
           const dx=e.x-f.x,dy=e.y-f.y,forward=dx*c+dy*s,lateral=dy*c-dx*s;
           const depth=f.evolved?Math.abs(forward):forward;
           if((depth-r*.48)**2+(Math.abs(lateral)-r*.32)**2<(r*.58+e.r)**2){
-            this.damage(e,f.damage,Math.atan2(dy,dx),0,"rotors");
+            this.damage(e,f.damage,Math.atan2(dy,dx),0,"rotors","rotors",f.ally?"ally/"+owner.pilot:this.scoreOwner);
             if(this.pilot===11&&!f.ally&&e.mini!==undefined&&e.hp<=0)f.cough=true;
           }
         }
@@ -1890,7 +1898,7 @@ const Galaxy = (() => {
     }
     launchRocket(source,target,r,damage,delay,evolved){
       const flight=.32+Math.min(.16,Math.hypot(target.x-source.x,target.y-source.y)/2200);
-      this.fields.push({k:"wristRocket",x:source.x,y:source.y-6,tx:target.x,ty:target.y,r,flight,life:delay+flight,max:delay+flight,damage,evolved});
+      this.fields.push({k:"wristRocket",scoreOwner:source===this?this.scoreOwner:"ally/"+source.pilot,x:source.x,y:source.y-6,tx:target.x,ty:target.y,r,flight,life:delay+flight,max:delay+flight,damage,evolved});
       this.events.add("rocketLaunch");
     }
     fire(k,rank){
@@ -2068,7 +2076,7 @@ const Galaxy = (() => {
               const dx=e.x-s.x,dy=e.y-s.y;
               if(Math.hypot(dx,dy)>=s.blast+e.r)continue;
               const overlap=s.blastGroup!==undefined&&e.lastBlastGroup===s.blastGroup;
-              this.damage(e,s.damage*(overlap?.45:1),Math.atan2(dy,dx),48,"thermal");
+              this.damage(e,s.damage*(overlap?.45:1),Math.atan2(dy,dx),48,"thermal","thermal",s.scoreOwner);
               if(s.blastGroup!==undefined)e.lastBlastGroup=s.blastGroup;
             }
           }
@@ -2085,7 +2093,7 @@ const Galaxy = (() => {
           }
           if(s.squadVolley&&!s.hit.size)this.fx.push({k:"volleyImpact",x:e.x,y:e.y,a:Math.atan2(s.vy,s.vx),life:.22});
           const damage=s.k==="throw"&&s.hit.size?s.damage*.75:s.damage;
-          s.hit.add(e.id);s.pierce--;this.damage(e,damage,s.k==="remote"?Math.atan2(e.y-s.y,e.x-s.x):Math.atan2(s.vy,s.vx),s.k==="caster"?23:0,s.k,s.squadShot?"echo":s.k);
+          s.hit.add(e.id);s.pierce--;this.damage(e,damage,s.k==="remote"?Math.atan2(e.y-s.y,e.x-s.x):Math.atan2(s.vy,s.vx),s.k==="caster"?23:0,s.k,s.squadShot?"echo":s.k,s.scoreOwner);
           if(this.pilot===6&&s.k==="caster"&&e.hp<=0&&e.mini!==undefined&&!s.roared){
             s.roared=true;this.events.add("chewieRoar");
           }

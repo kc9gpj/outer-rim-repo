@@ -369,3 +369,32 @@ test("Stasis extends the evolved Bowcaster bolt without delaying the next volley
   assert.equal(intervals[1],intervals[0]);
   assert.ok(lifetimes[1]>lifetimes[0]);
 });
+
+test("upgrade cards show the operative's volley timing and projectile count",()=>{
+  assert.match(new Survivor(10).describeRank("lightning"),/0\.45 s cooldown/);
+  assert.match(new Survivor(4).describeRank("twins"),/3 per attack/);
+  assert.match(new Survivor(0).describeRank("choke"),/6 s cooldown/);
+});
+
+test("pacified ranged enemies cannot fire and solid cover stops live bolts",()=>{
+  const r=new Survivor(0,2,()=>.5);
+  const e=r.spawnUnit("PILE1",false,0,{x:0,y:0});
+  e.firePeriod=1;e.nextAttack=0;e.harmless=true;
+  r.advanceEnemy(e,100,0,100,0);
+  assert.equal(r.hazards.length,0);
+  e.harmless=false;r.advanceEnemy(e,100,0,100,0);
+  assert.equal(r.hazards.length,1);
+  r.shotWall=()=>({t:.5});r.advanceHazards(.016);
+  assert.equal(r.hazards.length,0);
+});
+
+test("a rescue companion's shot credits the companion even after extraction",()=>{
+  const r=new Survivor(0,0,()=>.5);
+  const e=r.spawnUnit("BAT1",false,0,{x:10,y:18});
+  r.ally={pilot:14,x:-32,y:18,until:60,fireAt:0};
+  r.updateAlly("ally",0);r.ally=null;
+  for(let i=0;i<10;i++)r.advanceShots(1/60);
+  assert.equal(r.scorecard["ally/14"].kills,1);
+  assert.ok(r.scorecard["ally/14"].weapons.dl44>0);
+  assert.equal(r.scorecard[r.scoreOwner],undefined);
+});

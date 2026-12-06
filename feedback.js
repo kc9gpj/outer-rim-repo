@@ -207,8 +207,8 @@ const CombatAudio=(()=>{
     voice(audio,"sine",pitch*1.006,pitch,length,volume,6000,delay);
     voice(audio,"triangle",pitch*2,pitch*2,length*.42,volume*.3,5400,delay);
   }
-  const clips={},alias={rotors:"saber",cleave:"saber"},files={rocketLaunch:"boba-rocket-launch",rocketImpact:"boba-rocket-impact",saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
-    rocketLaunch:-27,rocketImpact:-25,stationCannon:-23,"tavion-arrival":-20,"desann-arrival":-20,seismic:-15,tiebomber:-20,ywing:-20,superlaser:-20,"proton-impact":-28,"r2d2-chest":-22,bolt:-28,enemyBolt:-29,blast:-25,thermal:-25,crush:-25,well:-25,siphon:-27,arc:-27,pulse:-26,
+  const clips={},alias={rotors:"saber",cleave:"saber"},files={orbital:"stationCannon",rocketLaunch:"boba-rocket-launch",rocketImpact:"boba-rocket-impact",saber:"saber-eaw",bolt:"bolt-eaw",enemyBolt:"enemybolt-eaw",parry:"parry-eaw",blast:"blast-eaw",arc:"arc-eaw",caster:"caster-eaw",pulse:"pulse-eaw",cryo:"cryo-eaw",siphon:"siphon-jka",revive:"revive-eaw",evolve:"evolve-eaw",scrap:"scrap-eaw",break:"break-eaw",well:"well-jka",deflect:"deflect-eaw",shatter:"shatter-jka"},gains={
+    orbital:-23,rocketLaunch:-27,rocketImpact:-25,stationCannon:-23,"tavion-arrival":-20,"desann-arrival":-20,seismic:-15,tiebomber:-20,ywing:-20,superlaser:-20,"proton-impact":-28,"r2d2-chest":-22,bolt:-28,enemyBolt:-29,blast:-25,thermal:-25,crush:-25,well:-25,siphon:-27,arc:-27,pulse:-26,
     saber:-28,throw:-27,caster:-28,parry:-25,deflect:-26,
     cryo:-27,echo:-28,remote:-28,evolve:-21,elite:-24,
     revive:-21,scrap:-31,break:-29,shatter:-27
@@ -455,6 +455,7 @@ const CombatAudio=(()=>{
       }else{chime(audio,349.23,0,.09,.24);chime(audio,523.25,.11,.095,.29)}
       return;
     }
+    if(id==="defeat"){chime(audio,220,0,.07,.22);chime(audio,146.83,.16,.06,.38);return}
     if(id==="courierPaid"){chime(audio,660,0,.075,.12);chime(audio,990,.09,.08,.24);return}
     if(id==="rescue"){[440,554,659].forEach((pitch,i)=>chime(audio,pitch,i*.09));return}
     if(id==="enemyBolt"){voice(audio,"sawtooth",590,93,.12,.04,1750);return}

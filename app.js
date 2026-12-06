@@ -325,7 +325,7 @@ function loadout(){
     const label=weapon?"Weapons":"Upgrades";
     const slots=Array.from({length:Math.max(items.length,(run.survivor?6:Galaxy.slotLimit))},(_,i)=>{
       if(!items[i])return '<span class="loadslot vacant" role="img" aria-label="Empty '+(weapon?'weapon':'upgrade')+' slot">·</span>';
-      const [id,rank]=items[i],evolved=weapon&&rank===(run.survivor?9:7),name=gear[id][evolved?3:0];
+      const [id,rank]=items[i],evolved=weapon&&(run.survivor?Galaxy.evolvedWeapon(id,rank):rank===7),name=gear[id][evolved&&(!run.survivor||rank===9)?3:0];
       const detail=name+' · '+(evolved?'Evolved':'Rank '+rank);
       return '<span class="loadslot filled '+(run.lastUpgrade===id?"upgraded":"")+'" role="img" aria-label="'+detail+'" title="'+detail+'">'+powerIcon(id,evolved)+'<b class="loadrank">'+(evolved?'★':rank)+'</b><span class="loadname">'+name+'</span></span>';
     }).join("");
@@ -336,7 +336,7 @@ function recipe(k){
   if(run.survivor){
     if(["darts","flechettes"].includes(k))return "Rank VI + chest → "+gear[k][3];
     if(k==="plasmaDarts")return "Final form · maximum rank VI";
-    if(Galaxy.data.weaponIDs[k]&&!Galaxy.sheet(k)[0].evoInto)return "Maximum rank VIII";
+    if(Galaxy.data.weaponIDs[k]&&!Galaxy.sheet(k)[0].evoInto)return "Final form · maximum rank "+Galaxy.sheet(k).length;
     if(Galaxy.data.weaponIDs[k])return gear[k][3]+" · Rank VIII + "+Galaxy.recipe(k).map(p=>gear[p][p==="saber"?3:0]+(Galaxy.data.weaponIDs[p]&&p!=="saber"?" VIII":"")).join(" + ");
     return Object.keys(Galaxy.data.weaponIDs).filter(w=>Galaxy.recipe(w).includes(k)).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
   }
@@ -414,12 +414,12 @@ function missionResults(){
   const rows=[],breakdown=[];
   for(const id of ids){
     const [slot,operative]=id.split("/"),field=id==="field";
-    if(!field&&(!["P1","P2"].includes(slot)||!pilots[operative]))continue;
-    const name=field?"Battlefield":(coop?slot+" · ":"")+pilots[operative].name;
+    if(!field&&(!["P1","P2","ally"].includes(slot)||!pilots[operative]))continue;
+    const name=field?"Battlefield":(slot==="ally"?"Rescue · ":coop?slot+" · ":"")+pilots[operative].name;
     const row=card[id]||{};
     rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
     const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
-    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
+    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||(id==="flame"?"Flamethrower":"Other"))+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
   }
   const stats=[["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
   return '<section class="mission-results"><dl class="result-totals">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl><table><thead><tr><th>Operative</th><th>Kills</th><th>Damage</th><th>Bosses¹</th>'+(coop?'<th>Revives</th>':'')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table><small>¹ Includes minibosses.</small>'+breakdown.join("")+(run.partialScore?'<small>Combat breakdown starts when this older save was resumed.</small>':'')+'</section>';
@@ -466,8 +466,8 @@ function dialog(){
     keys.clear();stick=null;carry=0;syncCampaign(true);
     tag="SUPPLY RECOVERY";title=prizes[0]?.bonusPartner?"Evolution partner recovered":"Upgrade chest";body=prizes[0]?.bonusPartner?"Equipped in a bonus passive slot.":"";
     buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits},i)=>{
-      const evolved=!!Galaxy.partners[id]&&rank===(run.survivor?9:7),label=gear[id]?.[evolved?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" Galactic Credits");
-      return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
+      const evolved=run.survivor?Galaxy.evolvedWeapon(id,rank):!!Galaxy.partners[id]&&rank===7,label=gear[id]?.[evolved&&(!run.survivor||rank===9)?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" Galactic Credits");
+      return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved&&(!run.survivor||rank===9||rank===1)?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
     }).join("")+'</ul>'+(watched?"":'<button class="primary" data-act="close-chest" disabled>Continue</button>')+'</div>';
     if(watched){tag="SPECTATING · "+pilots[watched.pilot].name;body="Your wingmate opened this chest."}
     if(sound)CombatAudio.play(audio,"r2d2-chest",run);
@@ -532,7 +532,7 @@ function dialog(){
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       buttons+='<section class="evolutionlog"><strong>Weapon evolutions</strong>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
-        const state=run.survivor?(rank===9?"Evolved":"Rank "+rank+" / "+Galaxy.sheet(k).length):rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.stageTime>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
+        const state=run.survivor?(rank===9?"Evolved":(Galaxy.evolvedWeapon(k,rank)?"Evolved · ":"")+"Rank "+rank+" / "+Galaxy.sheet(k).length):rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.stageTime>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
       }).join("")+'</section>';
     }
@@ -794,12 +794,25 @@ function drawMinimap(){
     g.font="bold 14px monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(symbol,x,y);
   }
   for(const c of run.lightSources||[])if(c.hp>0)pin(c,"#ffd178","□");
-  for(const d of run.drops)if(d.v<=0)pin(d,d.maraKey||d.kind==="codeCylinder"?"#83dcff":d.kind==="fieldUpgrade"?"#e6a5ff":"#ffd178",d.kind==="fieldUpgrade"?"+":d.v<0?"▣":d.kind==="bacta"?"+":"◆");
+  for(const d of run.drops){
+    if(d.v>0||d.kind==="xp"||d.kind==="credits")continue;
+    if(d.v<0)pin(d,"#ffd178","▣");
+    else if(d.kind==="fieldUpgrade")pin(d,d.maraKey?"#83dcff":"#e6a5ff","+");
+    else if(d.kind==="bacta")pin(d,"#86ffc2","+");
+    else if(d.kind==="relic"||d.kind==="codeCylinder")pin(d,"#83dcff","◇");
+    else pin(d,"#ffd178","◆");
+  }
   if(world===6||!run.survivor&&!run.landmark.claimed)pin(Galaxy.landmarks[Galaxy.sectorTheme(run.world)],"#83cafa","◇");
-  if(run.courier)pin(run.courier,"#ffce70","◆");
+  if(run.courier)pin(run.courier,"#ffce70","C");
   if(run.reviveChest)pin(run.reviveChest,"#83ffc3","+");
   if(run.supply)pin(run.supply,"#ffd178","▣");
-  for(const camp of [run.rescue,run.secondRescue])if(camp&&camp.state!=="rescued")pin(camp,"#94ffb9","R");
+  for(const camp of [run.rescue,run.secondRescue]){
+    if(!camp||camp.state==="rescued")continue;
+    if(camp.pilot===8&&camp.state==="duel"){
+      const vader=run.enemies.find(e=>e.vader&&e.hp>0);
+      if(vader)pin(vader,"#ff8181","V");
+    }else pin(camp,"#94ffb9","R");
+  }
   g.rotate(run.facing);Art.poly(g,"#ffffff",[5,0,-3,-3,-2,0,-3,3]);g.restore();
 }
 function hasItemAtlas(){
@@ -1163,7 +1176,15 @@ function draw(){
     marker(maul||Galaxy.landmarks[6],label,"#ff9d88",0);
   }
   if(nearestChest)marker(nearestChest,"Chest","#ffcc70",32);
-  const boss=run.enemies.find(e=>e.vader&&Math.hypot(e.x-run.x,e.y-run.y)<340)||run.enemies.find(e=>e.rank===2)||run.enemies.find(e=>e.hp>0&&(e.mini!==undefined||run.survivor&&e.rank===1));
+  let boss=null,bossPriority=0,bossDistance=Infinity;
+  for(const e of run.enemies){
+    if(e.hp<=0||!(e.vader||e.rank===2||e.mini!==undefined||run.survivor&&e.rank===1))continue;
+    const distance=(e.x-run.x)**2+(e.y-run.y)**2;
+    const priority=e.vader&&distance<340**2?3:e.rank===2?2:e.vader?0:1;
+    if(priority>0&&(priority>bossPriority||priority===bossPriority&&distance<bossDistance)){
+      boss=e;bossPriority=priority;bossDistance=distance;
+    }
+  }
   if(boss){
     const bx=(boss.x-ox)*s,by=(boss.y-oy)*s;
     if(boss!==vader&&boss!==maul&&(bx<side+30||bx>cw-side-30||by<95||by>ch-50)){
