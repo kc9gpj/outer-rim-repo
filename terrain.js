@@ -15,15 +15,20 @@ const TerrainArt=(()=>{
   const scenery=typeof Image==="function"?new Image():null;
   if(scenery)scenery.src="media/sector-props.png";
   const floorTints=["#a78253","#99b7ce","#4e5940","#9f6244","#534852","#555866","#ada78c","#476469","#736354","#86504a","#8597a5","#ac885f","#647eaa","#736981"];
+  let floorPattern,floorWorld=-1;
   function paintedFloor(g,world,x,y,w,h){
     g.fillStyle=floorTints[world];g.fillRect(x,y,w,h);
     if(!landscapes?.naturalWidth)return;
-    const size=566;
-    g.save();g.globalAlpha=.72;
-    for(let j=Math.floor(y/size);j<Math.ceil((y+h)/size);j++)for(let i=Math.floor(x/size);i<Math.ceil((x+w)/size);i++){
-      g.drawImage(landscapes,world%4*256,(world>>2)*256,256,256,i*size,j*size,size+.35,size+.35);
+    if(world!==floorWorld){
+      const tile=document.createElement("canvas"),stride=landscapes.naturalWidth/4,size=stride-8;
+      tile.width=tile.height=size;
+      tile.getContext("2d").drawImage(landscapes,world%4*stride+4,(world>>2)*stride+4,size,size,0,0,size,size);
+      floorPattern=g.createPattern(tile,"repeat");
+      floorWorld=world;
     }
-    g.restore();
+    const scale=1.5;
+    g.save();g.scale(scale,scale);g.imageSmoothingEnabled=false;g.globalAlpha=.80;
+    g.fillStyle=floorPattern;g.fillRect(x/scale,y/scale,w/scale,h/scale);g.restore();
   }
   const banks=new Map(),bankSize=8,bankPixels=16,bankWidth=bankSize*bankPixels;
   let bankLayout="";
@@ -99,7 +104,7 @@ const TerrainArt=(()=>{
     const firstCol=Math.floor(run.tileColumn(x)/bankSize)*bankSize,firstRow=Math.floor(run.tileRow(y)/bankSize)*bankSize;
     for(let row=firstRow;row<=run.tileRow(bottom);row+=bankSize)for(let col=firstCol;col<=run.tileColumn(right);col+=bankSize){
       const sheet=terrainBank(run,col,row);
-      if(sheet)g.drawImage(sheet,run.tileX(col),run.tileY(row),tile*bankSize+.1,tile*bankSize+.1);
+      if(sheet)g.drawImage(sheet,run.tileX(col),run.tileY(row),tile*bankSize,tile*bankSize);
     }
     sectorProps(g,run,x,y,right,bottom);
   }
