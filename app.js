@@ -697,7 +697,7 @@ function resize(){
   const rotated=rotatedPhone();
   viewWidth=arena.clientWidth||(rotated?height:width);
   viewHeight=arena.clientHeight||(rotated?width:height);
-  renderRatio=touchScreen.matches?Math.max(1,Math.min(2,window.devicePixelRatio||1,Math.sqrt(1200000/(viewWidth*viewHeight)))):1;
+  renderRatio=Math.max(1,Math.min(2,window.devicePixelRatio||1,Math.sqrt((touchScreen.matches?1200000:2800000)/(viewWidth*viewHeight))));
   const pixelsWide=Math.round(viewWidth*renderRatio),pixelsHigh=Math.round(viewHeight*renderRatio);
   if(arena.width!==pixelsWide||arena.height!==pixelsHigh){
     arena.width=pixelsWide;arena.height=pixelsHigh;stick=null;
@@ -846,7 +846,7 @@ function draw(){
     g.fillStyle="#89969a";g.fillRect(6,-6,3,1);
     g.fillStyle="#ffcf69";g.fillRect(10,-2,3,2);g.restore();
   }
-  for(const trooper of run.squad||[])Art.hero(g,3,trooper.x,trooper.y,.78,true,trooper,reducedMotion);
+  for(const trooper of run.squad||[])Art.operative(g,3,trooper.x,trooper.y+12,.55,true,trooper,reducedMotion);
   for(const ally of [run.ally,run.secondAlly])if(ally){
     const strike=Math.max(0,(ally.attackUntil||0)-run.t)/.26;
     const lean=reducedMotion?0:Math.sin(Math.PI*Math.min(1,strike));

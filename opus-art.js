@@ -383,9 +383,11 @@ function sleeve(g,id,sx,sy,ex,ey){
   if(cloth){
     F(g,cloth[0],[sx-1.9,sy-.6,sx+.3,sy-1.2,sx+1.6,sy-.3,ex+2.2,ey+.8,ex+.6,ey+1.7,ex-1.8,ey+.8]);
     D(g,cloth[1],[sx-.3,sy-.7,sx+.5,sy-.6,ex+1,ey-.5,ex+.1,ey]);
+    g.fillStyle=cloth[1];g.fillRect(ex-.8,ey+.5,1.7,.75);
   }else if(id===3||id===11||id===16){
     const top=id===3?"#ecede5":id===11?"#c3c1aa":"#8d5b3b";
     F(g,top,[sx-1.8,sy+.3,sx-1.5,sy-1.2,sx+.5,sy-1.6,sx+2,sy-.4,sx+2.4,sy+1.9,sx,sy+2.6,sx-1.9,sy+1.6]);
+    g.fillStyle="#b9c4c7";g.fillRect(sx-.5,sy-1.2,1.6,.7);
   }else if(id===6){
     F(g,"#9f7149",[sx-2.4,sy-.7,sx,sy-1.4,sx+1.8,sy-.4,ex+2,ey+1,ex+.8,ey+.3,ex+.3,ey+2.4,ex-.8,ey+1,ex-1.8,ey+2.5]);
   }
@@ -434,7 +436,7 @@ function bobaFett(g,x,y,s,m,reduce,jango=false,armed=true){
     g.fillStyle="#292e30";g.fillRect(-2,-22,1.6,1.1);g.fillRect(3,-8,2.4,1);
     g.fillStyle="#d6b672";g.fillRect(-9,-11,3,1.4);g.fillRect(7,-10,2,1);
     g.fillStyle="#5b493b";for(const x of [-5,-1,3])g.fillRect(x,0,2.6,2.5);
-    g.fillStyle="#8ba8ac";g.fillRect(-5,-16.8,4,.55);
+    g.fillStyle="#8ba8ac";g.fillRect(-5,-17,4,1);
     g.fillStyle="#c2c9c3";g.fillRect(-7,-26,1,12);g.fillRect(-8,-27,4,2);
     if(jango){
       poly("#526982",[-8,-13,-8,-19,-9,-20,-10,-19,-11,-14,-11,1,-8,1]);
@@ -516,7 +518,18 @@ const operativeFrames=[
   [1.753, 1.322, 14],
   [1.86, 1.46, 16.5]
 ];
+const operativeAtlas=typeof Image==="function"?new Image():null;
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp";
+const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105];
 function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false){
+  if(operativeAtlas?.naturalWidth===720){
+    const cycle=motion?.walkCycle||0;
+    const frame=!reduce&&motion&&gaitWeight(motion)>.06?1+Math.floor((cycle-Math.floor(cycle))*4):0;
+    const scale=s*operativeScale[id];
+    g.save();g.translate(x,y);g.scale(motion?.walkLeft?-scale:scale,scale);
+    g.imageSmoothingEnabled=false;
+    g.drawImage(operativeAtlas,(frame+(armed?0:5))*72,id*72,72,72,-31,-68,72,72);g.restore();return;
+  }
   const [widthScale,heightScale,feet]=operativeFrames[id];
   g.save();g.translate(x,y);g.scale(s*widthScale,s*heightScale);
   const toeOffset=id===7||id===18?1:(3.4*(H[id].lw||1)-1.8)/2;
@@ -748,16 +761,53 @@ function sectorPatrol(g,w,p){
     D(g,"#82baff",[-3,5,2,5,-1,10+stride*.4]);
   }
 }
+let sectorSheet;
 function useSector(w){
-  if(cachedSector!==w){bodyFrames.clear();troopSheets.clear();cachedSector=w}
+  if(cachedSector===w)return;
+  bodyFrames.clear();troopSheets.clear();cachedSector=w;
+  if(typeof Image!=="function")return;
+  sectorSheet=new Image();
+  sectorSheet.onload=()=>{if(cachedSector===w){bodyFrames.clear();troopSheets.clear()}};
+  sectorSheet.src="media/field-sprites/sector-"+w+".webp";
 }
-function scurrier(g,p,ice){
-  const step=Math.sin(p)*2.3,fur=ice?"#b1c4ce":"#c79360",shadow=ice?"#697d91":"#82533a";
-  limb(g,shadow,0,-6,-2,-14,-5+step,2,.6);
-  for(const sign of [-1,1])bone(g,fur,shadow,-1,0,-5+sign*step,3,-2+sign*step,7,2.2,1.5,.9);
-  F(g,fur,[-8,1,-7,-5,-2,-8,4,-6,8,-11,11,-9,10,-5,14,-2,9,0,5,-1,2,3,-4,4]);
-  D(g,shadow,[-8,1,-3,0,1,-2,5,-2,3,2,-3,4]);
-  F(g,fur,[5,-6,4,-13,8,-11,8,-7]);D(g,"#322f30",[9,-6,12,-6,10,-5]);
+function sectorSprite(w,role,boss,mini,variant){
+  if(boss)return w<7?15:6;
+  if(mini!=null&&w<7)return w===6&&mini===4?15:10+mini;
+  if(Number.isInteger(variant))return variant;
+  if(w>=7)return role;
+  if(variant==="ewok")return 16;
+  if(variant==="boar")return 17;
+  if(variant==="aat")return 18;
+  if(variant==="fambaa")return 19;
+  return variant==="patrol"?9:6+role;
+}
+function pitDroid(g,p){
+  const step=Math.sin(p)*3;
+  for(const side of [-1,1]){
+    const foot=side*step;
+    bone(g,side<0?"#756455":"#bb8c61","#473c35",side*2,-1,foot+3,3,foot,7,1.5,1.1,.8);
+    g.fillStyle="#584941";g.fillRect(foot-1,6,4,2);
+  }
+  F(g,"#9d7351",[-3,-7,2,-7,4,-4,2,0,-2,1,-4,-4]);
+  limb(g,"#b19370",0,0,-7,2,-10,1,1);
+  F(g,"#b78860",[-5,-10,-2,-14,3,-15,7,-13,9,-10,5,-8,-2,-8]);
+  D(g,"#ddba8f",[-3,-12,0,-14,4,-14,6,-12]);
+  g.fillStyle="#322f30";g.fillRect(4,-11,4,3);g.fillStyle="#cfd2ad";g.fillRect(6,-11,1,1);
+  bone(g,"#ad865f","#55483e",0,-5,-3-step,-2,-1-step,1,1.2,.9,.7);
+}
+function treadwell(g,p,ice=false){
+  const panel=ice?"#8599a5":"#ac9069",edge=ice?"#bdd0d5":"#d2b38c";
+  F(g,"#383c3d",[-8,3,-6,1,7,1,9,4,7,7,-6,7,-8,5]);
+  for(let i=0;i<5;i++){g.fillStyle="#757571";g.fillRect(-6+i*3+(Math.sin(p)>.1?1:0),5,1,1)}
+  F(g,panel,[-8,2,-6,-2,4,-3,8,0,7,3,-6,4]);
+  g.fillStyle=edge;g.fillRect(-5,-2,7,1);g.fillRect(0,-9,2,7);
+  F(g,panel,[-3,-10,-2,-12,5,-12,7,-10,5,-8,-2,-8]);
+  g.fillStyle="#232f34";g.fillRect(0,-11,2,2);g.fillRect(4,-11,2,2);
+  for(const side of [-1,1]){
+    const tip=side*(7+Math.sin(p));
+    bone(g,panel,"#4d5050",side*3,-1,side*6,-3,tip,-6,1,.8,.6);
+    g.fillStyle=edge;g.fillRect(tip-1,-7,2,1);
+  }
 }
 function veermok(g,p){
   const roll=Math.sin(p)*2;
@@ -775,7 +825,8 @@ function fieldTroop(g,world,form,p){
     D(g,"#514453",[-9,-10,-3,-13,4,-12,9,-10]);return;
   }
   if(world===13&&form===5){darkDuelist(g,p,true);return}
-  if(form===0&&world<2){scurrier(g,p,world===1);return}
+  if(world===0&&form===0){pitDroid(g,p);return}
+  if(world===0&&form===3||world===1&&form===0){treadwell(g,p,world===1);return}
   if(form===3&&world===6){veermok(g,p);return}
   const lineups=[[rat,tusken,scav,rat,tusken,crawler],[snow,snow,probe,wampa,snow,atat],
     [scout,seeker,speeder,boarWolf,scout,atst],[geo,b1,droideka,geo,b1,acklay],
@@ -810,14 +861,22 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   const poses=16,frame=Math.floor(((phase%TAU+TAU)%TAU)*poses/TAU);
   const duelist=w===5&&(mini===1||mini===4);
   const field=Number.isInteger(variant);
-  const key=((row>=0?40+row:field?20+variant:variant==="patrol"?18:variant==="atat"?12:variant==="atst"?13:variant==="boar"?14:variant==="aat"?16:variant==="fambaa"?17:variant==="ewok"?15:duelist?4+mini:boss?3:role)*poses+frame)*2+Number(flash);
+  const slot=sectorSprite(w,role,boss,mini,variant);
+  const pixelBody=sectorSheet?.naturalWidth===640&&row<0;
+  const pose=pixelBody?Math.floor(frame/4):frame;
+  const key=[row,slot,variant,pose,Number(flash)].join("/");
   if(bodyFrames.has(key))return bodyFrames.get(key);
   const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
   const ctx=canvas.getContext("2d");
   ctx.setTransform(2,0,0,2,80,80);ctx.lineJoin="round";
-  if(row>=0&&vehicleAtlas?.naturalWidth){
+  if(variant==="vader"||variant==="mara"){
+    operative(ctx,variant==="vader"?8:19,0,8,variant==="vader"?.9:.73,true);
+  }else if(row>=0&&vehicleAtlas?.naturalWidth){
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(vehicleAtlas,Math.floor(frame/2)*160,row*128,160,128,-40,-40,80,64);
+  }else if(pixelBody){
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(sectorSheet,pose*160,slot*128,160,128,-40,-40,80,64);
   }else if(field)fieldTroop(ctx,w,variant,frame*TAU/poses);
   else if(variant==="patrol")sectorPatrol(ctx,w,frame*TAU/poses);
   else if(variant==="atat")atat(ctx,frame*TAU/poses);
@@ -837,16 +896,18 @@ const softHitFlash=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").m
 const enemyArtScale=1.6;
 function enemyScale(e){return enemyArtScale*(e.aat?1.68:e.fambaa?1.3:e.walker==="atat"?2.35:e.walker==="atst"?1.65:e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):e.rank===2?2.1*e.r/28:e.rank===1?1.45:1)}
 function enemy(g,w,e,time){
-if(e.mara){operative(g,19,e.x,e.y,1.15,true,{walking:true,walkCycle:e.phase+e.x*.01,walkLeft:e.facingLeft});return}
-if(e.vader){
+if(e.mara||e.vader){
+  const clock=e.frozen>time?e.frozenAt??0:time;
+  const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;
   g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(3)";
-  hero(g,8,e.x,e.y-4-14*1.42*(enemyArtScale-1),1.42*enemyArtScale,true,{walking:!e.strikeAt,walkCycle:e.x*.012,walkLeft:e.facingLeft});g.restore();return;
+  operative(g,e.vader?8:19,e.x,e.y+(e.vader?18:0),e.vader?1.48:1.15,true,{walking:!e.strikeAt,walkCycle:cycle,walkLeft:e.facingLeft});
+  g.restore();return;
 }
 const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
 const variant=e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":!r&&e.specialist?"patrol":null);
 const row=vehicleRow(w,role,r===2,e.mini,variant);
 const vehicleTime=e.frozen>time?Math.round((e.frozenAt??0)*100)/100:time;
-const p=row>=0&&Number.isFinite(vehicleTime)?Math.round(e.phase||0)+vehicleTime*(row===2?5:row<2?10:7):(e.phase||0)+e.x*.035;
+const p=row>=0&&Number.isFinite(vehicleTime)?Math.round(e.phase||0)+vehicleTime*(row===2?5:row<2?10:7):(e.phase||0)+(Number.isFinite(vehicleTime)?vehicleTime*6:e.x*.035);
 const groundY=e.y-8*sc*(1-1/enemyArtScale);
 if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   useSector(w);
@@ -860,7 +921,7 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   const pose=Math.floor(((p%TAU+TAU)%TAU)*16/TAU)+(f<0?16:0);
   const x=pose%8*160,y=Math.floor(pose/8)*128;
   if(!sheet.ready.has(pose)){
-    const c=sheet.ctx;c.save();c.translate(x+80,y+80);c.scale(f*2,2);
+    const c=sheet.ctx;c.save();c.imageSmoothingEnabled=false;c.translate(x+80,y+80);c.scale(f*2,2);
     c.fillStyle="#06090e77";c.beginPath();c.ellipse(0,8,11,3.6,0,0,TAU);c.fill();
     c.drawImage(enemyBody(w,role,false,p,flash,undefined,variant,row),-40,-40,80,64);c.restore();sheet.ready.add(pose);
   }
@@ -869,9 +930,9 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
 g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0,e.mini,variant,row),-40,-40,80,64);
-if(e.mini!==undefined&&((w===0||w===4)&&role===0||w===1&&role===1)){
+if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&((w===0||w===4)&&role===0||w===1&&role===1)){
   D(g,"#e5c69d",[-6,-7,-3,-11,-4,-6,-1,-9,-2,-5]);
-}else if(e.mini!==undefined&&row!==1){
+}else if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&row!==1){
   const metal="#414856";
   if(e.mini===0){F(g,metal,[3,-8,15,-11,19,-10,18,-8,5,-4]);D(g,ac,[14,-11,18,-11,18,-9,14,-9])}
   if(e.mini===1){for(const side of [-1,1]){g.save();g.scale(side,1);F(g,metal,[3,-10,8,-11,12,-19,11,-8,5,-5]);g.restore()}}

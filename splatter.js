@@ -55,7 +55,7 @@ const Splatter=(()=>{
       const lift=(40+Art.hash(i+6,seed)*83)*(pattern==="crush"?1.45:1);
       parts.push({dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,lift,r:(1.5+Art.hash(seed,i+7)*2.1)*Math.sqrt(size),a,spin:(noise-.5)*13});
     }
-    const body=dead?Art.enemyBody(run.world,e.role,e.rank===2,e.phase+e.x*.035,false,e.mini,e.form??(e.walker||(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":null))):null;
+    const body=dead?Art.enemyBody(run.world,e.role,e.rank===2,e.phase+e.x*.035,false,e.mini,e.vader?"vader":e.mara?"mara":e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":e.specialist?"patrol":null)):null;
     list.push({body,bodyScale:dead?Art.enemyScale(e):1,facing:e.facingLeft?-1:1,x:e.x,y:e.y,t:run.t,dead,kind,pattern,angle,size,seed,parts});
     if(list.length>160)list.shift();
     if(dead)run.events.add(kind==="oil"?"scrap":"splat");

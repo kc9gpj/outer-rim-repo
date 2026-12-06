@@ -58,8 +58,8 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 | Sector clip | Enemies |
 | --- | --- |
-| [Tatooine](media/guide/enemies-0.gif) | scurrier, womp rat, sand creature, scavenger droid, dune tracker, Tusken raider |
-| [Hoth](media/guide/enemies-1.gif) | ice scrabbler, Imperial walker, probe droid, blizzard scout, snowtrooper, wampa |
+| [Tatooine](media/guide/enemies-0.gif) | pit droid, salvage treadwell, sand creature, scavenger droid, dune tracker, Tusken raider |
+| [Hoth](media/guide/enemies-1.gif) | maintenance treadwell, Imperial walker, probe droid, blizzard scout, snowtrooper, wampa |
 | [Endor](media/guide/enemies-2.gif) | scout trooper, AT-ST, boar-wolf, speeder scout, seeker droid, forest patrol |
 | [Geonosis](media/guide/enemies-3.gif) | Geonosian drone, acklay, Geonosian warrior, B1 battle droid, droideka, hive sentry |
 | [Mustafar](media/guide/enemies-4.gif) | lava flea, lava behemoth, Mustafarian guard, sentry droid, mining droid, dark acolyte, Imperial Testament keeper |

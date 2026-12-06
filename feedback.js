@@ -954,8 +954,8 @@ const CombatArt=(()=>{
       g.strokeStyle="#e5c9ff";g.lineWidth=2;g.beginPath();g.ellipse(0,0,7+remaining*6,4+remaining*3,-.4,0,7);g.stroke();
     }else{
       const sweep=(phase*36)%28;
-      if(f.lv===5){g.globalAlpha=.22;Art.hero(g,0,-7,0,1.12);Art.hero(g,0,7,0,1.12)}
-      g.globalAlpha=.72;Art.hero(g,0,0,0,1.12);
+      if(f.lv===5){g.globalAlpha=.22;Art.operative(g,0,-7,17,.78);Art.operative(g,0,7,17,.78)}
+      g.globalAlpha=.72;Art.operative(g,0,0,17,.78);
       g.strokeStyle="#94edff";g.lineWidth=1.6;
       g.beginPath();g.ellipse(0,13,17,5,0,0,7);g.stroke();
       for(let i=0;i<4;i++)line(g,-10,-16+(sweep+i*7)%28,10,-16+(sweep+i*7)%28,"#b9ffffa0",1);

@@ -34,8 +34,8 @@ function createSurvivorRules(Galaxy,data){
     rotors:"Throw heavy spinning sabers in high arcs.",sundering:"Rapid forward saber strikes grow stronger in motion.",staff:"Leave spinning saberstaffs while moving. Stop to send them in your last direction."
   };
   const species=[
-    ["scurrier","Tusken raider","scavenger droid","womp rat","dune tracker","sand creature"],
-    ["ice scrabbler","snowtrooper","probe droid","wampa","blizzard scout","Imperial walker"],
+    ["pit droid","Tusken raider","scavenger droid","salvage treadwell","dune tracker","sand creature"],
+    ["maintenance treadwell","snowtrooper","probe droid","wampa","blizzard scout","Imperial walker"],
     ["scout trooper","seeker droid","speeder scout","boar-wolf","forest patrol","AT-ST"],
     ["Geonosian drone","B1 battle droid","droideka","Geonosian warrior","hive sentry","acklay"],
     ["lava flea","dark acolyte","sentry droid","Mustafarian guard","mining droid","lava behemoth"],
@@ -43,8 +43,8 @@ function createSurvivorRules(Galaxy,data){
     ["Gungan warrior","B1 battle droid","droideka","veermok","OOM commander","AAT"]
   ];
   const enemyVoice=[
-    ["womprat","raider","droid","womprat","raider","sand"],
-    ["beast","trooper","seeker","wampa","trooper","droid"],
+    ["droid","raider","droid","droid","raider","sand"],
+    ["droid","trooper","seeker","wampa","trooper","droid"],
     ["trooper","seeker","trooper","beast","trooper","droid"],
     ["beast","droid","droid","beast","droid","beast"],
     ["beast","acolyte","droid","acolyte","droid","beast"],
