@@ -143,7 +143,7 @@ test("six evolved weapons unlock the vault and a field shard can exceed six pass
   assert.ok(run.canUpgrade("wardShard"));
 });
 
-test("redraws consume one mission charge and exclude only the last offer",()=>{
+test("redraws consume one mission charge and prioritize new cards while filling the offer",()=>{
   const run=new Survivor();
   run.equip({redraw:5});
   const pool=["saber","throw","caster","cell"];
@@ -157,7 +157,9 @@ test("redraws consume one mission charge and exclude only the last offer",()=>{
     run.draftAction("redraw");
     assert.equal(run.redrawsLeft,n);
     assert.equal(run.credits,0);
-    assert.ok(run.cards.length>0&&run.cards.every(id=>!discarded.includes(id)));
+    assert.equal(run.cards.length,3);
+    assert.equal(new Set(run.cards).size,3);
+    assert.ok(run.cards.some(id=>!discarded.includes(id)));
   }
   const final=[...run.cards];
   run.draftAction("redraw");

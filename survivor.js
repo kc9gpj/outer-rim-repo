@@ -347,6 +347,11 @@ function createSurvivorRules(Galaxy,data){
         let pick=this.random()*remaining.reduce((n,id)=>n+weight(id),0);
         this.cards.push(remaining.find(id=>(pick-=weight(id))<0)??remaining.at(-1));
       }
+      const repeats=previous.filter(id=>eligible.includes(id));
+      while(this.cards.length<count&&repeats.length){
+        const index=Math.floor(this.random()*repeats.length);
+        this.cards.push(repeats.splice(index,1)[0]);
+      }
       this.cards.reverse();
       this.canRedraw=!!this.redrawsLeft&&eligible.length>this.cards.length;
       if(!this.cards.length)this.cards=["heal","credits"];
