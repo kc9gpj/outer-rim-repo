@@ -14,7 +14,7 @@ function showPlayTime(){
   const seconds=Math.floor(Campaign.playTime(sessionMs)/1000),minutes=Math.floor(seconds/60);
   $("play-time").textContent=minutes>=60?Math.floor(minutes/60)+"h "+minutes%60+"m":minutes+"m "+String(seconds%60).padStart(2,"0")+"s";
 }
-let savedMission=Campaign.restore(),checkpointAt=0,cloudCheckpointAt=0,finished=false;
+let savedMission=Campaign.restore(),finished=false;
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
@@ -252,9 +252,12 @@ function start(restored=null){if(testing)showLabPanel("");if(!testing&&!restored
     run.vaultUnlocked=run.vaultUnlocked||!!profile.journal.vaultUnlocked;
     run.knownRelics=profile.journal.relics.slice();run.seedFieldUpgrades();
   }
-  if(!testing)run.beginRescue(profile.recruits);cloudCheckpointAt=checkpointAt=run.t;finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();TerrainArt.prepare(run);previous=performance.now();hud();syncCampaign(true);if(restored)dialog()}
+  if(!testing)run.beginRescue(profile.recruits);finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();TerrainArt.prepare(run);previous=performance.now();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
-  if(old&&!Campaign.settle(old))return;
+  if(old){
+    if(!Campaign.settle(old)||!Campaign.clear())return;
+    savedMission=null;window.dispatchEvent(new Event("missionchange"));
+  }
   start()};
 $("continue").onclick=()=>{const mission=Campaign.restore();if(mission){pilot=mission.pilot;world=mission.world;start(mission)}};
 function syncCampaign(force=false){
@@ -268,28 +271,35 @@ function syncCampaign(force=false){
   for(const camp of [run.rescue,run.secondRescue])if(camp?.state==="rescued"&&!profile.recruits.includes(camp.pilot)){profile.recruits.push(camp.pilot);changed=true}
   if(run.mode==="won"&&!profile.wins.includes(world)){profile.wins.push(world);changed=true}
   if(changed)Campaign.saveProfile(profile);
-  if(world===10&&run.eclipseCleared&&run.mode==="won"&&!finished){
+  if(run.mode==="lost"||run.mode==="won"){
     if(!Campaign.settle(run))return;
-    finished=true;Campaign.clear();Coop.selectNext("planet",12);Coop.redeploy();return;
+    finished=true;Campaign.clear();savedMission=null;window.dispatchEvent(new Event("missionchange"));
+    if(world===10&&run.eclipseCleared&&run.mode==="won"){Coop.selectNext("planet",12);Coop.redeploy()}
   }
-  if(run.mode==="lost"||run.mode==="won"){if(!Campaign.settle(run))return;finished=true;Campaign.clear();savedMission=null;window.dispatchEvent(new Event("missionchange"));return}
-  if(force||run.mode!=="choice"&&(changed||run.t-checkpointAt>=5)){
-    if(Campaign.checkpoint(run)){savedMission={pilot,world,stageTime:run.stageTime,fast:run.fast};checkpointAt=run.t;
-      if(force||run.t-cloudCheckpointAt>=30){cloudCheckpointAt=run.t;window.dispatchEvent(new Event("missionchange"))}
-    }
+}
+function checkpointDraft(){
+  if(testing||Coop.guest||run.mode!=="choice"||!run.missionId)return;
+  if(savedMission?.missionId===run.missionId&&savedMission.level===run.level)return;
+  if(Campaign.checkpoint(run)){
+    savedMission={missionId:run.missionId,pilot,world,level:run.level,stageTime:run.stageTime,fast:run.fast};
+    window.dispatchEvent(new Event("missionchange"));
   }
 }
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
+function home(){pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
 let lastVitals="";
+function hudLabel(id,value){
+  const node=$(id);
+  if(node.textContent!==value)node.textContent=value;
+}
 function hud(){
-  $("clock").textContent=testing?"Test Run":missionTime(run.stageTime)+" / "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+(run.fast?" · HURRY":"");
-  if(!testing)$("zone").textContent=worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor(run.stageTime/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name);
+  hudLabel("clock",testing?"Test Run":missionTime(run.stageTime)+" / "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+(run.fast?" · HURRY":""));
+  if(!testing)hudLabel("zone",worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor(run.stageTime/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name));
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
   const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
@@ -315,7 +325,7 @@ function hud(){
   }
 
   const phase=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex];
-  $("alert").textContent=testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":!run.survivor&&run.stageTime-run.phaseAt(run.phaseIndex)<4?phase.name:"";
+  hudLabel("alert",testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":!run.survivor&&run.stageTime-run.phaseAt(run.phaseIndex)<4?phase.name:"");
 }
 let choiceReadyAt=0,choiceRun=null,choiceLevel=0,banishMode=false;
 function loadout(){
@@ -453,6 +463,7 @@ function dialog(){
     return;
   }
   screen=dialogKey;
+  pauseMapObserver?.disconnect();
   const modal=$("modal");modal.hidden=mode==="play";$("hud").inert=!modal.hidden;
   if(testing){
     $("lab").hidden=mode!=="play";
@@ -517,39 +528,48 @@ function dialog(){
   }else if(mode==="paused"){
     title="Mission paused";tag=worlds[world][0]+" · "+pilots[run.pilot].name+" · "+missionTime(run.stageTime);body="";
     const controls=run.survivor?"Move with WASD, arrow keys, either stick, or drag on mobile. Collect crystals from fallen enemies. Break supply containers for health and credits.":"Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
-    buttons='<div class="actions pause-mission"><button class="primary" data-act="resume">Resume mission</button></div>'+
-      '<fieldset class="pause-group"><legend>Audio</legend><div class="actions pause-audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></fieldset>';
-    if(hasItemAtlas())buttons+='<button class="secondary" data-act="guides" aria-pressed="'+profile.itemGuides+'">'+(profile.itemGuides?"Hide":"Show")+' item guides</button>';
+    let extras="",purchaseButtons="",details="",pausedBody="";
+    if(hasItemAtlas())purchaseButtons+='<button class="secondary" data-act="guides" aria-pressed="'+profile.itemGuides+'">'+(profile.itemGuides?"Hide":"Show")+' item guides</button>';
     if(!testing&&!Coop.guest){
       const vendor=Campaign.bank();
       if(Campaign.merchantOpen(run,vendor)){
-        for(const id of ["disc","booma"])if(!run.gear[id])buttons+='<button data-act="merchant" data-weapon="'+id+'" '+(vendor.credits<1000||run.slotCount(true)>=6||run.banned.has(id)?"disabled":"")+'>Buy '+gear[id][0]+' · 1,000 CR</button>';
+        for(const id of ["disc","booma"])if(!run.gear[id])purchaseButtons+='<button class="secondary" data-act="merchant" data-weapon="'+id+'" '+(vendor.credits<1000||run.slotCount(true)>=6||run.banned.has(id)?"disabled":"")+'>Buy '+gear[id][0]+' · 1,000 CR</button>';
       }
-      if(world===10&&!run.merchantClosed&&!Campaign.bank().transponder&&Math.hypot(run.x,run.y)<150)buttons+='<button data-act="transponder" '+(Campaign.bank().credits<10000?"disabled":"")+'>Buy merchant transponder · 10,000 Galactic Credits</button>';
-      buttons+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
+      if(world===10&&!run.merchantClosed&&!Campaign.bank().transponder&&Math.hypot(run.x,run.y)<150)purchaseButtons+='<button class="secondary" data-act="transponder" '+(Campaign.bank().credits<10000?"disabled":"")+'>Buy merchant transponder · 10,000 Galactic Credits</button>';
+      if(purchaseButtons)extras='<div class="pause-extras actions">'+purchaseButtons+'</div>';
+      extras+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
       const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
-      body=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(Math.min(run.stage.mods.TimeLimit,(Math.floor(run.stageTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
+      pausedBody=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(Math.min(run.stage.mods.TimeLimit,(Math.floor(run.stageTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
-      buttons+='<section class="evolutionlog"><strong>Weapon evolutions</strong>'+entries.map(k=>{
+      details+='<section class="evolutionlog pause-recipes"><strong>Weapon evolutions</strong>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
         const state=run.survivor?(rank===9?"Evolved":(Galaxy.evolvedWeapon(k,rank)?"Evolved · ":"")+"Rank "+rank+" / "+Galaxy.sheet(k).length):rank===7?'Evolved':rank===6&&pair&&!run.banned.has(k)?(run.stageTime>=480?'Ready · open an elite chest':'Ready at '+missionTime(480)):'Rank '+rank+' / 6';
         return '<p><b>'+gear[k][0]+' · '+state+'</b><br>'+recipe(k)+'</p>';
       }).join("")+'</section>';
     }
-    buttons+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div>';
+    details+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section>';
+    const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul></section>';
+    buttons='<div class="pause-layout">'+map+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
+      '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button><div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+extras+
+      '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
+    if(Coop.guest){
+      body="The host paused the mission.";
+      buttons='<div class="pause-layout">'+map+'<div class="pause-controls"><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
+    }
   }else{
     syncCampaign(true);
     title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
     body="";
     buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Return to briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';menuCue();
   }
-  if(Coop.guest&&["lost","won","paused"].includes(mode)){
-    body=mode==="paused"?"The host paused the mission.":"";
+  if(Coop.guest&&["lost","won"].includes(mode)){
+    body="";
     buttons='<div class="actions"><button class="primary" data-act="home">Leave mission</button></div>';
   }
   if(mode==="won"||mode==="lost")buttons='<div class="result-scroll">'+missionResults()+(testing?"":redeployOptions())+'</div>'+buttons;
   modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+(!watched&&(mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2>'+(body?'<p>'+body+'</p>':'')+buttons+'</div>';
   if(mode==="won"||mode==="lost")refreshRedeploy();
+  if(mode==="paused"){renderPauseOverview();pauseMapObserver?.observe($("pause-map-canvas"))}
   if(watched)return;
   if(mode==="chest"){
     const button=modal.querySelector('[data-act="close-chest"]');
@@ -560,7 +580,7 @@ function dialog(){
     });
     return;
   }
-  if(mode==="choice")syncCampaign(true);
+  if(mode==="choice")checkpointDraft();
   const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button"));
   focus?.focus({preventScroll:true});
 }
@@ -575,7 +595,10 @@ $("modal").onclick=e=>{
     refreshRedeploy();return;
   }
   const action=b.dataset.act;
-  if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
+  if(action==="map-range"){
+    const nearby=b.getAttribute("aria-pressed")!=="true";
+    b.setAttribute("aria-pressed",String(nearby));b.textContent=nearby?"Zoom out":"Zoom in";renderPauseOverview();
+  }else if(b.dataset.card!==undefined)pickCard(Number(b.dataset.card));
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
   else if(action==="redraw"&&Coop.guest){Coop.redraw();b.disabled=true}
   else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}
@@ -704,6 +727,7 @@ function resize(){
     arena.width=pixelsWide;arena.height=pixelsHigh;stick=null;
   }
   syncViewport();
+  if(run?.mode==="paused"&&!$("modal").hidden)schedulePauseOverview();
 }
 window.addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
@@ -742,7 +766,6 @@ let reducedMotion=motionPreference.matches;
 motionPreference.addEventListener("change",event=>{reducedMotion=event.matches});
 const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
-const radar=$("minimap").getContext("2d");
 const sidePanel=document.createElement("canvas");
 sidePanel.width=0;
 function drawSidePanels(g,width,height,side){
@@ -777,43 +800,26 @@ const crystalSprites=[0,1,2].map(i=>{
   Art.poly(g,["#57f4ee","#8fd9ff","#dc9fff"][i],[0,-r,r*.8,-1,0,r,-r*.8,-1]);
   Art.poly(g,"#efffff",[0,-r,-1,1,-r*.66,-1]);return sprite;
 });
-let radarRun=null,radarTime=-Infinity;
-function drawMinimap(){
-  if(radarRun===run&&Math.abs(run.t-radarTime)<.12)return;
-  radarRun=run;radarTime=run.t;
-  const g=radar,r=55,range=760;
-  g.clearRect(0,0,120,120);g.save();g.translate(60,60);
-  g.fillStyle="#08161bcb";g.strokeStyle="#87babba6";g.lineWidth=1.5;
-  g.beginPath();g.arc(0,0,58,0,Math.PI*2);g.fill();g.stroke();
-  g.strokeStyle="#7bb6bb42";g.beginPath();g.arc(0,0,29,0,Math.PI*2);g.stroke();
-  function pin(obj,color,symbol){
-    const dx=obj.x-run.x,dy=obj.y-run.y;
-    const scale=r/Math.max(range,Math.hypot(dx,dy));
-    const x=dx*scale,y=dy*scale;
-    g.fillStyle=color;
-    g.font="bold 14px monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(symbol,x,y);
-  }
-  for(const c of run.lightSources||[])if(c.hp>0)pin(c,"#ffd178","□");
-  for(const d of run.drops){
-    if(d.v>0||d.kind==="xp"||d.kind==="credits")continue;
-    if(d.v<0)pin(d,"#ffd178","▣");
-    else if(d.kind==="fieldUpgrade")pin(d,d.maraKey?"#83dcff":"#e6a5ff","+");
-    else if(d.kind==="bacta")pin(d,"#86ffc2","+");
-    else if(d.kind==="relic"||d.kind==="codeCylinder")pin(d,"#83dcff","◇");
-    else pin(d,"#ffd178","◆");
-  }
-  if(world===6||!run.survivor&&!run.landmark.claimed)pin(Galaxy.landmarks[Galaxy.sectorTheme(run.world)],"#83cafa","◇");
-  if(run.courier)pin(run.courier,"#ffce70","C");
-  if(run.reviveChest)pin(run.reviveChest,"#83ffc3","+");
-  if(run.supply)pin(run.supply,"#ffd178","▣");
-  for(const camp of [run.rescue,run.secondRescue]){
-    if(!camp||camp.state==="rescued")continue;
-    if(camp.pilot===8&&camp.state==="duel"){
-      const vader=run.enemies.find(e=>e.vader&&e.hp>0);
-      if(vader)pin(vader,"#ff8181","V");
-    }else pin(camp,"#94ffb9","R");
-  }
-  g.rotate(run.facing);Art.poly(g,"#ffffff",[5,0,-3,-3,-2,0,-3,3]);g.restore();
+let pauseMapFrame=0;
+const pauseMapObserver=typeof ResizeObserver==="function"?new ResizeObserver(schedulePauseOverview):null;
+function pauseMapPoints(){
+  return PauseMap.collect(run,{gear,pilots,wingmate:Coop.other(),rareSupplies:Galaxy.rareSupplies,landmark:Galaxy.landmarks[Galaxy.sectorTheme(run.world)]});
+}
+function renderPauseOverview(){
+  const canvas=$("pause-map-canvas");
+  if(!run||!canvas?.clientWidth||!canvas.clientHeight)return;
+  const points=pauseMapPoints(),width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+  const nearby=$("modal").querySelector('[data-act="map-range"]').getAttribute("aria-pressed")==="true";
+  const visible=PauseMap.draw(canvas,points,{width,height,dpr,facing:run.facing,nearby,terrain:run.survivor?run:null}).layout.points;
+  const description=PauseMap.summary(visible);
+  canvas.setAttribute("aria-label",description);
+  const desc=$("pause-map-desc");if(desc)desc.textContent=description;
+  const legend=$("pause-map-legend");
+  if(legend)legend.innerHTML=PauseMap.legend(visible).map(entry=>'<li><i aria-hidden="true" style="color:'+entry.color+'">'+entry.glyph+'</i><span>'+entry[entry.count===1?"label":"plural"]+(entry.count>1?" · "+entry.count:"")+'</span></li>').join("");
+}
+function schedulePauseOverview(){
+  if(pauseMapFrame)return;
+  pauseMapFrame=requestAnimationFrame(()=>{pauseMapFrame=0;if(run?.mode==="paused"&&!$("modal").hidden)renderPauseOverview()});
 }
 function hasItemAtlas(){
   return profile.journal.relics.includes(2)||run?.foundRelics?.includes(2);
@@ -824,7 +830,6 @@ function draw(){
   const drafting=run.mode==="choice"||Coop.blocked();
   if(drafting&&frozenDraft===run&&draftWidth===arena.width&&draftHeight===arena.height)return;
   frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
-  drawMinimap();
   TerrainArt.prepare(run);
   const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
   g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);

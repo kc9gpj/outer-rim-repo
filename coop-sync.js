@@ -1,37 +1,43 @@
 const CoopSync=(()=>{
   const visualKeys="role form rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen frozenAt gripUntil brandUntil hit hitAngle hp maxHp specialist mara drowner species eclipse testamentKeeper archiveKeeper".split(" ");
   const commonKeys=visualKeys.filter(k=>!["facingLeft","hit","hitAngle","species","eclipse","testamentKeeper","archiveKeeper"].includes(k));
+  const bossOnlyKeys=visualKeys.filter(k=>!commonKeys.includes(k));
   const rounded=(k,v)=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100)/100:v;
   function encoder(){
-    const enemies=new Map(),properties=new Map(),effects=new Map();
+    const enemies=new Map(),properties=new Map(),scalars=new Map(),effects=new Map();
     const seenImpacts=new WeakSet();
     const crystals=new Map(),bolts=new Map();
-    let boltId=0,crystalId=0,effectId=0;
-    return function encode(state,relativeMotion=false){
+    let boltId=0,crystalId=0,effectId=0,sequence=0;
+    return function encode(state,relativeMotion=false,near,wing){
+      sequence++;
       let previousId=0;
-      const t=state.t,added=[],changed=[],moved=[],removed=[],struck=[],present=new Set();
+      const t=state.t,added=[],changed=[],moved=[],removed=[],struck=[];
       for(const e of state.enemies){
-        present.add(e.id);
-        const old=enemies.get(e.id),meta={};
-        for(const k of e.rank||e.mini!==undefined?visualKeys:commonKeys){
+        if(near&&!e.rank&&!e.vader&&!near(e))continue;
+        const old=enemies.get(e.id),boss=!!e.rank||e.mini!==undefined;
+        const meta=old?.meta||{};
+        let patch;
+        for(const k of boss?visualKeys:commonKeys){
           let v=e[k];
-          if(k==="hp"&&!e.rank&&e.mini===undefined)v=1;
-          if(k==="maxHp"&&!e.rank&&e.mini===undefined)v=1;
+          if(!boss&&(k==="hp"||k==="maxHp"))v=1;
           if(k==="phase"&&Number.isFinite(v))v=Math.round(v);
           if(k==="hit")v=v>.075?.15:v>0?.05:0;
-          if(v!==undefined)meta[k]=rounded(k,v);
+          if(v===meta[k])continue;
+          v=rounded(k,v);
+          if(v===meta[k])continue;
+          if(v===undefined)delete meta[k];else meta[k]=v;
+          if(old)(patch??={})[k]=v??null;
         }
+        if(old?.boss&&!boss)for(const k of bossOnlyKeys)if(k in meta){delete meta[k];(patch??={})[k]=null}
         const x=Math.round(e.x),y=Math.round(e.y);
         if(!e.rank&&e.mini===undefined&&Number.isFinite(e.lastHitAt)&&e.lastHitAt!==old?.lastHitAt&&(old||t-e.lastHitAt<=.12))struck.push(e.id);
         if(!old){
-          added.push([e.id,x,y,meta]);
-          enemies.set(e.id,{meta,lastHitAt:e.lastHitAt,x,y,t,vx:0,vy:0,lastX:e.x,lastY:e.y,lastT:t});
+          added.push([e.id,x,y,{...meta}]);
+          enemies.set(e.id,{meta,boss,sequence,lastHitAt:e.lastHitAt,x,y,t,vx:0,vy:0,lastX:e.x,lastY:e.y,lastT:t});
           continue;
         }
-        const patch={};
-        for(const k of visualKeys)if(old.meta[k]!==meta[k])patch[k]=meta[k]??null;
-        if(Object.keys(patch).length)changed.push([e.id,patch]);
-        old.meta=meta;old.lastHitAt=e.lastHitAt;
+        if(patch)changed.push([e.id,patch]);
+        old.boss=boss;old.sequence=sequence;old.lastHitAt=e.lastHitAt;
         const age=t-old.t,dt=t-old.lastT;
         const tolerance=e.rank||e.action||e.windup?2:8;
         if(dt>0&&Math.hypot(x-old.x-old.vx*age,y-old.y-old.vy*age)>tolerance){
@@ -44,10 +50,11 @@ const CoopSync=(()=>{
         }
         old.lastX=e.x;old.lastY=e.y;old.lastT=t;
       }
-      for(const id of enemies.keys())if(!present.has(id)){removed.push(id);enemies.delete(id)}
+      for(const [id,record] of enemies)if(record.sequence!==sequence){removed.push(id);enemies.delete(id)}
       const fresh=[],updates=[],ended=[];
       const visible=new Set(),hits=[],patches=new Set();
-      for(const f of state.fx||[]){
+      for(const group of [state.fx,wing?.fx])for(const f of group||[]){
+        if(near&&(f.k==="spark"||f.k==="damage")&&!near(f))continue;
         if(f.k!=="spark"&&f.k!=="damage"||f.heavy||f.chain){visible.add(f);continue}
         if(seenImpacts.has(f))continue;
         seenImpacts.add(f);
@@ -73,6 +80,7 @@ const CoopSync=(()=>{
       const drops=[],crystalChanges=[],expired=[];
       const current=new Set();
       for(const drop of state.drops||[]){
+        if(near&&!(drop.v<=0)&&!near(drop))continue;
         if(!(drop.v>0)){drops.push(drop);continue}
         current.add(drop);
         const old=crystals.get(drop),x=Math.round(drop.x/3)*3,y=Math.round(drop.y/3)*3;
@@ -83,7 +91,7 @@ const CoopSync=(()=>{
       }
       for(const [drop,old] of crystals)if(!current.has(drop)){expired.push(old.id);crystals.delete(drop)}
       const shots=[],launches=[],finished=[],active=new Set();
-      for(const shot of state.shots||[]){
+      for(const group of [state.shots,wing?.shots])for(const shot of group||[]){
         if(shot.k!=="bolt"&&shot.k!=="caster"||shot.reference&&shot.k==="caster"){shots.push(shot);continue}
         active.add(shot);
         if(bolts.has(shot))continue;
@@ -95,7 +103,14 @@ const CoopSync=(()=>{
       const delta={};
       for(const k of Object.keys(state)){
         if(k==="enemies"||k==="fx")continue;
-        const value=k==="drops"?drops:k==="shots"?shots:state[k]??null,signature=JSON.stringify(value,rounded);
+        const value=k==="drops"?drops:k==="shots"?shots:state[k]??null;
+        if(value===null||typeof value!=="object"){
+          const v=typeof value==="number"?(Number.isFinite(value)?rounded(k,value)||0:null):value;
+          if(v!==scalars.get(k)){delta[k]=v;scalars.set(k,v);properties.delete(k)}
+          continue;
+        }
+        const signature=Array.isArray(value)&&!value.length?"[]":JSON.stringify(value,rounded);
+        scalars.delete(k);
         if(properties.get(k)!==signature){delta[k]=JSON.parse(signature);properties.set(k,signature)}
       }
       const packet={d:delta};

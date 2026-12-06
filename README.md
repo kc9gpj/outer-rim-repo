@@ -79,7 +79,7 @@ The four Kyber Signet pickups each have a Sith sentinel. [Wave tables](survivor-
 
 ## Co-op
 
-Choose **Browse Public Games** or send **Invite Player** from Pause. Both operatives earn progress. The host can redeploy the pair together. Optional Google sign-in syncs solo checkpoints and permanent progress.
+Choose **Browse Public Games** or send **Invite Player** from Pause. Both operatives earn progress. The host can redeploy the pair together. Missions autosave when a level-up opens. Resume returns to that choice. Optional Google sign-in syncs solo checkpoints and permanent progress.
 
 ## Unlocks
 

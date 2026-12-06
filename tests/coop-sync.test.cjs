@@ -119,3 +119,35 @@ test("a guest joining or receiving a second ion freeze keeps the host's original
   assert.equal(frame().frozen,16);
   run.t=17;run.takeSupply("stun");assert.equal(frame().frozenAt,17);
 });
+
+test("snapshot culling follows the guest camera while keeping distant loot, bosses and wing effects",()=>{
+  const encode=encoder(),decode=decoder();
+  const foe={id:3,x:600,y:0,rank:0},boss={id:4,x:610,y:0,rank:1};
+  const gem={x:630,y:0,v:2},chest={x:650,y:0,v:-1},laser={k:"beam",x:900,y:0,life:1};
+  const state={t:0,enemies:[foe,boss],drops:[gem,chest],fx:[],shots:[]};
+  const wing={fx:[laser,{k:"spark",x:620,y:0,life:.4}],shots:[{k:"saber",x:622,y:3}]};
+  let center=0;
+  const frame=()=>decode(encode(state,true,e=>Math.abs(e.x-center)<100,wing));
+  let view=frame();
+  assert.deepEqual(view.enemies.map(e=>e.id),[4]);
+  assert.deepEqual(view.drops,[chest]);
+  assert.deepEqual(view.fx.map(f=>f.k),["beam"]);
+  assert.equal(view.shots[0].k,"saber");
+  center=615;state.t=.2;view=frame();
+  assert.deepEqual(view.enemies.map(e=>e.id),[4,3]);
+  assert.equal(view.drops.length,2);assert.ok(view.fx.some(f=>f.k==="spark"));
+});
+
+test("metadata deltas handle role changes and in-place mutation without changing an earlier frame",()=>{
+  const encode=encoder(),decode=decoder(),foe={id:1,x:0,y:0,rank:0,species:"Wampa",hp:8};
+  const s={t:0,enemies:[foe],fx:[],notice:"[]"};
+  const first=encode(s);decode(first);
+  foe.rank=1;foe.hp=5;foe.frozen=3.02;s.t=.2;s.notice=[];
+  let actor=decode(encode(s)).enemies[0];
+  assert.equal(actor.species,"Wampa");assert.equal(actor.hp,5);
+  assert.equal(first.a[0][3].rank,0);assert.equal(first.a[0][3].hp,1);
+  foe.rank=0;delete foe.frozen;s.t=.4;s.notice="[]";
+  const frame=encode(s);actor=decode(frame).enemies[0];
+  assert.equal(frame.d.notice,"[]");assert.equal(actor.species,undefined);
+  assert.equal(actor.frozen,undefined);assert.equal(actor.hp,1);
+});

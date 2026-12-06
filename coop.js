@@ -279,13 +279,10 @@ const Coop=(()=>{
     const state={reward:rewards()};
     for(const k of ["survivor","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
     for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","canRedraw","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
-    for(const k of ["shots","fields","fx"])state[k]=run[k].concat(mate[k]);
+    state.shots=run.shots;state.fields=mate.fields.length?run.fields.concat(mate.fields):run.fields;state.fx=run.fx;
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
     const near=e=>Math.abs(e.x-state.x)<guestWidth/2+220&&Math.abs(e.y-state.y)<guestHeight/2+220;
-    state.enemies=state.enemies.filter(e=>e.rank||e.vader||near(e));
-    state.drops=state.drops.filter(d=>d.v<=0||near(d));
-    state.fx=state.fx.filter(f=>f.k!=="spark"&&f.k!=="damage"||near(f));
     state.mode=["lost","won"].includes(run.mode)?run.mode:mate.mode==="choice"?"choice":run.mode==="paused"?"paused":"play";
     if(["won","lost"].includes(state.mode)){state.nextPlanet=nextCrew().planet;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
     if(mate.mode==="choice")state.level=mate.level;
@@ -293,7 +290,7 @@ const Coop=(()=>{
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
     state.partnerReward=mate.downed?visibleReward(run):null;
     state.partner={downed:!!run.downed,x:run.x,y:run.y,pilot:run.pilot,hp:run.hp,maxHp:run.maxHp,walkCycle:run.walkCycle,walkWeight:run.walkWeight,walkLeft:run.walkLeft,walking:run.walking,facing:run.facing};
-    const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state,relativeMotion),events:[...networkEvents]};
+    const frame={type:"frame",mission,round,wait,seconds:seconds(mate),ack:Math.round(inputStamp+appliedSeconds*1000),world:encode(state,relativeMotion,near,mate),events:[...networkEvents]};
     if(compressFrames){
       const text=JSON.stringify(frame),job=CoopSync.pack(text,binaryFrames).catch(()=>text);
       pendingFrame=job;
@@ -342,11 +339,13 @@ const Coop=(()=>{
     waiting=msg.wait;
     movingActors.length=0;
     if(receivedAt){
-      if(previousPartner&&partner&&Math.hypot(partner.x-previousPartner.x,partner.y-previousPartner.y)<96)
-        interpolateFrom(partner,previousPartner.x,previousPartner.y);
       frameGap=.75*frameGap+.25*Math.max(70,Math.min(200,now-receivedAt));
-      for(const e of run.enemies){
-        if(Number.isFinite(e.fromX)&&Math.abs(e.fromX-e.x)+Math.abs(e.fromY-e.y)<96)interpolateFrom(e,e.fromX,e.fromY);
+      if(run.mode!=="paused"){
+        if(previousPartner&&partner&&Math.hypot(partner.x-previousPartner.x,partner.y-previousPartner.y)<96)
+          interpolateFrom(partner,previousPartner.x,previousPartner.y);
+        for(const e of run.enemies){
+          if(Number.isFinite(e.fromX)&&Math.abs(e.fromX-e.x)+Math.abs(e.fromY-e.y)<96)interpolateFrom(e,e.fromX,e.fromY);
+        }
       }
       motionHistory=motionHistory.filter(m=>m.end>Math.max(msg.ack||0,now-600));
       if(!waiting&&!run.downed&&!previousDown&&run.mode==="play"&&!showingChest()&&Math.hypot(run.x-previousX,run.y-previousY)<72){

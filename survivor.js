@@ -1071,6 +1071,38 @@ function createSurvivorRules(Galaxy,data){
       const w=cumulative(ranks,Math.min(8,this.nextRank(id)));
       return equipmentText[id]+" "+Number(this.volleyCooldown(id,w).toFixed(2))+" s cooldown · "+this.volleyCopies(id,w)+" per attack.";
     }
+    shotGrid(targets){
+      const cells=new Map(),size=96;let radius=0;
+      for(let i=0;i<targets.length;i++){
+        const e=targets[i];if(e.hp<=0)continue;
+        const x=Math.floor((e.x+(e.bodyX||0))/size),y=Math.floor((e.y+(e.bodyY||0))/size);
+        radius=Math.max(radius,e.bodyR||e.r);
+        if(!cells.has(x))cells.set(x,new Map());
+        const column=cells.get(x);
+        if(!column.has(y))column.set(y,[]);
+        column.get(y).push(i);
+      }
+      return {cells,size,targets,radius};
+    }
+    shotCandidates(grid,fromX,fromY,s){
+      const {cells,size,targets}=grid;
+      if(!cells)return targets;
+      const r=(s.radius||7)*s.size+grid.radius;
+      const minX=Math.floor((Math.min(fromX,s.x)-r)/size),maxX=Math.floor((Math.max(fromX,s.x)+r)/size);
+      const minY=Math.floor((Math.min(fromY,s.y)-r)/size),maxY=Math.floor((Math.max(fromY,s.y)+r)/size);
+      if((maxX-minX+1)*(maxY-minY+1)>targets.length)return targets;
+      const indices=[];
+      for(let x=minX;x<=maxX;x++){
+        const column=cells.get(x);if(!column)continue;
+        for(let y=minY;y<=maxY;y++){
+          const cell=column.get(y);
+          if(!cell)continue;
+          if(indices.length+cell.length>targets.length/3)return targets;
+          indices.push(...cell);
+        }
+      }
+      return indices.sort((a,b)=>a-b).map(i=>targets[i]);
+    }
     advanceWeapons(dt){
       if(this.pendingEvolutionVoice&&!this.chestReveals?.length){
         this.events.add(this.pendingEvolutionVoice);this.pendingEvolutionVoice=null;
@@ -1104,6 +1136,7 @@ function createSurvivorRules(Galaxy,data){
       for(const v of this.volleyQueue)if(v.at<=this.t&&this.gear[v.id])this.attack(v);
       this.volleyQueue=this.volleyQueue.filter(v=>v.at>this.t);
       const targets=this.enemies.concat(this.crates);
+      const shotGrid=targets.length>=64&&this.shots.filter(s=>s.reference).length>=8?this.shotGrid(targets):{targets};
       for(const s of this.shots){
         if(!s.reference)continue;
         const fromX=s.x,fromY=s.y;
@@ -1156,7 +1189,7 @@ function createSurvivorRules(Galaxy,data){
         }
         const dx=s.x-fromX,dy=s.y-fromY,d2=dx*dx+dy*dy;
         const hits=[];
-        for(const e of targets){
+        for(const e of this.shotCandidates(shotGrid,fromX,fromY,s)){
           if(e.hp<=0||s.hit.has(e.id)&&(!s.rehit||this.t<(s.lastHits?.[e.id]??-Infinity)+s.rehit))continue;
           const ex=e.x+(e.bodyX||0)-fromX,ey=e.y+(e.bodyY||0)-fromY;
           const r=(e.bodyR||e.r)+(s.radius||7)*s.size,along=dx*ex+dy*ey;
