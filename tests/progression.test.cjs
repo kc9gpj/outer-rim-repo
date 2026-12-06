@@ -1255,6 +1255,13 @@ test("fresh and progressed drafts use pickup, time, rank and lifetime unlock cri
   assert.equal(c.shopCap("redraw",{shopHonors:["redraw16"]}),5);
   assert.equal(c.shopCap("skip",{shopHonors:["skip7"]}),5);
   assert.equal(c.shopCap("prism",p.journal),5);
+  for(const [rank,goal] of [60,70,80,84,88].entries()){
+    const journal={collection:Array.from({length:goal-4},(_,i)=>"entry"+i),relics:[0,1,2]};
+    assert.equal(c.shopCap("banish",journal),rank);
+    assert.equal(c.shopRequirement("banish",rank),"Collect "+goal+" entries, including relics");
+    journal.relics.push(3);
+    assert.equal(c.shopCap("banish",journal),rank+1);
+  }
 });
 
 test("Jango's arena unlock requires one weapon for the full fifteen mission minutes",()=>{

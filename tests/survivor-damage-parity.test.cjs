@@ -6,9 +6,10 @@ const data=require("../survivor-data.js");
 const fresh=armor=>{const run=new Survivor();run.stats.armor=armor;run.hp=run.maxHp;return run};
 
 test("armor subtracts with a floor of 1 only while armor is positive",()=>{
-  for(const [armor,amount,taken] of [[0,.5,.5],[0,0,0],[0,10,10],[2,1,1],[2,10,8],[60,70,10]]){
+  for(const [armor,amount,taken] of [[0,.5,.5],[0,0,0],[0,10,10],[2,0,0],[2,1,1],[2,10,8],[60,70,10]]){
     const run=fresh(armor),hp=run.hp;
     run.hurt(amount);
+    if(!amount)assert.equal(run.inv,0);
     assert.equal(hp-run.hp,taken,`armor ${armor} amount ${amount}`);
   }
 });
@@ -43,6 +44,7 @@ test("revival restores half HP with 2 s invulnerability and no enemy knockback",
 
 test("bacta, level-up choices and skips protect the player for their reference durations",()=>{
   const run=fresh(0);
+  assert.equal(run.collectBacta(),false);assert.equal(run.inv,0);
   run.hp-=30;run.collectBacta();assert.equal(run.inv,.3);
   run.roll();run.choose(0);assert.equal(run.inv,.5);
   run.inv=0;run.skips=1;run.roll();run.draftAction("skip");assert.equal(run.inv,.5);

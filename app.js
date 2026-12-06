@@ -104,7 +104,7 @@ function atTitle(){return $("menu").classList.contains("at-title")}
 function menuView(title){
   $("menu").classList.toggle("at-title",title);
   if(title)$("new-mission").before($("continue"));
-  else document.querySelector(".briefing").before($("continue"));
+  else{document.querySelector(".briefing").before($("continue"));showOperativeIntel(pilot)}
   phoneSetup(false);
   const button=title?($("continue").hidden?$("new-mission"):$("continue")):$("pilots").children[rosterOrder.indexOf(pilot)];
   button.focus({preventScroll:true});
@@ -281,7 +281,7 @@ function syncCampaign(force=false){
 }
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
+function home(){if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
@@ -669,6 +669,7 @@ window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("unlocks
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
 }if(draftKey(e,k))return;
+if(run.mode==="paused"&&k.startsWith("arrow")){screenKey(e,k,"modal",pause);return}
 if(run.mode==="play"&&e.target.closest?.("button,select")&&(k===" "||k==="enter"||e.target.tagName==="SELECT"&&["arrowdown","arrowup","arrowleft","arrowright","escape"].includes(k)))return;
 if(testing&&run.mode==="play"&&["[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
@@ -1410,7 +1411,7 @@ function frame(now){
       }
       const simulationDelta=now-lastDraftAt<250?Math.min(dt,1/60):dt;
       carry+=simulationDelta;
-      const clockOverflow=(document.hidden?0:elapsed-simulationDelta)/Math.max(1,Math.floor(carry*60));
+      const clockOverflow=(document.hidden||elapsed>2?0:elapsed-simulationDelta)/Math.max(1,Math.floor(carry*60));
       while(carry>=1/60&&run.mode==="play"&&!showingChest()&&!Coop.blocked()){Coop.prepare(1/60);run.step(1/60,mx,my,clockOverflow);Coop.after();carry-=1/60}
     }else{
       carry=0;

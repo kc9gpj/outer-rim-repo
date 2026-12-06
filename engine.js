@@ -302,10 +302,10 @@ const Galaxy = (() => {
         const cell=this.cell(i,j);if(!cell.crate.offDeck)this.crates.push(cell.crate);
       }
     }
-    resolveTerrain(actor,r){
+    resolveTerrain(actor,r,arenaSupply=false){
       if(this.world===6){
         const dx=actor.x-1920,dy=actor.y,d=Math.hypot(dx,dy);
-        const inside=this.boss&&(actor===this||actor.rank===2);
+        const inside=this.boss&&(actor===this||actor.rank===2||arenaSupply);
         const enter=actor===this&&!this.boss&&!this.training;
         const radius=inside?245-r:245+r;
         if(actor===this&&this.outsideArena&&d<=245-r)this.outsideArena=false;
@@ -822,7 +822,7 @@ const Galaxy = (() => {
       return formation==="wall"&&this.waveNumber%4===0;
     }
     hurt(amount,a=0,heavy=false,preview=false,recovery=this.survivor ? .12 : .6){
-      if(this.downed||(this.training&&!preview)||this.inv>0)return;
+      if(amount<=0||this.downed||(this.training&&!preview)||this.inv>0)return;
       if(this.guardUntil>this.t&&this.guardCharges>0){
         this.guardCharges--;this.inv=.35;
         const lv=combatTier(this.gear.gauntlet),r=this.areaRadius(65+lv*10);

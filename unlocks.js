@@ -21,7 +21,7 @@
       const rows=[
         ...["redraw","skip","prism"].map(id=>[Campaign.upgrades[id].name,Campaign.shopCap(id,j)>0,Campaign.shopRequirement(id,0)]),
         ["Force Recall",honors.includes("forceRecall")&&j.relics.includes(4),"Recover the Jedi Star Chart and reach minute 31 on Tatooine or Naboo"],
-        ...[1,2,3,4,5].map(i=>["Banish rank "+i,Campaign.shopCap("banish",j)>=i,counter(j.collection.length+j.relics.length,50+10*i,"collection entries")])
+        ...Campaign.banishMilestones.map((goal,i)=>[Campaign.upgrades.banish.name+" rank "+(i+1),Campaign.shopCap("banish",j)>i,counter(j.collection.length+j.relics.length,goal,"collection entries")])
       ];
       return rows.map(([name,earned,hint])=>[name,earned,earned?"Unlocked":hint]);
     }

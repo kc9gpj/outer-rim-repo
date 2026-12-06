@@ -220,8 +220,8 @@ function createSurvivorRules(Galaxy,data){
       const cell=super.cell(col,row);cell.rocks.length=0;return cell;
     }
     crossStationBridge(){return false}
-    resolveTerrain(actor,radius){
-      const arena=this.world===6&&super.resolveTerrain(actor,radius);
+    resolveTerrain(actor,radius,arenaSupply=false){
+      const arena=this.world===6&&super.resolveTerrain(actor,radius,arenaSupply);
       if(actor.refID&&data.enemies[actor.refID]?.passThroughWalls)return !!arena;
       const hero=actor.survivor?actor:null;
       if(hero){radius=hero.playerRadius;actor={x:hero.x+hero.bodyOffsetX,y:hero.y+hero.bodyOffsetY}}
@@ -383,7 +383,7 @@ function createSurvivorRules(Galaxy,data){
       const before=this.hp;this.hp=Math.min(this.maxHp,this.hp+amount);
       this.recoveredHP=(this.recoveredHP||0)+Math.max(0,this.hp-before);
     }
-    collectBacta(){this.inv=Math.max(this.inv,.3);const before=this.hp;this.recover(30);if(this.hp<=before)return false;this.healAmount=this.hp-before;this.lastHeal=this.t;this.events.add("bacta");return true}
+    collectBacta(){const before=this.hp;this.recover(30);if(this.hp<=before)return false;this.inv=Math.max(this.inv,.3);this.healAmount=this.hp-before;this.lastHeal=this.t;this.events.add("bacta");return true}
     checkLevel(){
       if(this.training&&!this.previewXP||this.mode!=="play"||this.xp<this.need)return;
       this.xp-=this.need;this.levelGoal=this.need;this.level++;const lv=this.level;
@@ -543,13 +543,14 @@ function createSurvivorRules(Galaxy,data){
       const dy=horizontal?0:vertical?Math.sign(Math.sin(angle))||1:Math.sin(angle);
       return this.openGround({x:survivor.x+dx*distance,y:survivor.y+dy*distance},18);
     }
-    nearbySupplySite(heading,range,origin=this){
+    insideDuelRing(){return this.world===6&&this.boss&&Math.hypot(this.x-1920,this.y)<245}
+    nearbySupplySite(heading,range,origin=this,arenaSupply=false){
       let best={x:origin.x,y:origin.y},furthest=0;
       for(let i=0;i<16;i++){
         const angle=heading+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8;
         for(let distance=12;distance<=range;distance+=12){
           const pos={x:origin.x+Math.cos(angle)*distance,y:origin.y+Math.sin(angle)*distance};
-          if(this.resolveTerrain(pos,this.playerRadius))break;
+          if(this.resolveTerrain(pos,this.playerRadius,arenaSupply))break;
           if(distance>furthest){best=pos;furthest=distance}
           if(distance+12>range)return pos;
         }
@@ -563,6 +564,9 @@ function createSurvivorRules(Galaxy,data){
       const angle=this.walking?this.facing+(this.random()-.5)*Math.PI/4:this.random()*tau;
       const ahead={x:this.x+Math.cos(angle)*(w+outer)*1.4,y:this.y+Math.sin(angle)*(h+outer)*1.4};
       this.lightSources=this.lightSources.filter(c=>c.hp>0);this.crates=this.lightSources;
+      if(this.insideDuelRing()){
+        this.placeCache(this.nearbySupplySite(angle,180,this,true));return;
+      }
       let pos;
       if(!this.lightSources.some(c=>Math.abs(c.x-this.x)<w&&Math.abs(c.y-this.y)<h)){
         const edge=Math.min(w/Math.abs(Math.cos(angle)),h/Math.abs(Math.sin(angle)));
@@ -808,6 +812,7 @@ function createSurvivorRules(Galaxy,data){
         if(this.wingmate)this.wingmate.touchEnemy(e);
       }
       this.spaceEnemies();
+      for(const e of this.enemies)if(e.hp>0&&e.frozen>this.t)this.resolveTerrain(e,e.r*.7);
     }
     spaceEnemies(){
       const cells=new Map(),size=80;
@@ -959,7 +964,7 @@ function createSurvivorRules(Galaxy,data){
         const objects=[...this.drops.filter(d=>d.v>=0),...this.lightSources];
         for(const obj of objects){
           const angle=index++*2.4,r=58+index%5*9;
-          Object.assign(obj,this.openGround({x:this.x+Math.cos(angle)*r,y:this.y+Math.sin(angle)*r},10));
+          Object.assign(obj,this.insideDuelRing()?this.nearbySupplySite(angle,r,this,true):this.openGround({x:this.x+Math.cos(angle)*r,y:this.y+Math.sin(angle)*r},10));
           const site=obj.kind==="fieldUpgrade"&&this.sentinelSites?.find(p=>p.id===obj.id);
           if(site){site.x=obj.x;site.y=obj.y;site.recalled=true}
         }

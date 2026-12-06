@@ -19,6 +19,7 @@ const Campaign=(()=>{
     return total;
   }
   function savePlayTime(ms){return write(timeKey,Math.round(ms))}
+  const banishMilestones=[60,70,80,84,88];
   const shopLabels={seal1:"Equipment seal I",seal2:"Equipment seal II",defang:"Ion inhibitor",redraw:"Tactical redraw",skip:"Reserve orders",banish:"Target exclusion",ration:"Salvage contract",prism:"Jedi mastery"};
   const upgrades=Object.fromEntries(Object.entries(Galaxy.data.shop).map(([id,item])=>[id,{
     name:shopLabels[id]||Galaxy.gear[id][0],effect:id==="redraw"?"Two rerolls per rank, refreshed each mission.":Galaxy.describe(item.stats)+" per rank.",
@@ -87,14 +88,14 @@ const Campaign=(()=>{
   function shopCap(id,j){
     const honors=j.shopHonors||[];
     if(id==="redraw"||id==="skip")return honors.some(k=>k.startsWith(id))?upgrades[id].max:0;
-    if(id==="banish")return Math.min(5,Math.max(0,Math.floor((j.collection.length+j.relics.length-50)/10)));
+    if(id==="banish")return banishMilestones.filter(goal=>j.collection.length+j.relics.length>=goal).length;
     if(id==="prism")return honors.includes(id)?upgrades[id].max:0;
     return upgrades[id].max;
   }
   function shopRequirement(id,rank){
     if(id==="redraw")return "Reach level 80 with any operative";
     if(id==="skip")return "Survive 30 mission minutes on any map";
-    if(id==="banish")return "Collect "+(60+10*rank)+" entries, including relics";
+    if(id==="banish")return "Collect "+banishMilestones[rank]+" entries, including relics";
     if(id==="prism")return "Reach Sith Vault rank IX";
     return "";
   }
@@ -120,7 +121,7 @@ const Campaign=(()=>{
   const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666];
   const lukeKillGoal=100000;
   const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Defeat Vader on Mustafar or earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
-  const sectorHints=["","Reach level 20 on Tatooine","Reach level 40 on Hoth","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
+  const sectorHints=["","Reach level 20 on Tatooine or Naboo","Reach level 40 on Hoth or Death Star","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine or Naboo","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
     return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
@@ -383,5 +384,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorProgress,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorProgress,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();
