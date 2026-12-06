@@ -20,7 +20,7 @@ function createSurvivorRules(Galaxy,data){
     darts:"Fire three Kamino saberdarts at random foes.",flechettes:"Fire longer, piercing flechette salvos.",plasmaDarts:"Salvos leave burning plasma at the end of their flight.",
     dl44:"Red blaster bolts cross four diagonals.",holdout:"Blue bolts fire through the gaps in Han’s spread.",
     mind:"Clear the screen. Luck and ranks help preserve XP.",disc:"Bounce a flechette canister between enemies.",handBlades:"Throw six violet blades in rapid succession.",
-    booma:"Lob a bouncing plasma ball with a chance to detonate.",goldWing:"Bombard a clockwise target zone.",redWing:"Bombard a counterclockwise target zone.",
+    booma:"Bounce a pressurized canister through enemies. It may vent dioxis at the end of its flight.",goldWing:"Bombard a clockwise target zone.",redWing:"Bombard a counterclockwise target zone.",
     saber:"Slash horizontally. A second strike covers the opposite side.",throw:"Throw a lightsaber at the nearest foe. It sweeps back through the pack.",
     pulse:"A close Force aura damages enemies around you.",bolt:"Fire at the nearest enemy.",twins:"Throw white blade strikes in the direction of travel.",
     remote:"Scatter incendiary canisters that leave burning ground.",caster:"Ricocheting bowcaster bolts rebound at the screen edges.",rockets:"Launch a heavy blast at a random enemy.",
@@ -94,7 +94,8 @@ function createSurvivorRules(Galaxy,data){
     ]
   };
   const discRanks=equipment.BONE.map((row,i)=>i?row:{...row,evoInto:"RICOCHET",evoSynergy:["ARMOR"]});
-  function sheet(id){return id==="disc"?discRanks:equipment[weaponIDs[id]||passiveIDs[id]]}
+  const dioxisRanks=equipment.CHERRY.map((row,i)=>i?row:{...row,evoInto:"DIOXIS",evoSynergy:["DURATION"]});
+  function sheet(id){return id==="booma"?dioxisRanks:id==="disc"?discRanks:equipment[weaponIDs[id]||passiveIDs[id]]}
   function recipe(id){return (sheet(id)?.[0].evoSynergy||[]).map(key=>byPassive[key]||byWeapon[key]||(key==="VAMPIRICA"?"saber":null)).filter(Boolean)}
   function describe(stats){
     const labels={seal:"equipment seal",armor:"armor",revivals:"revival",defang:"harmless enemies",rerolls:"rerolls",banish:"banishes",skips:"skips",amount:"projectiles",regen:"HP/sec",charm:"enemies",maxHp:"max HP",power:"damage",speed:"projectile speed",moveSpeed:"movement",area:"area",duration:"duration",cooldown:"cooldown",luck:"luck",growth:"XP",greed:"credits",curse:"enemy strength",magnet:"pickup range"};
@@ -372,7 +373,7 @@ function createSurvivorRules(Galaxy,data){
     }
     earnCredits(base){
       const credits=Math.round(base*this.stats.greed*this.stage.mods.GoldMultiplier*100)/100;
-      this.credits+=credits;this.onCredit?.(credits);return credits;
+      this.credits=Math.round((this.credits+credits)*100)/100;this.onCredit?.(credits);return credits;
     }
     collectCoin(drop){
       const value=drop.coinValue??1;
@@ -869,6 +870,7 @@ function createSurvivorRules(Galaxy,data){
       }
       this.cullRegularEnemies();
       if(this.world!==6&&this.stageTime>=this.stage.mods.TimeLimit){
+        if(this.world===10&&this.eclipseSpawned&&!this.reaperTime&&this.enemies.some(e=>e.eclipse&&e.hp>0))return;
         const minute=Math.floor(this.stageTime/60);
         if(this.stageMinute!==minute){
           if(!this.reaperTime){this.enemies=this.enemies.filter(e=>!e.refID||e.testamentKeeper);this.reaperTime=true;this.notice="Sector cleared · Imperial pursuit inbound";this.messageUntil=this.t+5}
@@ -922,7 +924,7 @@ function createSurvivorRules(Galaxy,data){
     }
     weaponStats(id){
       const rank=this.gear[id],rows=sheet(id);
-      if(id==="disc"&&rank===9)return cumulative(rows,8);
+      if((id==="disc"||id==="booma")&&rank===9)return cumulative(rows,8);
       return rank===9&&rows[0].evoInto?cumulative(equipment[rows[0].evoInto],rows[0].evoInto==="SILF3"?(this.airWingRank||1):1):cumulative(rows,rank);
     }
     describeRank(id){
@@ -1056,7 +1058,7 @@ function createSurvivorRules(Galaxy,data){
         if(s.id==="plasmaDarts"&&(s.life<=0||s.pierce<=0))this.zones.push({id:s.id,x:s.x,y:s.y,r:19*s.size,damage:s.damage,until:this.t+.7,interval:.25,tick:this.t});
         if(s.id==="booma"&&s.life<=0&&s.detonates){
           this.blast("booma",s.x,s.y,worldUnits*.48*s.size,s.damage*2,"circle");
-          this.events.add("playerBoomaBurst");
+          this.events.add("dioxisVent");
         }
       }
       const reference=this.shots.filter(s=>s.reference&&s.life>0&&s.pierce>0);
@@ -1124,7 +1126,7 @@ function createSurvivorRules(Galaxy,data){
       if(cut)cut.shown=true;
       if(shape==="shock"){this.fx.push({k:"blast",x,y,r,life:.28,evolved});return}
       if(["lightning","goldWing","redWing"].includes(id))return;
-      if(["disc","caster","booma"].includes(id)){this.fx.push({k:id==="booma"?"booma":"ricochetBurst",x,y,r,life:.28,tint:id==="disc"?"#b9eaff":"#93ff74",evolved});return}
+      if(["disc","caster","booma"].includes(id)){this.fx.push({k:id==="disc"?"flechetteBurst":id==="booma"?"dioxisVent":"ricochetBurst",x,y,r,life:.28,tint:id==="disc"?"#b9eaff":"#93ff74",evolved});return}
       if(shape==="column"){this.fx.push({k:"forceColumn",x,y,r,h:this.halfH||240,life:.32,evolved});return}
       if(whipCut){this.fx.push({k:"saber",x,y,r,a,halfHeight,life:.2,evolved,tint:"#c685ff"});return}
       this.fx.push({k:id==="sundering"?"sundering":shape==="cut"?"saber":id==="remote"?"blast":"pulse",x,y,r,a,width:.43,arc:shape==="cut"?.55:Math.PI,tint:id==="saber"?"#c685ff":id==="pulse"?"#a0ee83":undefined,life:.25,evolved});
@@ -1223,7 +1225,7 @@ function createSurvivorRules(Galaxy,data){
         for(let j=0;j<beams;j++)this.zones.push({id,beam:true,evolved:true,angle:j*tau/beams,r:9*area,reach,damage:power+revivals*.1*Math.min(10,this.stats.power),until:this.t+1,interval:w.hitBoxDelay/1000,tick:this.t});
         this.events.add("crossfireVolley");return;
       }
-      const sound={darts:"holdoutShot",flechettes:"hanBlaster",plasmaDarts:"crossfireVolley",dl44:"hanBlaster",holdout:"holdoutShot",disc:"discThrow",booma:"playerBoomaLaunch",saber:"saber",staff:"staff",sundering:"sundering",throw:"saberFlight",pulse:"pulse",choke:evolved?"crimsonCyclone":"voltaicOrbit",fault:"forcePush",rotors:"rotorSweep",lightning:"arc",bolt:"bolt",handBlades:"handBladeCast",twins:"fulcrumCut",caster:"caster",rockets:"rocketLaunch",remote:"grenadeToss"}[id];
+      const sound={darts:"holdoutShot",flechettes:"hanBlaster",plasmaDarts:"crossfireVolley",dl44:"hanBlaster",holdout:"holdoutShot",disc:"discThrow",booma:"dioxisLaunch",saber:"saber",staff:"staff",sundering:"sundering",throw:"saberFlight",pulse:"pulse",choke:evolved?"crimsonCyclone":"voltaicOrbit",fault:"forcePush",rotors:"rotorSweep",lightning:"arc",bolt:"bolt",handBlades:"handBladeCast",twins:"fulcrumCut",caster:"caster",rockets:"rocketLaunch",remote:"grenadeToss"}[id];
       if(!i)this.events.add(sound);
       if(id==="staff"){
         if(!this.walking)return;
@@ -1273,7 +1275,7 @@ function createSurvivorRules(Galaxy,data){
         s.launchFactor=evolved?2:1.5+.1*i;s.aimX=s.vx;s.aimY=s.vy;
         if(evolved&&i){s.x+=(this.random()-.5)*i*.2*worldUnits*area;s.y-=(this.random()-.5)*i*.2*worldUnits*area}
       }
-      if(id==="disc"||id==="booma"){s.pierce=999;s.rehit=.22;s.refresh=this.t+.22;s.detonates=id==="booma"&&this.random()<w.chance*this.stats.luck}
+      if(id==="disc"||id==="booma"){s.pierce=999;s.rehit=.22;s.refresh=this.t+.22;s.detonates=id==="booma"&&(evolved||this.random()<w.chance*this.stats.luck)}
       if(id==="choke"){s.size=1+.3*area;s.x+=Math.cos(s.angle)*s.orbit;s.y+=Math.sin(s.angle)*s.orbit}
       if(id==="dl44"||id==="holdout"){
         for(let j=0;j<4;j++){

@@ -345,6 +345,7 @@ const Campaign=(()=>{
       if(!Galaxy.phases[s.phaseIndex]||!s.gear||!s.timer||!Array.isArray(s.banned)||!Array.isArray(s.crateDamage)||Object.keys(s.gear).some(k=>!Galaxy.gear[k]))return null;
       const {crateDamage,banned,shots,...state}=s;
       for(const [key,value] of Object.entries(state))if(!(key in Object.prototype)&&!["cells","crates","events","random","region","fx","training"].includes(key))r[key]=value;
+      r.credits=Math.round(r.credits*100)/100;
       if(!s.scorecard&&s.t>0)r.partialScore=true;
       if(data.version===1){
         r.stageOffset=(s.fast?-s.t:0)+(s.t>=1500?300:0);

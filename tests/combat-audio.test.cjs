@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
 const {Survivor}=require("../engine.js");
 
-test("battle calls and Gungan hurt reactions share a cooldown without silencing Jar Jar's booma",()=>{
+test("battle calls and Gungan hurt reactions share a cooldown without silencing Bossk's canister",()=>{
   const heard=[];
   const audio={currentTime:1};
   class Audio{
@@ -15,12 +15,12 @@ test("battle calls and Gungan hurt reactions share a cooldown without silencing 
   const run={world:6,events:new Set()};
   for(let i=1;i<=180;i++){
     audio.currentTime=i;
-    for(const id of ["enemy-gungan","gunganCall","playerBoomaLaunch"])api.play(audio,id,run);
+    for(const id of ["enemy-gungan","gunganCall","dioxisLaunch"])api.play(audio,id,run);
   }
   const voices=heard.filter(v=>v.src.includes("gungan-call"));
   assert.ok(voices.length>=3&&voices.length<=4);
   assert.ok(voices.slice(1).every((v,i)=>v.t-voices[i].t>=45));
-  assert.ok(heard.some(v=>v.src.includes("booma-plasma")));
+  assert.ok(heard.some(v=>v.src.includes("jka-grenade-toss")));
 });
 
 test("Sidious's evolution line waits for actual play after claiming the chest",()=>{

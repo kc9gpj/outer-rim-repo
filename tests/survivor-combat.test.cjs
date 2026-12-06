@@ -287,3 +287,21 @@ test("Mara's staff releases backward at negative speed and expires in place at z
     r.advanceWeapons(s.life+.01);assert.ok(!r.shots.includes(s));
   }
 });
+
+test("Bossk's Stasis Chamber evolves the canister into a guaranteed single gas burst",()=>{
+  const run=new Survivor(17,0,()=>.999);
+  run.gear={booma:8};
+  assert.equal(run.chest(true,true),"credits");
+  run.attack({id:"booma",i:0,count:1});
+  assert.equal(run.shots.pop().detonates,false);
+  run.gear.stasis=1;
+  assert.equal(run.chest(true,true),"booma");
+  assert.equal(run.gear.booma,9);
+  run.attack({id:"booma",i:0,count:1});
+  const shot=run.shots[0];
+  assert.equal(shot.detonates,true);
+  shot.life=.01;run.timer.booma=99;
+  run.advanceWeapons(.02);run.advanceWeapons(.02);
+  assert.equal(run.fx.filter(f=>f.k==="dioxisVent").length,1);
+  assert.ok(run.events.has("dioxisVent"));
+});

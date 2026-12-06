@@ -194,3 +194,12 @@ test("group boss waves roll one standard chest from the carrier's final life",()
     assert.equal(r.drops.filter(d=>d.v<0).length,1);
   }
 });
+
+test("Mara's fractional credit pickups bank a whole credit on every fifth coin",()=>{
+  const run=new Survivor(19,0);
+  for(let i=1;i<=10;i++){
+    run.collectCoin({coinValue:1});
+    assert.equal(Math.floor(run.credits),Math.floor(i/5));
+  }
+  assert.equal(run.credits,2);
+});

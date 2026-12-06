@@ -4,7 +4,7 @@ const powerGlyphs={
  mind:["#afcafe","M2 12q10-13 20 0-10 13-20 0zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
  handBlades:["#cf98ff","M3 20l4-6L20 3l-8 14-5 2z"],
  disc:["#91dcf3","M21 12a9 7 0 1 1-18 0 9 7 0 1 1 18 0zm-5 0a4 2 0 1 1-8 0 4 2 0 1 1 8 0"],
- booma:["#76acff","M19 13a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM12 1v3M20 4l-2 3"],
+ booma:["#c3e67a","M8 3h8v3l2 2v12H6V8l2-2zM8 9h8M8 16h8M10 11v3m4-3v3"],
  goldWing:["#ffc96c","M12 2l9 16-8-4v6h-2v-6l-8 4z"],
  redWing:["#ff8273","M12 2l9 16-8-4v6h-2v-6l-8 4z"],
  rockets:["#ffb376","M5 17q0-10 15-14 0 13-12 16l-4 2zM10 9l5 5M3 18l-1 4 5-2"],

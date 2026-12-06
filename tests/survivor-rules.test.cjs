@@ -186,3 +186,21 @@ test("co-op revival pods fit bounded arenas and stay in linear stage corridors",
     Object.assign(mate,pod);host.updateCoopRevival();assert.equal(host.downed,false);
   }
 });
+
+test("Kamino lets a live eclipse sentinel finish its duel past the pursuit clock",()=>{
+  for(const fast of [false,true]){
+    const r=new Survivor(0,10,()=>.5);r.fast=fast;
+    r.t=840/(fast?2:1);r.director();
+    const sentinel=r.enemies.find(e=>e.eclipse);
+    sentinel.hp=1;
+    r.t=960/(fast?2:1);r.director();
+    assert.ok(r.enemies.includes(sentinel));
+    assert.ok(!r.reaperTime);
+    r.damage(sentinel,100);
+    assert.equal(r.eclipseCleared,true);
+    assert.equal(r.mode,"won");
+    const repeat=new Survivor(0,10,()=>.5);repeat.fast=fast;repeat.knownRelics=[7];
+    repeat.t=r.t;repeat.director();
+    assert.ok(repeat.enemies.some(e=>e.reaper));
+  }
+});

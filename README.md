@@ -19,7 +19,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | **Divided Blades → Reckoning**<br>![Divided Blades → Reckoning](media/guide/sundering.gif) | **Saberstaff → Duel of the Fates**<br>![Saberstaff → Duel of the Fates](media/guide/staff.gif) |
 | **DL-44 Blaster → Crossfire**<br>![DL-44 Blaster → Crossfire](media/guide/dl44.gif) | **Hold-out Blaster → Crossfire**<br>![Hold-out Blaster → Crossfire](media/guide/holdout.gif) |
 | **Jedi Mind Trick → Force Harmony**<br>![Jedi Mind Trick → Force Harmony](media/guide/mind.gif) | **FC-1 Flechette Launcher → Shrapnel Barrage**<br>![FC-1 Flechette Launcher → Shrapnel Barrage](media/guide/disc.gif) |
-| **Gungan Booma**<br>![Gungan Booma](media/guide/booma.gif) | **Gold Squadron Beacon → Rebel Air Wing**<br>![Gold Squadron Beacon → Rebel Air Wing](media/guide/goldWing.gif) |
+| **Dioxis Canister → Dioxis Ambush**<br>![Dioxis Canister → Dioxis Ambush](media/guide/dioxis.gif) | **Gold Squadron Beacon → Rebel Air Wing**<br>![Gold Squadron Beacon → Rebel Air Wing](media/guide/goldWing.gif) |
 | **Red Squadron Beacon → Rebel Air Wing**<br>![Red Squadron Beacon → Rebel Air Wing](media/guide/redWing.gif) | **Kamino Saberdarts → Flechette Salvo → Plasma Salvo**<br>![Kamino Saberdarts → Flechette Salvo → Plasma Salvo](media/guide/darts.gif) |
 | **Emperor’s Hand**<br>![Emperor’s Hand](media/guide/handBlades.gif) | |
 
@@ -47,7 +47,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
 | <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Mortaccio | FC-1 Flechette Launcher | Bone | 100 | Beskar weave |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
-| <img src="media/guide/operatives/jar-jar-binks.webp" width="48" height="48" alt=""> Jar Jar Binks | Cavallo | Gungan Booma | Cherry Bomb | 100 | Maximum rank VIII |
+| <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Cavallo | Dioxis Canister | Cherry Bomb | 100 | Stasis chamber → Dioxis Ambush |
 | <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Boon Marrabbio | Emperor’s Hand | Thousand Edge | 120 | Starts evolved |
 
 </details>
@@ -105,7 +105,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Survive 20 mission minutes with at least 10% Curse |
 | <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Defeat 3,000 Imperial troopers |
 | <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Collect both cyan-marked upgrades on the Death Star, follow three code cylinders, then defeat Mara. Base price 666 credits |
-| <img src="media/guide/operatives/jar-jar-binks.webp" width="48" height="48" alt=""> Jar Jar Binks | Defeat 3,000 horned sentries |
+| <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Defeat 3,000 horned sentries |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
 </details>
@@ -129,7 +129,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | --- | --- |
 | Find a sector purge, tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
 | Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
-| Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 horned sentries | Force Lightning / Kyle’s FC-1 / Jar Jar’s booma |
+| Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 horned sentries | Force Lightning / Kyle’s FC-1 / Bossk’s Dioxis Canister |
 | Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Mind Trick |
 | Reach operative level 5 / 10 | Repulsor Boots / Jedi Archives |
 | Hold six different weapons | Energy Cell |
@@ -150,7 +150,7 @@ Find the Salvage Contract on the ground to add it to drafts. Hold six evolved we
 
 Reach level 80 with any operative to unlock Tactical Redraw. Survive 30 mission minutes on any map to unlock Reserve Orders. Each milestone opens all five ranks for purchase. Max the Sith Vault for Jedi Mastery. Collection milestones unlock Target Exclusion. Both Equipment Seals, Holonet Lure and Ion Inhibitor are available from the start.
 
-Near spawn on Kamino, pause to buy Kyle’s FC-1 or Jar Jar’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
+Near spawn on Kamino, pause to buy Kyle’s FC-1 or Bossk’s Dioxis Canister for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
 
 | Outer Rim upgrade | Vampire Survivors counterpart | Mission ranks | Shop ranks | First purchase (CR) |
 | --- | --- | ---: | ---: | ---: |
