@@ -5,7 +5,6 @@
   const binding=()=>JSON.parse(localStorage.getItem(key)||"null");
   const missionChoices=$("mission-conflict");
   let cloud=null,busy=false,pending=false,timer,creditTimer,choice=null,missionChoice=null;
-  let resetting=false,syncDone=Promise.resolve();
   const resetKey="outerrim.v2.progressReset";
   const stamp=m=>m?.stamp||"";
   function schedule(){clearTimeout(creditTimer);creditTimer=null;clearTimeout(timer);timer=setTimeout(sync,300)}
@@ -37,9 +36,9 @@
   }
   async function sync(){
     const user=cloud?.auth.currentUser;
-    if(resetting||!user||user.isAnonymous)return;
+    if(!user||user.isAnonymous)return;
     if(busy){pending=true;return}
-    busy=true;let done;syncDone=new Promise(resolve=>done=resolve);
+    busy=true;
     try{
       const {dbSdk,ref}=cloud,uid=user.uid,path=ref("profilesV2/"+uid);
       const remote=(await dbSdk.get(path)).val(),rev=remote?.revision||0,local=snapshot(),base=binding();
@@ -105,7 +104,7 @@
       choice=missionChoice=null;
       status.textContent="Campaign synced.";
     }catch{status.textContent="Cloud sync unavailable. Progress saves here."}
-    finally{busy=false;done();if(pending){pending=false;schedule()}}
+    finally{busy=false;if(pending){pending=false;schedule()}}
   }
   async function load(){return cloud=await FirebaseGame.init()}
   function connected(){if(!localStorage.getItem(key))localStorage.setItem(key,"null");button.textContent="Sign out";schedule()}
@@ -114,29 +113,6 @@
     location.reload();
   }
   window.addEventListener("storage",e=>{if(e.key===resetKey&&e.newValue)reloadAfterReset()});
-  $("clear-progress").onclick=async()=>{
-    if(resetting||run)return;
-    const menu=$("menu");resetting=true;menu.inert=true;
-    try{
-      await syncDone;
-      if(localStorage.getItem(key)&&!cloud)await load();
-      const user=cloud?.auth.currentUser,account=user&&!user.isAnonymous?user:null;
-      const target=account?"this browser and the Google save for "+(account.email||"your signed-in account"):"this browser. To also clear a Google save, cancel and sign in first";
-      if(!window.confirm("Clear all progress? This permanently erases unlocks, credits, upgrades and the saved mission from "+target+". This cannot be undone."))return;
-      const reset=crypto.randomUUID?.()||Date.now()+"."+Math.random();
-      if(account){
-        if(!navigator.onLine)throw Error("offline");
-        const data=JSON.stringify(Campaign.freshProgress());
-        const result=await cloud.dbSdk.runTransaction(cloud.ref("profilesV2/"+account.uid),old=>
-          cloud.auth.currentUser?.uid===account.uid?{revision:(old?.revision||0)+1,reset,data}:undefined,{applyLocally:false});
-        if(!result.committed)throw Error("reset canceled");
-        localStorage.setItem(key,JSON.stringify({uid:account.uid,revision:result.snapshot.val().revision,reset,data,mission:""}));
-      }else localStorage.removeItem(key);
-      Campaign.clearProgress(reset);
-      reloadAfterReset();
-    }catch{status.textContent="Could not finish clearing progress. Check your connection and try again."}
-    finally{resetting=false;menu.inert=false}
-  };
   button.onclick=async()=>{
     button.disabled=true;
     try{

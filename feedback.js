@@ -260,7 +260,16 @@ const CombatAudio=(()=>{
     catch{return false}
     return true;
   }
-  const quotes={rescue:"hello",evolve:"power",minibossDefeated:"ground",revive:"odds"};
+  const quotes={rescue:"hello",evolve:"power",minibossDefeated:"boss",revive:"odds"};
+  const bossQuotes=["ground","hello","odds","landing","power"];
+  let lastBossQuote;
+  function nextBossQuote(){
+    if(lastBossQuote===undefined){
+      try{lastBossQuote=localStorage.getItem("outerrim.lastBossQuote")}catch{lastBossQuote=null}
+    }
+    const pool=bossQuotes.filter(name=>name!==lastBossQuote);
+    return pool[Math.floor(Math.random()*pool.length)];
+  }
   const characterClips={nabooPodracing:"quote-podracing",chewieRoar:"chewie-victory",grievousCough:"grievous-cough",anakinReckoning:"quote-fun",yodaYell:"yoda-pulse",areaSecure:"tk421-post",leiaRescue:"leia-rescue"};
   const readyClips={hanReady:"han-ready",obiReady:"obi-ready",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",jarJarReady:"jarjar-ready"};
   const battleSounds={
@@ -347,7 +356,7 @@ const CombatAudio=(()=>{
       return;
     }
     const quoteOnly=id.startsWith("quote:");
-    const quote=quoteOnly?id.slice(6):quotes[id];
+    let quote=quoteOnly?id.slice(6):quotes[id];
     if(quote&&run&&!run.training&&!Object.keys(characterClips).some(key=>run.events.has(key))){
       if(quote==="unlimited"){
         fire("quote-unlimited",-20);
@@ -356,7 +365,13 @@ const CombatAudio=(()=>{
         const scream=quote==="wilhelm";
         if(!scream)run.memeMap??=Math.random()<.5;
         const eligible=scream||run.memeMap&&!run.memePlayed;
-        if(eligible&&Math.random()<(scream?.005:.5)&&fire("quote-"+quote,-20)){
+        if(eligible&&Math.random()<(scream?.005:.5)){
+          if(id==="minibossDefeated")quote=nextBossQuote();
+          if(!fire("quote-"+quote,-20))return;
+          if(id==="minibossDefeated"){
+            lastBossQuote=quote;
+            try{localStorage.setItem("outerrim.lastBossQuote",quote)}catch{}
+          }
           if(!scream)run.memePlayed=true;
           (run.heardQuotes??=[]).push(quote);
           run.nextQuoteAt=run.t+120;

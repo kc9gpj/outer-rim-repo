@@ -47,9 +47,11 @@ function shop(){
     button.classList.toggle("owned",rank>0);
     button.classList.toggle("maxed",maxed);
     button.querySelectorAll(".stock-pips i").forEach((pip,i)=>pip.classList.toggle("on",i<rank));
-    const status=locked?"Rank locked":maxed?"Maxed":cost.toLocaleString()+" CR";
+    const requirement=locked?Campaign.shopRequirement(id,rank):"";
+    button.querySelector(".stock-copy small").textContent=item.effect+(locked?" · "+requirement:"");
+    const status=locked?"Locked":maxed?"Maxed":cost.toLocaleString()+" CR";
     button.querySelector(".stock-price").textContent=status;
-    button.setAttribute("aria-label",item.name+(item.tradeoff?", tradeoff":"")+". "+item.effect+". Rank "+rank+" of "+item.max+". "+(maxed?"Fully upgraded":"Costs "+cost.toLocaleString()+" credits"+(short>0?", need "+short.toLocaleString()+" more":"")+"."));
+    button.setAttribute("aria-label",item.name+(item.tradeoff?", tradeoff":"")+". "+item.effect+". Rank "+rank+" of "+item.max+". "+(locked?requirement:maxed?"Fully upgraded":"Costs "+cost.toLocaleString()+" credits"+(short>0?", need "+short.toLocaleString()+" more":"")+"."));
   }
   const capacity=(account.ranks.seal1||0)+(account.ranks.seal2||0),seals=$("shop-seals");
   seals.hidden=!capacity;
@@ -663,7 +665,7 @@ $("modal").addEventListener("keydown",e=>{
     (e.shiftKey?items.at(-1):items[0])?.focus();
   }
 });
-window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("unlocks").hidden){screenKey(e,k,"unlocks",()=>$("unlocks-back").click());return}if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
 }if(draftKey(e,k))return;
@@ -1092,21 +1094,6 @@ function draw(){
     const rim=g.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
     rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgba(220,57,53,"+(run.hurtGlow*1.6)+")");g.fillStyle=rim;g.fillRect(0,0,cw,ch);
   }
-  if(run.courierResult&&run.courierResult.until>run.t){
-    const {amount,until}=run.courierResult;
-    const text=amount?"Courier intercepted · +"+amount+" Galactic Credits":"Mouse droid escaped with its credits";
-    const y=ch/2+Math.min(65,ch*.17);
-    g.save();g.textAlign="center";g.font="bold 16px monospace";
-    g.globalAlpha=Math.min(1,(until-run.t)/.3);
-    const width=Math.max(160,g.measureText(text).width+24);
-    g.fillStyle="#10151de8";g.fillRect((cw-width)/2,y-18,width,amount?42:26);
-    g.fillStyle=amount?"#ffcf69":"#c8cfd7";
-    if(amount){
-      g.font="bold 11px monospace";g.fillText("COURIER INTERCEPTED",cw/2,y-3);
-      g.font="bold 16px monospace";
-    }
-    g.fillText(text,cw/2,amount?y+16:y);g.restore();
-  }
   let lastMarkerLabel;
   function marker(target,label,color,inset){
     const dx=(target.x-run.x)*s,dy=(target.y-run.y)*s;
@@ -1285,6 +1272,7 @@ function frame(now){
     if(dir!==previousPadDirection&&dir||held.some((b,i)=>b&&!previousPadButtons[i]))document.body.classList.add("pad-nav");
     const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
     if(labFocus&&pressed(1))document.activeElement.blur();
+    else if(!$("unlocks").hidden&&pressed(1))$("unlocks-back").click();
     else if(!$("lobby").hidden&&pressed(1))$("lobby-back").click();
     else if(!$("shop").hidden&&pressed(1))closeShop();
     else if(showingChest()){if(pressed(0)||pressed(1))closeChest()}
@@ -1311,7 +1299,7 @@ function frame(now){
       else if(pressed(15))cyclePower(1);
       else if(pressed(0))demo();
     }else if(!run||run.mode!=="play"){
-      const scope=!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
+      const scope=!$("unlocks").hidden?$("unlocks"):!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
       const active=list[idx];
       if(active?.tagName==="SELECT"&&(pressed(14)||pressed(15)||pressed(0))&&active.options.length){
         active.selectedIndex=(active.selectedIndex+(pressed(14)?-1:1)+active.options.length)%active.options.length;

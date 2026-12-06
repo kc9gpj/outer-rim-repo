@@ -148,7 +148,7 @@ Find the Salvage Contract on the ground to add it to drafts. Hold six evolved we
 
 <details><summary>Shop and relics</summary>
 
-Max the Sith Vault for Jedi Mastery. Reach level 80 with Kyle, Jar Jar, Chewbacca, Boba or Grievous to unlock one Tactical Redraw rank apiece. Each purchased rank gives two free rerolls per mission. Survive the timed bonus sectors for skips. Collection milestones unlock banishes. Banish 10 or 20 items in one run for seals I or II.
+Reach level 80 with any operative to unlock Tactical Redraw. Survive 30 mission minutes on any map to unlock Reserve Orders. Each milestone opens all five ranks for purchase. Max the Sith Vault for Jedi Mastery. Collection milestones unlock Target Exclusion. Both Equipment Seals, Holonet Lure and Ion Inhibitor are available from the start.
 
 Near spawn on Kamino, pause to buy Kyle’s FC-1 or Jar Jar’s booma for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
 

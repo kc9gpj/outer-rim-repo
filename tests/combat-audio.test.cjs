@@ -87,3 +87,19 @@ test("taking damage plays a hurt reaction for each operative without interruptin
     assert.ok(heard.length>before);
   }
 });
+
+test("consecutive voiced boss kills across runs choose different clips and preserve the chest cue",()=>{
+  const heard=[],storage=new Map(),audio={currentTime:10};
+  class Audio{
+    constructor(src){this.src=src;this.paused=true}
+    pause(){}
+    play(){heard.push(this.src.split("/").pop());return Promise.resolve()}
+  }
+  for(let n=0;n<2;n++){
+    const math=Object.create(Math);math.random=()=>0;
+    const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio,Math:math,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}});
+    const run=new Survivor();run.memeMap=true;
+    api.play(audio,"minibossDefeated",run);api.play(audio,"r2d2-chest",run);
+  }
+  assert.deepEqual(heard,["quote-ground.mp3","r2d2-chest.mp3","quote-hello.mp3","r2d2-chest.mp3"]);
+});

@@ -180,3 +180,110 @@ test("Mace's visible slash bounds agree with contact at the tip, flanks and rear
     assert.deepEqual(targets.map(e=>e.hp<100),probes.map(p=>p[2]));
   }
 });
+
+test("both sources of Area enlarge every weapon form except the screen-wide purge",()=>{
+  const G=require("../engine.js");
+  function footprint(id,rank,source){
+    const r=new Survivor(0,0,()=>.5);
+    r.gear={[id]:rank};if(source==="passive")r.gear.emitter=1;
+    r.equip(source==="shop"?{emitter:1}:{});
+    r.setViewport(960,600);r.walking=true;r.zones=[];
+    r.spawnUnit("BAT1",false,0,{x:20,y:0});
+    const blasts=[];r.blast=(key,x,y,radius)=>blasts.push(radius);
+    r.attack({id,i:0,count:1});
+    return blasts[0]??r.fields[0]?.r??r.zones[0]?.r??(r.shots.length?r.shots[0].size*r.shots[0].radius:r.fx.find(f=>f.k==="mindWave")?.r);
+  }
+  for(const id of Object.keys(G.data.weaponIDs)){
+    const ranks=G.sheet(id)[0].evoInto&&!["darts","flechettes"].includes(id)?[1,9]:[1];
+    for(const rank of ranks){
+      const base=footprint(id,rank);
+      assert.ok(base>0,id);
+      for(const source of ["passive","shop"]){
+        const boosted=footprint(id,rank,source);
+        assert.ok(id==="mind"?boosted===base:boosted>base,[id,rank,source].join(" "));
+      }
+    }
+  }
+});
+
+test("an extended saber cut can hit a late arrival only once per slash",()=>{
+  const r=new Survivor(12,0,()=>.5);r.gear={sundering:1,stasis:5,accelerator:5};r.refreshStats();r.timer.sundering=99;
+  r.attack({id:"sundering",i:0,count:1});
+  const cut=r.zones[0];
+  assert.ok(cut.until>.4);assert.ok(cut.r>75*r.weaponStats("sundering").area);
+  const e=r.spawnUnit("BAT1",false,0,{x:cut.r*.8,y:0});e.hp=e.maxHp=100;
+  r.t=.45;r.advanceWeapons(.01);assert.ok(e.hp<100);
+  const hp=e.hp;r.t=.51;r.advanceWeapons(.01);assert.equal(e.hp,hp);
+});
+
+test("projectile speed turns the squadron target, speeds released staffs and moves evolved fire pools",()=>{
+  function observe(speed){
+    const r=new Survivor(0,0,()=>0);r.stats.speed=speed;r.t=.5;
+    r.gear={goldWing:1};r.attack({id:"goldWing",i:0,count:1});
+    const strafe=r.fx.find(f=>f.k==="strafe");
+    r.gear={staff:1};r.walking=true;r.attack({id:"staff",i:0,count:1});
+    const staff=r.shots[0];r.walking=false;r.advanceWeapons(.05);
+    r.gear={remote:9};r.attack({id:"remote",i:0,count:1});
+    const f=r.fields[0];f.life=f.max-f.flight-.01;
+    const patch=f.patches[0];patch.x=100;patch.y=0;r.t=f.nextTick;
+    r.burnIncendiary(f,[]);
+    return {angle:strafe.a,staffSpeed:Math.hypot(staff.vx,staff.vy),staffRange:staff.max*Math.hypot(staff.vx,staff.vy),patchDistance:patch.x,radius:f.r};
+  }
+  const base=observe(1),fast=observe(1.5);
+  assert.ok(fast.angle>base.angle&&fast.staffSpeed>base.staffSpeed);
+  assert.ok(Math.abs(fast.staffRange-base.staffRange)<1e-8);
+  assert.ok(fast.patchDistance<base.patchDistance&&fast.radius>base.radius);
+});
+
+test("available revivals increase evolved blaster count and damage",()=>{
+  const r=new Survivor(0);r.gear={dl44:9};r.zones=[];
+  r.stats.revivals=0;r.attack({id:"dl44",i:0,count:1});
+  const base=r.zones.length,power=r.zones[0].damage;
+  r.zones=[];r.stats.revivals=3;r.revived=1;r.attack({id:"dl44",i:0,count:1});
+  assert.equal(r.zones.length,base+2);assert.ok(Math.abs(r.zones[0].damage-power-.2*r.stats.power)<1e-8);
+});
+
+test("Siege Bowcaster pierces targets and bursts once per bounce at walls and screen corners",()=>{
+  for(const obstacle of ["wall","corner"])for(const rank of [8,9]){
+    const r=new Survivor(0,0,()=>.5);r.gear={caster:rank};
+    r.halfW=r.halfH=60;r.timer.caster=100;
+    const enemy=r.spawnUnit("BAT1",false,0,{x:r.x+5,y:r.y});
+    Object.assign(enemy,{bodyX:0,bodyY:0,hp:100});
+    r.attack({id:"caster",i:0,count:1});const shot=r.shots[0];
+    shot.vx=shot.vy=100;r.shotWall=()=>null;
+    r.advanceWeapons(.02);
+    assert.ok(enemy.hp<100);assert.equal(r.fx.filter(f=>f.k==="ricochetBurst").length,0);
+    const bystander=r.spawnUnit("BAT1",false,0,{x:r.x+20,y:r.y+82});
+    Object.assign(bystander,{bodyX:0,bodyY:0,bodyR:2,hp:100});
+    shot.x=r.x+58;shot.y=r.y+58;
+    if(obstacle==="wall")r.shotWall=()=>({t:.5,crossX:true,crossY:true});
+    r.advanceWeapons(.04);
+    assert.ok(shot.vx<0&&shot.vy<0);
+    assert.equal(r.fx.filter(f=>f.k==="ricochetBurst").length,rank===9?1:0);
+    assert.equal(bystander.hp<100,rank===9);
+  }
+});
+
+test("Siege Bowcaster retaliates at its owner on damage or shield consumption with a half-second cooldown",()=>{
+  for(const shield of [false,true]){
+    const r=new Survivor(0,0,()=>.5);r.gear={caster:9};r.inv=1;
+    const enemy=r.spawnUnit("BAT1",false,0,{x:r.x+35,y:r.y});
+    Object.assign(enemy,{bodyX:0,bodyY:0,hp:100});
+    if(shield){r.guardCharges=1;r.guardUntil=5}
+    r.hurt(5);assert.equal(enemy.hp,100);
+    r.inv=0;r.hurt(5);const after=enemy.hp;assert.ok(after<100);
+    r.t=.49;r.inv=0;r.hurt(5);assert.equal(enemy.hp,after);
+    r.t=.5;r.inv=0;r.hurt(5);assert.ok(enemy.hp<after);
+  }
+});
+
+test("Mara's staff releases backward at negative speed and expires in place at zero speed",()=>{
+  for(const rank of [1,9])for(const accelerator of [0,1]){
+    const r=new Survivor(19,0);r.gear={staff:rank,accelerator};r.refreshStats();
+    r.walking=true;r.facing=0;r.attack({id:"staff",i:0,count:1});
+    const s=r.shots[0];r.walking=false;r.advanceWeapons(.05);
+    assert.equal(s.planted,false);assert.ok(s.life>0&&Number.isFinite(s.life));
+    if(accelerator)assert.equal(s.vx,0);else assert.ok(s.vx<0);
+    r.advanceWeapons(s.life+.01);assert.ok(!r.shots.includes(s));
+  }
+});

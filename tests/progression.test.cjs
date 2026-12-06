@@ -479,6 +479,7 @@ test("Death Star couriers cross open catwalks, escape or pay once on interceptio
     run.t=20;
     run.updateSupport(0);
     assert.equal(run.courier,undefined);
+    run.notice="Sector objective";run.messageUntil=50;
     run[horizontal?"x":"y"]=sign*stationDeck;
     run.updateSupport(0);
     assert.ok(run.events.has("mouseCourier"));
@@ -489,14 +490,15 @@ test("Death Star couriers cross open catwalks, escape or pay once on interceptio
     }
     assert.equal(run.courier,null);
     assert.equal(run.credits,0);
-    assert.equal(run.courierResult.amount,0);
+    assert.equal(run.notice,"Sector objective");
+    assert.equal(run.messageUntil,50);
     run.t=run.nextCourier;
     run.updateSupport(0);
     run.x=run.courier.x;run.y=run.courier.y;
     run.updateSupport(0);run.updateSupport(0);
     assert.equal(run.courier,null);
     assert.equal(run.credits,75);
-    assert.equal(run.courierResult.amount,75);
+    assert.equal(run.notice,"Sector objective");
     assert.ok(run.events.has("courierPaid"));
   }
 });
@@ -1239,16 +1241,17 @@ test("fresh and progressed drafts use pickup, time, rank and lifetime unlock cri
   const next=new G.Survivor();next.draftUnlocks=c.profile().journal.draftUnlocks;
   assert.ok(["ration","dl44","holdout","rockets","pulse","staff"].every(k=>next.canUpgrade(k)));
   assert.equal(next.canUpgrade("silverFocus"),false);
+  for(const id of ["seal1","seal2","lure","defang"])assert.equal(c.shopCap(id,p.journal),c.upgrades[id].max);
+  c.record(p,"early",0,{pilot:0,level:79,time:1799,gear:{}});
   assert.equal(c.shopCap("redraw",p.journal),0);
-  c.record(p,"rex",7,{pilot:16,level:80,time:900,gear:{vault:9}});
-  assert.equal(c.shopCap("redraw",p.journal),1);
-  for(const id of [6,7,11,17]){
-    c.record(p,"early"+id,0,{pilot:id,level:79,gear:{}});
-  }
-  assert.equal(c.shopCap("redraw",p.journal),1);
-  for(const id of [6,7,11,17,17])c.record(p,"honor"+id,0,{pilot:id,level:80,gear:{}});
+  assert.equal(c.shopCap("skip",p.journal),0);
+  c.record(p,"level",0,{pilot:0,level:80,time:1799,gear:{vault:9}});
   assert.equal(c.shopCap("redraw",p.journal),5);
-  assert.equal(c.shopCap("skip",p.journal),1);
+  assert.equal(c.shopCap("skip",p.journal),0);
+  r.fast=true;r.t=900;c.record(p,"hurry",0,c.evidence(r));c.saveProfile(p);
+  assert.equal(c.shopCap("skip",c.profile().journal),5);
+  assert.equal(c.shopCap("redraw",{shopHonors:["redraw16"]}),5);
+  assert.equal(c.shopCap("skip",{shopHonors:["skip7"]}),5);
   assert.equal(c.shopCap("prism",p.journal),5);
 });
 

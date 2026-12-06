@@ -86,11 +86,17 @@ const Campaign=(()=>{
   }
   function shopCap(id,j){
     const honors=j.shopHonors||[];
-    if(id==="redraw"||id==="skip")return honors.filter(k=>k.startsWith(id)).length;
+    if(id==="redraw"||id==="skip")return honors.some(k=>k.startsWith(id))?upgrades[id].max:0;
     if(id==="banish")return Math.min(5,Math.max(0,Math.floor((j.collection.length+j.relics.length-50)/10)));
-    if(["prism","seal1","seal2"].includes(id))return honors.includes(id)?upgrades[id].max:0;
-    if(id==="lure"||id==="defang")return 0;
+    if(id==="prism")return honors.includes(id)?upgrades[id].max:0;
     return upgrades[id].max;
+  }
+  function shopRequirement(id,rank){
+    if(id==="redraw")return "Reach level 80 with any operative";
+    if(id==="skip")return "Survive 30 mission minutes on any map";
+    if(id==="banish")return "Collect "+(60+10*rank)+" entries, including relics";
+    if(id==="prism")return "Reach Sith Vault rank IX";
+    return "";
   }
   function buy(id){
     const item=upgrades[id],account=bank(),rank=account.ranks[id]||0;
@@ -120,8 +126,8 @@ const Campaign=(()=>{
     return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
   }
   function grant(list,id){if(list.includes(id))return false;list.push(id);return true}
-  function unlockHint(id,p){
-    if(localBuild||p.journal.owned.includes(id)||bank().crew.includes(id))return "";
+  function unlockHint(id,p,preview=localBuild){
+    if(preview||p.journal.owned.includes(id)||bank().crew.includes(id))return "";
     if(p.journal.eligible.includes(id))return "Recruit · "+crewPrice(id)+" credits";
     if(id===1)return (p.journal.totals[0]||0).toLocaleString("en-US")+" / "+lukeKillGoal.toLocaleString("en-US")+" enemies defeated";
     return pilotHints[id];
@@ -189,10 +195,8 @@ const Campaign=(()=>{
     const honors=j.shopHonors??=[];
     if(gear.vault===9)add(honors,"prism");
     if((world===0||world===6)&&v.time>=1860)add(honors,"forceRecall");
-    if([16,17,6,7,11].includes(v.pilot)&&v.level>=80)add(honors,"redraw"+v.pilot);
-    if(world>=7&&world<=11&&v.time>=[900,1800,1800,900,900][world-7])add(honors,"skip"+world);
-    if(v.banished>=10)add(honors,"seal1");
-    if(v.banished>=20)add(honors,"seal2");
+    if(v.level>=80)add(honors,"redraw");
+    if(v.time>=1800)add(honors,"skip");
     for(const kind of Object.keys(finds))if(finds[kind]>0)add(j.collection,"supply/"+kind);
     if(world===5&&v.mara)add(j.eligible,19);
     if(world===11&&v.time>=900&&v.singleWeapon===true)add(j.eligible,18);
@@ -371,5 +375,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {merchantOpen,merchantWeapon,shopCap,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();

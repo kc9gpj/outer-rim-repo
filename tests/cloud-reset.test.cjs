@@ -17,14 +17,6 @@ function setup(remote,fail=false){
   return {context,storage,elements,records};
 }
 
-test('cloud reset creates a complete campaign that another browser can restore',async()=>{
-  const h=setup(null);await h.context.cloudTest.load();await h.elements.get('clear-progress').onclick();
-  const data=JSON.parse(h.records[0].data);
-  h.context.Campaign.restoreProgress(data);
-  assert.deepEqual([...h.context.Campaign.profile().journal.owned],[0]);
-  assert.equal(h.context.Campaign.profile().journal.totals[0],0);
-});
-
 test('an older cloud reset without a journal replaces stale local progress',async()=>{
   const remote={revision:2,reset:'new',data:JSON.stringify({sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}}})};
   const h=setup(remote);h.storage.set('outerrim.cloud.v2',JSON.stringify({uid:'one',reset:'old',data:'old',mission:''}));
@@ -34,8 +26,8 @@ test('an older cloud reset without a journal replaces stale local progress',asyn
   assert.ok(JSON.parse(h.records[0].data).journal);
 });
 
-test('a failed cloud reset preserves the local campaign',async()=>{
-  const h=setup(null,true);await h.context.cloudTest.load();await h.elements.get('clear-progress').onclick();
-  assert.equal(h.context.Campaign.profile().journal.totals[0],100);
-  assert.match(h.elements.get('cloud-status').textContent,/Could not finish clearing/);
+
+test('normal sync preserves existing campaign kills when creating a cloud save',async()=>{
+  const h=setup(null);await h.context.cloudTest.load();await h.context.cloudTest.sync();
+  assert.equal(JSON.parse(h.records[0].data).journal.totals[0],100);
 });

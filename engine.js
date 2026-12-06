@@ -430,7 +430,6 @@ const Galaxy = (() => {
         const start=mid-direction*330;
         this.courier={x:cx+(horizontal?start:lane),y:cy+(horizontal?lane:start),horizontal,direction,remaining:660};
         this.nextCourier=this.stageTime+100+this.random()*50;
-        this.notice="Credit courier · intercept the mouse droid";this.messageUntil=this.t+2.5;
         this.events.add("mouseCourier");
       }
       const d=this.courier,step=Math.min(d.remaining,dt*252);
@@ -439,10 +438,7 @@ const Galaxy = (() => {
       const caught=Math.hypot(this.x-d.x,this.y-d.y)<27;
       if(!caught&&d.remaining>0)return;
       this.courier=null;
-      const amount=caught?this.earnCredits(75):0;
-      this.courierResult={amount,until:this.t+2.2};
-      if(caught)this.events.add("courierPaid");
-      if(this.notice.startsWith("Credit courier"))this.messageUntil=this.t;
+      if(caught){this.earnCredits(75);this.events.add("courierPaid")}
     }
     updateSupport(dt){
       if(this.world===5)this.updateCourier(dt);
