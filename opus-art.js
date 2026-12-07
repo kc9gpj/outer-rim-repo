@@ -522,6 +522,9 @@ const operativeAtlas=typeof Image==="function"?new Image():null;
 if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=cast3";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105];
 const operativeMotion=typeof Image==="function"?new Image():null;
+const operativeWalk=typeof Image==="function"?new Image():null;
+if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=opus1";
+const walkRows={0:0,6:1,7:2,8:3,14:4,16:5};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=cast3";
 if(enemyMotion)enemyMotion.src="media/field-sprites/enemy-motion.webp";
@@ -550,13 +553,16 @@ function accentPose(id,actor,time,identity){
 function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false,time=motion?.t,identity=motion){
   if(operativeAtlas?.naturalWidth===720){
     const cycle=motion?.walkCycle||0;
-    const frame=!reduce&&motion&&gaitWeight(motion)>.06?1+Math.floor((cycle-Math.floor(cycle))*4):0;
+    const walk=!reduce&&motion?.walking&&gaitWeight(motion)>.06&&walkRows[id]!==undefined&&operativeWalk?.naturalWidth===1152;
+    const frame=!reduce&&motion&&gaitWeight(motion)>.06?1+Math.floor((cycle-Math.floor(cycle))*(walk?8:4)):0;
     const scale=s*operativeScale[id];
     g.save();g.translate(x,y);g.scale(motion?.walkLeft?-scale:scale,scale);
     g.imageSmoothingEnabled=false;
     const animate=!reduce&&motion&&Number.isFinite(time)&&motionRows[id]!==undefined&&operativeMotion?.naturalWidth===720;
     const row=animate?motionRows[id]*2+Number(accentPose(id,motion,time,identity)):id;
-    g.drawImage(animate?operativeMotion:operativeAtlas,(frame+(armed?0:5))*72,row*72,72,72,-31,-68,72,72);g.restore();return;
+    const atlas=walk?operativeWalk:animate?operativeMotion:operativeAtlas;
+    const column=walk?frame-1+(armed?0:8):frame+(armed?0:5);
+    g.drawImage(atlas,column*72,(walk?walkRows[id]:row)*72,72,72,-31,-68,72,72);g.restore();return;
   }
   const [widthScale,heightScale,feet]=operativeFrames[id];
   g.save();g.translate(x,y);g.scale(s*widthScale,s*heightScale);

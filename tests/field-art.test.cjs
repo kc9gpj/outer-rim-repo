@@ -5,8 +5,8 @@ const path=require("node:path");
 const vm=require("node:vm");
 
 test("gameplay draws the pixel sheets for every operative and sector",()=>{
-  const draws=[];
-  const g=new Proxy({drawImage:(...args)=>draws.push(args)},{get:(obj,key)=>obj[key]??(()=>{})});
+  const draws=[],scales=[];
+  const g=new Proxy({drawImage:(...args)=>draws.push(args),scale:(...args)=>scales.push(args)},{get:(obj,key)=>obj[key]??(()=>{})});
   class Image {
     set src(url){
       const file=url.split("?")[0];
@@ -22,16 +22,37 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
   const matchMedia=()=>({matches:false,addEventListener:(_,callback)=>{preferenceChanged=callback}});
   const context=vm.createContext({Image,matchMedia,Art:{},Galaxy:require("../engine.js"),document:{createElement:()=>({getContext:()=>g})}});
   vm.runInContext(fs.readFileSync(require.resolve("../opus-art.js"),"utf8"),context);
+  const walkRows={0:0,6:1,7:2,8:3,14:4,16:5};
   for(const [id] of context.Galaxy.pilots.entries()){
     for(const armed of [true,false]){
       context.Art.operative(g,id,0,0,1,armed,{walking:true,walkCycle:.75});
       const [image,x,y]=draws.pop();
-      assert.equal(image.file,"media/field-sprites/operatives.webp");
-      assert.deepEqual([x,y],[(armed?4:9)*72,id*72]);
+      const selected=walkRows[id]!==undefined;
+      assert.equal(image.file,"media/field-sprites/operative"+(selected?"-walk":"s")+".webp");
+      assert.deepEqual([x,y],selected?[(armed?6:14)*72,walkRows[id]*72]:[(armed?4:9)*72,id*72]);
     }
   }
+  for(const [id,row] of Object.entries(walkRows)){
+    const actor={walking:true,walkWeight:1,walkLeft:true};
+    for(const armed of [true,false]){
+      for(let frame=0;frame<8;frame++){
+        actor.walkCycle=(frame+.5)/8;
+        context.Art.operative(g,Number(id),3,5,1,armed,actor,false,1);
+        const [image,x,y]=draws.pop();
+        assert.equal(image.file,"media/field-sprites/operative-walk.webp");
+        assert.deepEqual([x,y],[(frame+(armed?0:8))*72,row*72]);
+        assert.ok(scales.at(-1)[0]<0);
+      }
+    }
+    actor.walking=false;actor.walkWeight=0;
+    context.Art.operative(g,Number(id),0,0,1,true,actor);
+    assert.equal(draws.pop()[0].file,"media/field-sprites/operatives.webp");
+    actor.walking=true;actor.walkWeight=1;
+    context.Art.operative(g,Number(id),0,0,1,true,actor,true,2);
+    assert.equal(draws.pop()[0].file,"media/field-sprites/operatives.webp");
+  }
   for(const id of [7,18,9,19]){
-    const actor={walking:true,walkCycle:.25,walkLeft:false};
+    const actor={walking:id!==7,walkCycle:.25,walkLeft:false};
     const frame=(time,reduce=false)=>{
       context.Art.operative(g,id,0,0,1,true,actor,reduce,time);
       const [image,x,y]=draws.pop();
