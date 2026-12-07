@@ -76,12 +76,30 @@ function screenKey(e,k,scope,back){
   const list=[...$(scope).querySelectorAll("button:not(:disabled),summary")].filter(el=>el.getClientRects().length),index=list.indexOf(document.activeElement);
   list[index<0?0:(index+direction+list.length)%list.length]?.focus();
 }
+let onlineRequest=null;
+function showPlayersOnline(rooms){
+  const count=rooms.length,node=$("players-online");
+  node.classList.toggle("active",count>0);
+  const text=count+" player"+(count===1?"":"s")+" online";
+  if(node.lastElementChild.textContent!==text)node.lastElementChild.textContent=text;
+}
+async function refreshPlayersOnline(){
+  if(onlineRequest||document.hidden||$("menu").hidden||!atTitle())return;
+  const request=FirebaseGame.listings();onlineRequest=request;
+  try{showPlayersOnline(await request)}
+  catch{showPlayersOnline([])}
+  finally{if(onlineRequest===request)onlineRequest=null}
+}
+setInterval(refreshPlayersOnline,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshPlayersOnline()});
+window.addEventListener("online",refreshPlayersOnline);
 let lobbyPoll=null,lobbyRequest=null;
 async function refreshLobby(){
   if(lobbyRequest||$("lobby").hidden||Coop.guest)return;
   const controller=new AbortController();lobbyRequest=controller;
   try{
     const rooms=await FirebaseGame.listings();
+    showPlayersOnline(rooms);
     if(controller.signal.aborted||Coop.guest)return;
     if(rooms.length)FirebaseGame.prepareOffer();else FirebaseGame.discardOffer();
     const list=$("lobby-rooms"),focused=document.activeElement?.dataset.room;
@@ -106,6 +124,7 @@ function menuView(title){
   if(title)$("new-mission").before($("continue"));
   else{document.querySelector(".briefing").before($("continue"));showOperativeIntel(pilot)}
   phoneSetup(false);
+  if(title)refreshPlayersOnline();
   const button=title?($("continue").hidden?$("new-mission"):$("continue")):$("pilots").children[rosterOrder.indexOf(pilot)];
   button.focus({preventScroll:true});
 }
