@@ -271,7 +271,13 @@ const CombatAudio=(()=>{
     return pool[Math.floor(Math.random()*pool.length)];
   }
   const characterClips={nabooPodracing:"quote-podracing",chewieRoar:"chewie-victory",grievousCough:"grievous-cough",anakinReckoning:"quote-fun",yodaYell:"yoda-pulse",areaSecure:"tk421-post",leiaRescue:"leia-rescue"};
-  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",bosskReady:"bossk-ready"};
+  const operativeReady=[
+    "menu-mace","menu-luke","menu-yoda","menu-trooper","fulcrum-cut",
+    "leia-rescue","chewie-victory","menu-boba","menu-vader","jka-force-push",
+    "menu-sidious","grievous-cough","quote-fun","menu-maul","han-ready",
+    "obi-ready",["kyle-ready1","kyle-ready2"],"bossk-ready","menu-jango","mara-ignite"
+  ];
+  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",bosskReady:"bossk-ready",...Object.fromEntries(operativeReady.map((clip,id)=>["operativeReady"+id,clip]))};
   const battleSounds={
     saberFlight:[["saber-flight"],-27,.38],rotorSweep:[["rotor-sweep"],-27,.4],
     handBladeCast:[["mara-cast"],-28,.55],fulcrumCut:[["fulcrum-cut","saber-swing2"],-28,.32],sundering:[["divided-cut","saber-swing5"],-27,.32],

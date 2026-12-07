@@ -104,3 +104,22 @@ test("consecutive voiced boss kills across runs choose different clips and prese
   }
   assert.deepEqual(heard,["quote-ground.mp3","r2d2-chest.mp3","quote-hello.mp3","r2d2-chest.mp3"]);
 });
+
+test("each operative selection plays an available short clip and stops the previous selection",()=>{
+  const heard=[],elements=[];
+  class Audio{
+    constructor(src){this.src=src;this.paused=true;elements.push(this)}
+    pause(){this.paused=true}
+    play(){this.paused=false;heard.push(this.src);return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  for(let id=0;id<20;id++){
+    const before=heard.length;
+    api.play({currentTime:id},"operativeReady"+id);
+    assert.equal(heard.length,before+1);
+    assert.equal(elements.filter(el=>!el.paused).length,1);
+    assert.ok(fs.existsSync(require("node:path").join(__dirname,"..",heard.at(-1))));
+  }
+  api.play({currentTime:21},"navigation");
+  assert.ok(elements.filter(el=>!el.paused).every(el=>el.src.includes("jka-menu")));
+});
