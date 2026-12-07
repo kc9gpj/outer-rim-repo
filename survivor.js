@@ -308,7 +308,7 @@ function createSurvivorRules(Galaxy,data){
     get sustain(){return this.stats.duration}
     slotCount(weapon){return Object.keys(this.gear).filter(k=>!!weaponIDs[k]===weapon&&!this.fieldBonuses.includes(k)).length}
     canUpgrade(k){
-      if(k==="handBlades")return false;
+      if(k==="handBlades"||this.consumedGear?.[k])return false;
       if(!this.gear[k]&&["darts","flechettes","plasmaDarts"].includes(k)&&["darts","flechettes","plasmaDarts"].some(id=>this.gear[id]))return false;
       if(!this.training&&!this.gear[k]){
         if(sheet(k)?.[0].isSpecialOnly)return false;
@@ -431,6 +431,7 @@ function createSurvivorRules(Galaxy,data){
       }
       if(id==="darts"||id==="flechettes"){
         const next=byWeapon[sheet(id)[0].evoInto];this.consumeWeapon(id);this.gear[next]=1;
+        if(Object.keys(weaponIDs).filter(key=>this.gear[key]&&evolvedWeapon(key,this.gear[key])).length>=6)this.vaultUnlocked=true;
         this.notice=Galaxy.gear[next][0]+" evolved";return next;
       }
       if(id){for(const p of recipe(id))if(weaponIDs[p])this.consumeWeapon(p);this.gear[id]=9;
@@ -797,7 +798,7 @@ function createSurvivorRules(Galaxy,data){
         if(!this.walkerSound(e,"Fire"))this.events.add("enemyBolt");
       }
       if(e.explosive&&d<30){this.fx.push({k:"blast",x:e.x,y:e.y,r:35,life:.3});if(!e.harmless)this.hurt(e.contact);e.hp=0;return}
-      const a=e.pathAngle??(e.weave?Math.atan2(dy,dx)+Math.sin(this.t*4+e.phase)*.65:undefined);
+      const a=(e.archiveKeeper?undefined:e.pathAngle)??(e.weave?Math.atan2(dy,dx)+Math.sin(this.t*4+e.phase)*.65:undefined);
       e.x+=(a===undefined?dx/d:Math.cos(a))*e.speed*dt;
       e.y+=(a===undefined?dy/d:Math.sin(a))*e.speed*dt;
     }
@@ -986,7 +987,7 @@ function createSurvivorRules(Galaxy,data){
         const e=this.spawnUnit("MOON_TRINACRIA",true);if(e){e.eclipse=true;this.eclipseSpawned=true}
       }
       if(this.world===9&&!this.archiveSpawned&&Math.hypot(this.x,this.y-1600)<340){
-        const e=this.spawnUnit("SKETAMARI",true,0,{x:0,y:1600});if(e){e.hp=e.maxHp=Math.max(800,this.level*45);e.speed=28;e.archiveKeeper=true;this.archiveSpawned=true}
+        const e=this.spawnUnit("SKETAMARI",true,0,{x:0,y:1600});if(e){e.hp=e.maxHp=Math.max(800,this.level*45);e.speed=28;delete e.pathAngle;e.archiveKeeper=true;this.archiveSpawned=true}
       }
       if(this.world===4&&this.stageTime>=1800&&!this.testamentSpawned&&this.knownRelics?.includes(7)&&!this.knownRelics.includes(9)){
         this.enemies=this.enemies.filter(e=>!e.refID);this.returningEnemies=[];this.hazards=[];
@@ -1435,7 +1436,7 @@ function createSurvivorRules(Galaxy,data){
         return;
       }
       if(id==="dl44"||id==="holdout"){
-        a=Math.PI/4+(id==="holdout"?Math.PI/2:0);
+        a=id==="holdout"?0:Math.PI/4;
       }
       if(id==="disc"||id==="booma")a=this.random()*tau;
       if(id==="twins"||id==="handBlades")a=this.facing+(this.random()-.5)*.09;

@@ -409,3 +409,26 @@ test("Endor laser volleys come from scouts and forest patrols while boar-wolves 
   assert.deepEqual(shooters,new Set(["scout trooper","speeder scout","forest patrol"]));
   assert.ok(run.enemies.some(e=>e.species==="boar-wolf"&&e.form===3&&!e.firePeriod));
 });
+
+test("both blasters use their own default directions for every operative and unevolved rank",()=>{
+  for(let pilot=0;pilot<20;pilot++)for(let rank=1;rank<=8;rank++){
+    const run=new Survivor(pilot,0,()=>.5);run.gear={dl44:rank,holdout:rank};run.refreshStats();
+    const directions=id=>{run.shots=[];run.attack({id,i:0,count:1});return run.shots.map(s=>(Math.round(Math.atan2(s.vy,s.vx)*180/Math.PI)+360)%360).sort((a,b)=>a-b)};
+    assert.deepEqual(directions("dl44"),[45,135,225,315]);
+    assert.deepEqual(directions("holdout"),[0,90,180,270]);
+  }
+});
+
+test("the Dathomir ossuary guardian pursues the operative while keeping its intended stats",()=>{
+  for(const fast of [false,true]){
+    const run=new Survivor(0,9,()=>.5);run.fast=fast;run.x=0;run.y=1400;run.director();
+    const keeper=run.enemies.find(e=>e.archiveKeeper);assert.ok(keeper);
+    assert.equal(keeper.pathAngle,undefined);assert.equal(keeper.speed,28);assert.equal(keeper.contact,40);
+    for(const [x,y] of [[0,1400],[200,1600],[-200,1600],[0,1800]]){
+      Object.assign(keeper,{x:0,y:1600,pathAngle:Math.PI});run.x=x;run.y=y;
+      const dx=x-keeper.x,dy=y-keeper.y,d=Math.hypot(dx,dy);
+      run.advanceEnemy(keeper,dx,dy,d,.5);
+      assert.ok(Math.hypot(x-keeper.x,y-keeper.y)<d);
+    }
+  }
+});

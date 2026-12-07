@@ -5,8 +5,8 @@ const path=require("node:path");
 const vm=require("node:vm");
 
 test("gameplay draws the pixel sheets for every operative and sector",()=>{
-  const draws=[],scales=[];
-  const g=new Proxy({drawImage:(...args)=>draws.push(args),scale:(...args)=>scales.push(args)},{get:(obj,key)=>obj[key]??(()=>{})});
+  const draws=[],scales=[],labels=[],arcs=[];
+  const g=new Proxy({drawImage:(...args)=>draws.push(args),scale:(...args)=>scales.push(args),fillText:(...args)=>labels.push(args),arc:(...args)=>arcs.push(args)},{get:(obj,key)=>obj[key]??(()=>{})});
   class Image {
     set src(url){
       const file=url.split("?")[0];
@@ -72,6 +72,17 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
     assert.notEqual(frame(0),frame(.25));
     actor.frozen=3;actor.frozenAt=.25;
     assert.equal(frame(1),frame(2));
+  }
+  for(const [world,id] of [[2,"BOSS_XLSTALKER"],[9,"BOSS_XLSTALKER"],[9,"BOSS_XLDROWNER"],[11,"BOSS_ENDER_RASH"],[11,"BOSS_DRAGOGION"],[9,"SKETAMARI"],[2,"MASK_SILVER"],[0,"BOSS_XLDEATH"]]){
+    const row=context.Galaxy.data.enemies[id];
+    const danger={x:3,y:4,r:15,bodyR:45,bodyX:1,bodyY:-2,form:4,role:1,rank:0,hp:100,maxHp:100,refID:id,contact:row.power};
+    const before=JSON.stringify(danger);arcs.length=0;labels.length=0;
+    context.Art.enemy(g,world,danger,1);
+    assert.deepEqual(arcs[0],[4,2,45,0,Math.PI*2]);
+    assert.equal(labels.length,0);assert.equal(JSON.stringify(danger),before);
+    arcs.length=0;
+    context.Art.enemy(g,world,{...danger,contact:18},1);
+    assert.equal(arcs.length,0);
   }
   const tusken={x:0,y:0,r:10,form:1,role:1,rank:0,hp:1,maxHp:1};
   function raiderSheets(){

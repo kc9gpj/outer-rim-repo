@@ -229,3 +229,26 @@ test("Mustafar gives the Testament Keeper its own finale until the relic is coll
     assert.equal(r.mode,"won");assert.ok(r.foundRelics.includes(9));
   }
 });
+
+test("both dart evolution paths unlock the Vault when they complete six evolutions",()=>{
+  for(const [id,next] of [["darts","flechettes"],["flechettes","plasmaDarts"]]){
+    const run=new Survivor(18,0,()=>0);
+    run.gear={saber:9,throw:9,bolt:9,twins:9,remote:9,[id]:6};run.refreshStats();
+    assert.equal(run.chest(false,true),next);
+    assert.equal(run.vaultUnlocked,true);assert.equal(run.canUpgrade("vault"),true);
+    const notEnough=new Survivor(18,0,()=>0);notEnough.gear={[id]:6};
+    notEnough.chest(false,true);assert.ok(!notEnough.vaultUnlocked);
+  }
+});
+
+test("consumed Saber Sweep stays out of drafts and remains consumed after restoring",()=>{
+  const run=new Survivor(12,0,()=>.4);run.gear={sundering:8,saber:9,core:1};
+  assert.equal(run.chest(false,true),"sundering");
+  assert.equal(run.canUpgrade("saber"),false);
+  for(let i=0;i<100;i++){run.drawCards([]);assert.ok(!run.cards.includes("saber"))}
+  const fs=require('node:fs'),vm=require('node:vm'),storage=new Map();
+  const campaign=vm.runInNewContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';Campaign',{Galaxy:require('../engine.js'),localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}});
+  run.mode="paused";assert.ok(campaign.checkpoint(run));
+  const restored=campaign.restore();assert.ok(restored);assert.equal(restored.canUpgrade("saber"),false);
+  assert.equal(restored.gear.sundering,9);
+});

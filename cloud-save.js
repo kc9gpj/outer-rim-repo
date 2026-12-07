@@ -68,7 +68,7 @@
       const paid=JSON.parse(data).bank.paid;
       const own=current&&!Object.hasOwn(paid,current.state.missionId)?current:null;
       const theirs=other&&!Object.hasOwn(paid,other.id)?other:null;
-      const missionDecision=decision(missionChoice,token);
+      const missionDecision=decision(missionChoice,token)||(progressDecision==="local"&&own&&!theirs?"local":null);
       const missionSide=stale?"remote":base&&!same&&own&&!other&&!missionDecision?conflict:side(stamp(own),stamp(theirs),same?base.mission:undefined,!own,!!theirs,missionDecision,conflict);
       if(missionSide==="choose"){
         const fromCloud=await decodeMission(theirs);

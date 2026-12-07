@@ -952,6 +952,10 @@ motionPreference?.addEventListener?.("change",event=>{softHitFlash=event.matches
 const enemyArtScale=1.6;
 function enemyScale(e){return enemyArtScale*(e.aat?1.68:e.fambaa?1.3:e.walker==="atat"?2.35:e.walker==="atst"?1.65:e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):e.rank===2?2.1*e.r/28:e.rank===1?1.45:1)}
 function enemy(g,w,e,time,target){
+if(e.refID&&(e.contact??Galaxy.data.enemies[e.refID]?.power)>=40){
+  g.save();g.strokeStyle="#ff5b59";g.lineWidth=2;
+  g.beginPath();g.arc(e.x+(e.bodyX||0),e.y+(e.bodyY||0),e.bodyR||e.r,0,TAU);g.stroke();g.restore();
+}
 if(e.mara||e.vader){
   const clock=e.frozen>time?e.frozenAt??0:time;
   const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;

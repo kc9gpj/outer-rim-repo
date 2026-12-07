@@ -422,7 +422,7 @@ function pickCard(i){
   drawChoiceMenu();
 }
 function choiceLocked(){return run?.mode==="choice"&&performance.now()<choiceReadyAt}
-function showingChest(){return run?.chestReveals?.length>0&&run.mode!=="won"&&run.mode!=="lost"}
+function showingChest(){return run?.chestReveals?.length>0&&!["paused","won","lost"].includes(run.mode)}
 function chestFlyby(tier){
   const colors=["#79e8ff","#ffb769","#ff8197","#b5ff96","#c6a0ff"];
   const beams=Array.from({length:10+tier*3},(_,i)=>{

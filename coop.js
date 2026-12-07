@@ -28,23 +28,32 @@ const Coop=(()=>{
   }
   function updateRewardTimer(actor){
     const reward=pendingReward(actor);
-    if(reward===(rewardTimers.get(actor)?.reward??null))return;
-    clearRewardTimer(actor);
-    if(reward===null)return;
-    const deadline=performance.now()+15000;
-    const timeout=setTimeout(()=>{
+    let timer=rewardTimers.get(actor);
+    if(reward!==(timer?.reward??null)){
+      clearRewardTimer(actor);
+      if(reward===null)return;
+      timer={reward,remaining:15000};rewardTimers.set(actor,timer);
+    }
+    if(!timer)return;
+    if(run.mode==="paused"){
+      if(timer.timeout){clearTimeout(timer.timeout);timer.remaining=Math.max(0,timer.deadline-performance.now());timer.timeout=null}
+      return;
+    }
+    if(timer.timeout)return;
+    timer.deadline=performance.now()+timer.remaining;
+    timer.timeout=setTimeout(()=>{
+      if(run.mode==="paused"){timer.timeout=null;timer.remaining=0;return}
       clearRewardTimer(actor);
       if(!mate||["lost","won"].includes(run.mode)||pendingReward(actor)!==reward)return;
       if(actor.chestReveals?.length)actor.chestReveals.shift();
       else actor.choose(0);
       if(actor===mate)round++;
       else{banishMode=false;screen="";if(Array.isArray(reward))syncCampaign(true)}
-    },15000);
-    rewardTimers.set(actor,{reward,deadline,timeout});
+    },timer.remaining);
   }
   function seconds(actor){
     const timer=rewardTimers.get(actor);
-    return timer?Math.max(0,Math.ceil((timer.deadline-performance.now())/1000)):0;
+    return timer?Math.max(0,Math.ceil((timer.timeout?timer.deadline-performance.now():timer.remaining)/1000)):0;
   }
   function guestId(){
     const key="outer-rim-wingmate-"+(token||browsedRoom);
@@ -206,9 +215,9 @@ const Coop=(()=>{
           if(width!==guestWidth||height!==guestHeight){guestWidth=width;guestHeight=height;mate.setViewport(width,height)}
         }
       }
-      if(msg.type==="redraw"&&msg.round===round&&mate.mode==="choice"&&mate.survivor&&mate.canRedraw&&mate.redrawsLeft>0){mate.draftAction("redraw");round++}
-      if(msg.type==="pick"&&msg.round===round&&mate.mode==="choice"&&Number.isInteger(msg.index)&&mate.cards[msg.index]){mate.choose(msg.index);round++}
-      if(msg.type==="chest"&&msg.round===round&&mate.chestReveals?.length){mate.chestReveals.shift();round++}
+      if(run.mode!=="paused"&&msg.type==="redraw"&&msg.round===round&&mate.mode==="choice"&&mate.survivor&&mate.canRedraw&&mate.redrawsLeft>0){mate.draftAction("redraw");round++}
+      if(run.mode!=="paused"&&msg.type==="pick"&&msg.round===round&&mate.mode==="choice"&&Number.isInteger(msg.index)&&mate.cards[msg.index]){mate.choose(msg.index);round++}
+      if(run.mode!=="paused"&&msg.type==="chest"&&msg.round===round&&mate.chestReveals?.length){mate.chestReveals.shift();round++}
     };
   }
   function inviteField(){
@@ -250,7 +259,7 @@ const Coop=(()=>{
     for(const ev of mate.events)run.events.add(ev);mate.events.clear();
   }
   function after(){
-    if(!mate)return;
+    if(!mate||run.mode==="paused")return;
     run.updateCoopRevival();
     advanceGuestLevel();
   }
@@ -283,7 +292,7 @@ const Coop=(()=>{
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
     const near=e=>Math.abs(e.x-state.x)<guestWidth/2+220&&Math.abs(e.y-state.y)<guestHeight/2+220;
-    state.mode=["lost","won"].includes(run.mode)?run.mode:mate.mode==="choice"?"choice":run.mode==="paused"?"paused":"play";
+    state.mode=["lost","won"].includes(run.mode)?run.mode:run.mode==="paused"?"paused":mate.mode==="choice"?"choice":"play";
     if(["won","lost"].includes(state.mode)){state.nextPlanet=nextCrew().planet;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
     if(mate.mode==="choice")state.level=mate.level;
     state.chestReveals=mate.chestReveals||[];
