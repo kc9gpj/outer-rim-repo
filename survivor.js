@@ -734,6 +734,12 @@ function createSurvivorRules(Galaxy,data){
       e.bodyR=this.world===13&&e.refID==="DIRECTER"?this.finalBossRadius:row.frameWidth*(collider?.radius??.4)*pixel;
       if(collider){e.bodyX=collider.offsetX*pixel;e.bodyY=-collider.offsetY*pixel}
     }
+    setEnemyForm(e,form){
+      if(this.world===2&&form===3&&data.enemies[e.refID]?.bulletType)form=0;
+      e.form=form;
+      e.species=(species[this.world]||Galaxy.worlds[this.world][5])[species[this.world]?form:form%3];
+      e.voice=speciesVoice[e.species]??enemyVoice[Galaxy.sectorTheme(this.world)][form];
+    }
     spawnUnit(id,boss=false,angle=null,position=null){
       const row=data.enemies[id];if(!row||this.enemies.length>=720)return;
       const axis=this.stage.axis;
@@ -741,7 +747,7 @@ function createSurvivorRules(Galaxy,data){
       const category=boss?5:row.maxHp>=16?4:row.maxHp>=7?2:row.maxHp>=3?1:row.speed>125?0:3;
       this.spawn(category%3,boss?1:0,a,boss?referenceBossRadius:Math.min(15,7+(row.scale||1)*2+category*.5),position);
       const e=this.enemies.at(-1);if(!position)Object.assign(e,this.entryPoint(a,80,e.r));
-      e.refID=id;e.species=(species[this.world]||Galaxy.worlds[this.world][5])[species[this.world]?category:category%3];e.voice=speciesVoice[e.species]??enemyVoice[Galaxy.sectorTheme(this.world)][category];e.form=category;
+      e.refID=id;this.setEnemyForm(e,category);
       e.hp=e.maxHp=Math.max(.1,row.maxHp*(row.skills?.includes(0)?this.level:this.threat)*this.stage.mods.EnemyHealthMultiplier);
       e.speed=baseSpeed*.28*(row.speed+(row.maxSpeed>0?this.random()*(row.maxSpeed-row.speed):0))/100*this.stage.mods.EnemySpeed*this.threat;
       const ramp=this.stage.mods.TimeMods;

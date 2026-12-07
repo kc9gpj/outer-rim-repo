@@ -372,8 +372,10 @@ const Campaign=(()=>{
       }
       for(const e of r.enemies)if(e.mini!==undefined)e.r=Math.round((21+e.mini)*1.35);else if(e.rank===2)e.r=r.finalBossRadius;
       if(r.survivor){
-        for(const e of r.enemies)r.setEnemyCollider(e);
-        for(const entry of r.returningEnemies||[])r.setEnemyCollider(entry.enemy);
+        for(const e of [...r.enemies,...(r.returningEnemies||[]).map(entry=>entry.enemy)]){
+          r.setEnemyCollider(e);
+          if(r.world===2&&e.form===3&&e.firePeriod)r.setEnemyForm(e,e.form);
+        }
       }
       r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(!s.reference&&s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));
       if(r.mode==="choice"&&!r.cards.length)r.roll(false);

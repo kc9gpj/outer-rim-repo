@@ -398,3 +398,14 @@ test("a rescue companion's shot credits the companion even after extraction",()=
   assert.ok(r.scorecard["ally/14"].weapons.dl44>0);
   assert.equal(r.scorecard[r.scoreOwner],undefined);
 });
+
+test("Endor laser volleys come from scouts and forest patrols while boar-wolves stay melee",()=>{
+  const run=new Survivor(0,2,()=>.5),shooters=new Set();
+  for(const id of new Set(run.stage.waves.flatMap(w=>w.enemies))){
+    const enemy=run.spawnUnit(id);
+    enemy.nextAttack=0;run.advanceEnemy(enemy,100,0,100,1/60);
+    if(run.hazards.some(h=>h.shooter===enemy.id))shooters.add(enemy.species);
+  }
+  assert.deepEqual(shooters,new Set(["scout trooper","speeder scout","forest patrol"]));
+  assert.ok(run.enemies.some(e=>e.species==="boar-wolf"&&e.form===3&&!e.firePeriod));
+});

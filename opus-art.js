@@ -519,11 +519,11 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=motion2";
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=cast3";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105];
 const operativeMotion=typeof Image==="function"?new Image():null;
 const enemyMotion=typeof Image==="function"?new Image():null;
-if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp";
+if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=cast3";
 if(enemyMotion)enemyMotion.src="media/field-sprites/enemy-motion.webp";
 const motionRows={2:0,6:1,7:2,8:3,9:4,10:5,11:6,18:7,19:8};
 const lastPose=new WeakMap();
