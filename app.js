@@ -297,9 +297,9 @@ function syncCampaign(force=false){
     if(world===10&&run.eclipseCleared&&run.mode==="won"){Coop.selectNext("planet",12);Coop.redeploy()}
   }
 }
-function checkpointDraft(){
-  if(testing||Coop.guest||run.mode!=="choice"||!run.missionId)return;
-  if(savedMission?.missionId===run.missionId&&savedMission.level===run.level)return;
+function checkpointMission(){
+  if(testing||Coop.guest||!["choice","paused"].includes(run.mode)||!run.missionId)return;
+  if(run.mode==="choice"&&savedMission?.missionId===run.missionId&&savedMission.level===run.level)return;
   if(Campaign.checkpoint(run)){
     savedMission={missionId:run.missionId,pilot,world,level:run.level,stageTime:run.stageTime,fast:run.fast};
     window.dispatchEvent(new Event("missionchange"));
@@ -308,7 +308,7 @@ function checkpointDraft(){
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
 function home(){pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
-function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);dialog()}
+function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);if(run.mode==="paused")checkpointMission();dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
@@ -621,7 +621,7 @@ function dialog(){
     });
     return;
   }
-  if(mode==="choice")checkpointDraft();
+  if(mode==="choice")checkpointMission();
   const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button"));
   focus?.focus({preventScroll:true});
 }
