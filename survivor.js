@@ -794,7 +794,7 @@ function createSurvivorRules(Galaxy,data){
       if(!e.harmless&&e.firePeriod&&this.t>=e.nextAttack){
         e.nextAttack=this.t+e.firePeriod;
         this.hazards.push({k:"bolt",shooter:e.id,deflectable:!e.rank,x:e.x,y:e.y,vx:dx/d*130,vy:dy/d*130,age:0,limit:4,damage:e.shotDamage??e.contact});
-        this.events.add("enemyBolt");
+        if(!this.walkerSound(e,"Fire"))this.events.add("enemyBolt");
       }
       if(e.explosive&&d<30){this.fx.push({k:"blast",x:e.x,y:e.y,r:35,life:.3});if(!e.harmless)this.hurt(e.contact);e.hp=0;return}
       const a=e.pathAngle??(e.weave?Math.atan2(dy,dx)+Math.sin(this.t*4+e.phase)*.65:undefined);

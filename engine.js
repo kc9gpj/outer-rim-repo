@@ -632,6 +632,25 @@ const Galaxy = (() => {
       this.nextEwoks=this.stageTime+65+this.random()*65;
       this.notice="Ewok ambush · watch the crossfire";this.messageUntil=this.t+2.8;
     }
+    walkerKind(e){
+      if(e.walker)return e.walker;
+      if(e.refID&&e.form===5&&(this.world===1||this.world===2))return this.world===1?"atat":"atst";
+      if(e.refID&&this.world===8&&(e.form===2||e.form===5))return "atst";
+      return null;
+    }
+    walkerSound(e,action){
+      const kind=this.walkerKind(e);if(!kind)return false;
+      const nearby=[this,this.wingmate].some(player=>player&&!player.downed&&
+        Math.abs(e.x-player.x)<(player.halfW||400)+100&&Math.abs(e.y-player.y)<(player.halfH||250)+100);
+      if(nearby)this.events.add(kind+action);
+      return true;
+    }
+    walkerStep(e,distance){
+      if(!this.walkerKind(e))return;
+      e.stepTravel=(e.stepTravel||0)+distance;
+      const stride=this.walkerKind(e)==="atat"?40:28;
+      if(e.stepTravel>=stride){e.stepTravel%=stride;this.walkerSound(e,"Step")}
+    }
     walkerPatrol(){
       if(this.training||this.stageTime>=duration||(this.world!==1&&this.world!==2))return;
       this.nextWalker??=this.stageTime+75+this.random()*60;
@@ -948,7 +967,7 @@ const Galaxy = (() => {
       const fire=(angle,offset=0,icebreaker=false)=>{
         this.hazards.push({k:"bolt",x:e.x-Math.sin(angle)*offset,y:e.y+Math.cos(angle)*offset,
           shooter:e.id,deflectable:!boss,vx:Math.cos(angle)*(boss?300:265),vy:Math.sin(angle)*(boss?300:265),age:0,limit:1.65,cover:true,icebreaker,heavy:e.walker==="atat"});
-        this.events.add("enemyBolt");
+        if(!this.walkerSound(e,"Fire"))this.events.add("enemyBolt");
       };
       if(e.action==="patrolVolley"){
         const heavy=e.walker==="atat";
@@ -1465,7 +1484,7 @@ const Galaxy = (() => {
       if(n>0){e.hit=.12;if(e.hp>0&&!e.crate)e.lastHitAt=this.t}
       if(e.crate){if(e.hp<=0)this.breakCache(e);else this.events.add("hit");return}
       if(n>0)e.hitAngle=push||weapon?a:Math.atan2(e.y-this.y,e.x-this.x);
-      if(n>0&&!(e.vader&&e.hp<=0)&&typeof Splatter!=="undefined")Splatter.hit(this,e,incoming,weapon);
+      if(n>0&&!(e.vader&&e.hp<=0)&&typeof Splatter!=="undefined")Splatter.hit(this,e,incoming,visualWeapon||weapon);
       if(n>0&&weapon!=="arc"&&this.fx.length<55){
         const recent=this.fx.find(f=>f.k==="damage"&&f.target===e.id&&f.life>.24);
         if(recent){recent.amount+=n;recent.heavy=recent.amount>=e.maxHp*.45}
@@ -1479,6 +1498,7 @@ const Galaxy = (() => {
       }
       if(this.fx.length<90)this.fx.push({k:"spark",weapon:visualWeapon,evolved:this.gear[weapon]===(this.survivor?9:7),x:e.x,y:e.y,a:e.hitAngle||0,r:6+e.r*.5,heavy:n>=e.maxHp*.45,life:.18});
       if(e.hp<=0){
+        this.walkerSound(e,"Destroy");
         if(e.frozen>this.t&&this.fx.length<110){this.fx.push({k:"shatter",x:e.x,y:e.y,a:e.phase,r:e.r*2,life:.32});this.events.add("shatter")}
         if(e.mini!==undefined||e.rank===2){
           this.fx.push({k:"rupture",x:e.x,y:e.y,r:e.r*3.3,a:incoming,life:.72});
@@ -1671,7 +1691,7 @@ const Galaxy = (() => {
       const target=nearby.length?nearby[Math.floor(this.random()*nearby.length)]:lastHit;
       if(!target)return;
       this.fx.push({k:"reckoningBolt",x,y,tx:target.x,ty:target.y,life:.22});
-      if(target.hp>0)this.damage(target,damage,Math.atan2(target.y-y,target.x-x),0,weapon);
+      if(target.hp>0)this.damage(target,damage,Math.atan2(target.y-y,target.x-x),0,weapon,"lightning");
     }
     releaseGrip(e,damage,evolved,owner=this.scoreOwner){
       if(evolved)this.fx.push({k:"gripCollapse",x:e.x,y:e.y-5,r:Math.min(38,e.r+15),life:.32});
@@ -2212,7 +2232,7 @@ const Galaxy = (() => {
         if(d>this.recycleAt&&this.world===6&&this.boss)continue;
         if(d>this.recycleAt&&(e.rank||!e.refID||e.departAt)&&!e.stayOnCourse){if(e.marchUntil){e.rallyX=this.x;e.rallyY=this.y}e.action=null;e.route=null;const pos=this.entryPoint(this.random()*tau,540,e.r);e.x=pos.x;e.y=pos.y;continue}
         if(e.frozen>this.t){if(e.stayOnCourse&&e.departAt&&this.t>=e.departAt)e.hp=0;e.hit=Math.max(0,e.hit-dt);continue}
-        const startX=e.x;
+        const startX=e.x,startY=e.y;
         if(this.world===5&&this.crossStationBridge(e,d,dt)){e.hit=Math.max(0,e.hit-dt);continue}
         if(e.action){this.encounterMove(e,dx,dy,d,dt)}else if(e.route?.length&&d>75){
           const next=e.route[0],rx=next.x-e.x,ry=next.y-e.y,len=Math.hypot(rx,ry),move=Math.min(len,e.speed*dt);
@@ -2221,6 +2241,7 @@ const Galaxy = (() => {
         }else if(e.mini!==undefined)this.miniMove(e,dx,dy,d,dt);
         else this.advanceEnemy(e,dx,dy,d,dt);e.hit=Math.max(0,e.hit-dt);
         const blocked=this.resolveTerrain(e,e.r*.7);
+        if(this.walkerKind(e))this.walkerStep(e,Math.hypot(e.x-startX,e.y-startY));
         if(e.action&&Number.isFinite(e.lock))e.facingLeft=Math.cos(e.lock)<0;
         else if(Math.abs(e.x-startX)>.01)e.facingLeft=e.x<startX;
         if(blocked&&this.world<5&&!e.action&&(e.walker||e.rank===2||e.mini!==undefined)&&d>75&&this.t>=(e.pathAt||0)){

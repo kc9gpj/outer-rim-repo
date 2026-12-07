@@ -17,3 +17,53 @@ test("the Mortis boss renders hit particles and reduced-motion remains",()=>{
     fx.draw(g,run,boss.x-200,boss.y-200,400,400,!dead,dead);
   }
 });
+
+test("lightning kills use x-ray for humans and ash for other species without blood decals",()=>{
+  const assert=require("node:assert/strict"),{encoder,decoder}=require("../coop-sync.js");
+  let decals=0;
+  const g=new Proxy({createRadialGradient(){decals++;return {addColorStop(){}}}},{get:(target,key)=>target[key]||(()=>{})});
+  const Art={hash:()=>.5,enemyBody:()=>({}),enemyScale:()=>1,enemyArtScale:1,poly(){}};
+  const document={createElement:()=>({getContext:()=>g})};
+  const fx=vm.runInNewContext(fs.readFileSync(require.resolve("../splatter.js"),"utf8")+";Splatter",{Art,Galaxy,document});
+  const run=new Galaxy.Survivor(10,2);
+  for(const [species,human] of [["scout trooper",true],["dark acolyte",true],["mercenary",true],["boar-wolf",false],["Tusken raider",false],["Gungan warrior",false],["dark trooper",false],["Geonosian guard",false]]){
+    const enemy=run.spawnUnit("BAT1");Object.assign(enemy,{hp:0,species});
+    fx.hit(run,enemy,0,"lightning");
+    assert.equal(run.fx.at(-1).k,"electricDeath");assert.equal(run.fx.at(-1).human,human,species);
+  }
+  const enemy=run.spawnUnit("BAT1");fx.hit(run,enemy,0,"choke");
+  assert.equal(run.fx.length,8);
+  const encode=encoder(),decode=decoder();
+  const view=decode(JSON.parse(JSON.stringify(encode({t:run.t,enemies:[],fx:run.fx}))));
+  assert.equal(view.fx.length,8);assert.equal(view.fx[0].human,true);
+  for(const still of [false,true])for(const life of [.88,.76,.5,.1]){
+    for(const death of run.fx)death.life=life;
+    fx.draw(g,run,-10000,-10000,20000,20000,false,still);
+    if(!still)fx.draw(g,run,-10000,-10000,20000,20000,true,still);
+  }
+  assert.equal(decals,0);
+});
+
+test("saber deaths vary five cuts, preserve both sprite pieces, and synchronize to guests",()=>{
+  const assert=require("node:assert/strict"),{encoder,decoder}=require("../coop-sync.js");
+  const draws=[],clears=[],data=new Uint8ClampedArray(160*128*4);
+  for(let y=22;y<105;y++)for(let x=48;x<111;x++)data[(y*160+x)*4+3]=255;
+  const g=new Proxy({getImageData:()=>({data}),drawImage:(...args)=>draws.push(args),clearRect:(...args)=>clears.push(args),
+    createRadialGradient(){throw Error("saber kill created a blood decal")}},
+    {get:(target,key)=>target[key]||(()=>{})});
+  const Art={hash:()=>.5,enemyBody:()=>({}),enemyScale:()=>1,enemyArtScale:1,poly(){}};
+  const document={createElement:()=>({getContext:()=>g})};
+  const effects=vm.runInNewContext(fs.readFileSync(require.resolve("../splatter.js"),"utf8")+";Splatter",{Art,Galaxy,document});
+  const run=new Galaxy.Survivor();
+  for(let id=0;id<5;id++)effects.hit(run,{id,role:0,hp:0,species:"stormtrooper",x:id*20,y:0,phase:0},0,"saber");
+  assert.deepEqual([...new Set(run.fx.map(f=>f.cut))],[0,1,2,3,4]);
+  const view=decoder()(JSON.parse(JSON.stringify(encoder()({t:0,enemies:[],fx:run.fx}))));
+  assert.ok(view.fx.every(f=>f.k==="saberDeath"));
+  for(const still of [false,true])for(const life of [1.15,.8,.2]){
+    run.fx=view.fx.map(f=>({...f,life}));
+    effects.draw(g,run,-500,-500,1000,1000,still?false:true,still);
+  }
+  assert.ok(clears.length>=5);
+  assert.ok(clears.every(rect=>rect.every(Number.isFinite)&&rect[2]>0&&rect[3]>0));
+  assert.ok(draws.length>=10);
+});

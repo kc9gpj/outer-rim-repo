@@ -21,6 +21,7 @@ const CombatAudio=(()=>{
   };
   let bus,mapBus,noise,master,context,quiet=false,mapPlayback=false;
   const clipLUFS={
+    "atat-step-1":-18.4,"atat-step-2":-18.9,"atat-step-3":-18.9,"atat-destroy":-18.4,"atst-step-1":-19.8,"atst-step-2":-19.1,"atst-step-3":-19.2,"atst-destroy":-18.4,"atat-fire":-18.4,"atst-fire-2":-20.3,"atst-fire-3":-18.4,
     "reflect-1":-20.4, "reflect-2":-16.2, "reflect-3":-16.6, "fc1-volley":-13.0, "air-wing-flyby":-18.3,
     "aat-cannon":-18.4, "air-wing-pass":-33.7, "arc-eaw":-16.6, "arc":-15.4,
     "bacta-use":-18.4, "battle-blaster":-18.4, "blast-eaw":-20.4, "blast":-15.3,
@@ -74,7 +75,7 @@ const CombatAudio=(()=>{
     "yoda-pulse":-16.5, "ywing":-20.3
   };
   const gainFor=(name,level)=>Math.min(4,10**((level-(clipLUFS[name]??-18))/20));
-  const mapEvents=new Set(["enemyBolt","stationCannon","iceStomp","roar","elite","aatCannon","fambaaShield","boomaLaunch","boomaImpact","gunganCall","oomCommand","battleBlaster","maulIgnition","mouseCourier","tavion-arrival","desann-arrival"]);
+  const mapEvents=new Set(["atatStep","atstStep","atatFire","atstFire","atatDestroy","atstDestroy","enemyBolt","stationCannon","iceStomp","roar","elite","aatCannon","fambaaShield","boomaLaunch","boomaImpact","gunganCall","oomCommand","battleBlaster","maulIgnition","mouseCourier","tavion-arrival","desann-arrival"]);
   function output(audio){
     if(!master){master=audio.createGain();master.connect(audio.destination)}
     return master;
@@ -279,6 +280,11 @@ const CombatAudio=(()=>{
   ];
   const readyClips={hanReady:"han-ready",obiReady:"obi-ready",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",bosskReady:"bossk-ready",...Object.fromEntries(operativeReady.map((clip,id)=>["operativeReady"+id,clip]))};
   const battleSounds={
+    atatStep:[["atat-step-1","atat-step-2","atat-step-3"],-33,1.4],
+    atstStep:[["atst-step-1","atst-step-2","atst-step-3"],-34,1.05],
+    atatFire:[["atat-fire"],-27,.75],atstFire:[["atst-fire-2","atst-fire-3"],-29,.65],
+    atatDestroy:[["atat-destroy"],-25,1.5],atstDestroy:[["atst-destroy"],-26,1.5],
+
     saberFlight:[["saber-flight"],-27,.38],rotorSweep:[["rotor-sweep"],-27,.4],
     handBladeCast:[["mara-cast"],-28,.55],fulcrumCut:[["fulcrum-cut","saber-swing2"],-28,.32],sundering:[["divided-cut","saber-swing5"],-27,.32],
     hanBlaster:[["han-dl44"],-28,.24],holdoutShot:[["holdout-shot"],-29,.25],
@@ -339,14 +345,19 @@ const CombatAudio=(()=>{
     }
     if(battleSounds[id]){
       const [samples,volume,delay]=battleSounds[id];
+      const walkerStep=id==="atatStep"||id==="atstStep";
+      const walkerImpact=["atatFire","atstFire","atatDestroy","atstDestroy"].includes(id);
+      if(walkerStep&&audio.currentTime<(last.walkerStepUntil??0))return;
       const gunganVoice=run?.world===6&&(id==="gunganCall"||id==="enemy-gungan");
       if(gunganVoice&&audio.currentTime<(last.gunganVoiceUntil??0))return;
       if(audio.currentTime-(last[id]??-10)>=delay){
+        if(walkerStep)last.walkerStepUntil=audio.currentTime+delay;
+        if(walkerImpact)last.walkerStepUntil=Math.max(last.walkerStepUntil||0,audio.currentTime+(id.endsWith("Destroy")?1.2:.65));
         if(gunganVoice)last.gunganVoiceUntil=audio.currentTime+45+Math.random()*30;
         last[id]=audio.currentTime;
         const previous=battleTake[id];
         const take=id==="deflect"?((previous??-1)+1)%samples.length:previous===undefined?Math.floor(Math.random()*samples.length):(previous+1+Math.floor(Math.random()*Math.max(1,samples.length-1)))%samples.length;
-        battleTake[id]=take;fire(samples[take],volume,.96+Math.random()*.08);
+        battleTake[id]=take;fire(samples[take],volume,(walkerStep||walkerImpact)? .985+Math.random()*.03:.96+Math.random()*.08);
       }
       return;
     }
@@ -1207,6 +1218,7 @@ const CombatArt=(()=>{
     effect(g,mark,"#d47a90",reduce);g.restore();
   }
   function effect(g,f,color,reduce=false){
+    if(f.k==="electricDeath"||f.k==="saberDeath")return;
     drawEffect(g,f,color,reduce);effectGlow(g,f,reduce);
   }
   function drawEffect(g,f,color,reduce){

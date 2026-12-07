@@ -39,8 +39,133 @@ const Splatter=(()=>{
     }
     marks.set(key,canvas);return canvas;
   }
+  const electricWeapons=new Set(["lightning","arc","choke"]);
+  const electricSprites=new WeakMap();
+  const saberWeapons=new Set(["saber","staff","rotors","sundering","twins","throw","handBlades","cleave"]);
+  const cutSprites=new WeakMap();
+  function humanEnemy(e){
+    if(e.vader||e.mara)return true;
+    const name=(e.species||"").toLowerCase();
+    if(/droid|walker|dark trooper|geonosian|nightbrother|gungan|ewok|beast|wampa|rancor/.test(name))return false;
+    return /trooper|scout|patrol|acolyte|mercenary|royal guard|naval sentry|nightsister/.test(name);
+  }
+  function corpseBody(world,e){
+    return Art.enemyBody(world,e.role,e.rank===2,e.phase+e.x*.035,false,e.mini,
+      e.vader?"vader":e.mara?"mara":e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":e.specialist?"patrol":null));
+  }
+  function weaponDeath(run,e,kind){
+    if(run.fx.filter(f=>f.k==="electricDeath"||f.k==="saberDeath").length>=64)return;
+    const enemy={};
+    for(const key of ["role","rank","phase","mini","vader","mara","walker","form","aat","fambaa","ewok","boar","specialist"])if(e[key]!==undefined)enemy[key]=e[key];
+    run.fx.push({k:kind,cut:e.id%5,x:e.x,y:e.y,world:run.world,enemy,
+      bodyScale:Art.enemyScale(e),facing:e.facingLeft?-1:1,human:humanEnemy(e),seed:e.id,life:kind==="saberDeath"?1.2:.9,max:kind==="saberDeath"?1.2:.9});
+  }
+  function electricSprite(body){
+    if(electricSprites.has(body))return electricSprites.get(body);
+    const sprites=[];
+    for(const color of ["#30343d","#79baff"]){
+      const c=document.createElement("canvas");c.width=160;c.height=128;
+      const g=c.getContext("2d");g.drawImage(body,0,0);g.globalCompositeOperation="source-in";
+      g.fillStyle=color;g.fillRect(0,0,160,128);sprites.push(c);
+    }
+    electricSprites.set(body,sprites);return sprites;
+  }
+  function drawElectric(g,f,still){
+    const age=Math.max(0,f.max-f.life),body=corpseBody(f.world,{...f.enemy,x:f.x});
+    const [ash,glow]=electricSprite(body),fade=Math.max(0,1-age/.9);
+    g.save();g.translate(f.x,f.y-8*f.bodyScale*(1-1/Art.enemyArtScale));g.scale(f.bodyScale*f.facing,f.bodyScale);
+    g.imageSmoothingEnabled=false;
+    if(still){
+      g.globalAlpha=fade*.6;g.drawImage(glow,-40,-40,80,64);g.restore();return;
+    }
+    if(f.human){
+      if(age<.19){
+        g.globalAlpha=age<.045?1:.45;g.drawImage(glow,-40,-40,80,64);g.globalAlpha=1;
+        g.fillStyle="#ecfdff";g.fillRect(-3,-26,7,7);
+        g.fillStyle="#1b3550";g.fillRect(-2,-24,2,2);g.fillRect(2,-24,2,2);
+        g.strokeStyle="#d6f5ff";g.lineWidth=1.4;g.beginPath();
+        g.moveTo(0,-19);g.lineTo(0,1);
+        for(let i=0;i<4;i++){g.moveTo(-5,-16+i*4);g.lineTo(5,-16+i*4)}
+        g.moveTo(0,1);g.lineTo(-5,9);g.lineTo(-7,17);
+        g.moveTo(0,1);g.lineTo(6,9);g.lineTo(8,17);
+        g.moveTo(-4,-16);g.lineTo(-9,-8);g.moveTo(4,-16);g.lineTo(10,-9);g.stroke();
+      }
+    }else if(age<.18){
+      g.globalAlpha=1;g.drawImage(age<.04?glow:ash,-40,-40,80,64);
+    }else{
+      const progress=(age-.18)/.72;
+      g.globalAlpha=fade;
+      for(let i=0;i<8;i++){
+        const drift=(Art.hash(f.seed,i)-.5)*progress*14;
+        g.drawImage(ash,0,i*16,160,16,-40+drift,-40+i*8+progress*progress*(12+i),80,8);
+      }
+    }
+    const start=f.human?.12:.18,t=Math.max(0,age-start);
+    for(let i=0;i<18;i++){
+      const a=Art.hash(f.seed,i)*tau,speed=12+Art.hash(i,f.seed)*35;
+      const x=Math.cos(a)*speed*t,y=-12+Math.sin(a)*speed*t+(f.human?0:t*t*25);
+      g.globalAlpha=fade;g.fillStyle=i%4===0?"#e5faff":f.human?"#73baff":i%3?"#3b424c":"#7dbbff";
+      g.fillRect(Math.round(x),Math.round(y),i%3===0?2:1,2);
+    }
+    g.restore();
+  }
+  function cutSprite(body,cut){
+    let cache=cutSprites.get(body);
+    if(!cache){cache=new Map();cutSprites.set(body,cache)}
+    if(cache.has(cut))return cache.get(cut);
+    const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
+    const g=canvas.getContext("2d");g.drawImage(body,0,0);
+    const pixels=g.getImageData(0,0,160,128).data;
+    let left=160,right=0,top=128,bottom=0;
+    for(let y=0;y<128;y++)for(let x=0;x<160;x++)if(pixels[(y*160+x)*4+3]>80){
+      left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);
+    }
+    const width=right-left,height=bottom-top,middle=(left+right)/2;
+    const legs=cut<2,head=cut===4,side=cut%2?-1:1;
+    const x=head?left:side<0?left:middle;
+    const y=top+height*(head?0:legs?.64:.22);
+    const w=head?width:legs?width/2:width*.32;
+    const xx=head?x:legs?x:side<0?left:right-w;
+    const h=head?height*.24:legs?height*.36:height*.42;
+    const part=document.createElement("canvas");part.width=160;part.height=128;
+    const pg=part.getContext("2d");pg.drawImage(body,xx,y,w,h,xx,y,w,h);
+    g.clearRect(xx,y,w,h);
+    const seam=head?[[left,top+height*.24],[right,top+height*.24]]:
+      legs?[[xx,y],[xx+w,y]]:side<0?[[xx+w,y],[xx+w,y+h]]:[[xx,y],[xx,y+h]];
+    const result={body:canvas,part,seam,side:head?1:side,head};
+    cache.set(cut,result);return result;
+  }
+  function drawSaber(g,f,still){
+    const body=corpseBody(f.world,{...f.enemy,x:f.x}),pieces=cutSprite(body,f.cut);
+    const age=Math.max(0,f.max-f.life),progress=still?0:Math.min(1,age/.65);
+    const fade=Math.min(1,Math.max(0,(1.2-age)/.5));
+    g.save();g.translate(f.x,f.y-8*f.bodyScale*(1-1/Art.enemyArtScale));g.scale(f.bodyScale*f.facing,f.bodyScale);
+    g.imageSmoothingEnabled=false;g.globalAlpha=fade;
+    g.save();g.translate(-pieces.side*progress*2,progress*progress*5);
+    g.rotate(still?0:-pieces.side*progress*.3);g.drawImage(pieces.body,-40,-40,80,64);g.restore();
+    g.save();g.translate(pieces.side*progress*14,still?0:progress*progress*14-Math.sin(progress*Math.PI)*7);
+    g.rotate(still?0:pieces.side*progress*.65);g.drawImage(pieces.part,-40,-40,80,64);g.restore();
+    if(age<.3){
+      g.globalAlpha=(1-age/.3)*fade;g.strokeStyle="#ffd07e";g.lineWidth=1.4;
+      g.beginPath();g.moveTo(pieces.seam[0][0]/2-40,pieces.seam[0][1]/2-40);
+      g.lineTo(pieces.seam[1][0]/2-40,pieces.seam[1][1]/2-40);g.stroke();
+    }
+    if(!still)for(let i=0;i<10;i++){
+      const a=Art.hash(f.seed,i)*tau,speed=10+Art.hash(i,f.seed)*22;
+      g.globalAlpha=Math.max(0,1-age/.5);g.fillStyle=i%3?"#ffb253":"#fff3c9";
+      g.fillRect(Math.cos(a)*speed*age,-10+Math.sin(a)*speed*age+age*age*18,1,2);
+    }
+    g.restore();
+  }
   function hit(run,e,angle,weapon){
     const dead=e.hp<=0;
+    if(electricWeapons.has(weapon)){
+      if(dead)weaponDeath(run,e,"electricDeath");
+      return;
+    }
+    if(dead&&saberWeapons.has(weapon)){
+      weaponDeath(run,e,"saberDeath");return;
+    }
     if(!dead&&run.t-(lastHit.get(e)??-1)<.18)return;
     lastHit.set(e,run.t);
     let list=byRun.get(run);if(!list){list=[];byRun.set(run,list)}
@@ -55,7 +180,7 @@ const Splatter=(()=>{
       const lift=(40+Art.hash(i+6,seed)*83)*(pattern==="crush"?1.45:1);
       parts.push({dx:Math.cos(a)*speed,dy:Math.sin(a)*speed,lift,r:(1.5+Art.hash(seed,i+7)*2.1)*Math.sqrt(size),a,spin:(noise-.5)*13});
     }
-    const body=dead?Art.enemyBody(run.world,e.role,e.rank===2,e.phase+e.x*.035,false,e.mini,e.vader?"vader":e.mara?"mara":e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":e.specialist?"patrol":null)):null;
+    const body=dead?corpseBody(run.world,e):null;
     list.push({body,bodyScale:dead?Art.enemyScale(e):1,facing:e.facingLeft?-1:1,x:e.x,y:e.y,t:run.t,dead,kind,pattern,angle,size,seed,parts});
     if(list.length>160)list.shift();
     if(dead)run.events.add(kind==="oil"?"scrap":"splat");
@@ -79,6 +204,11 @@ const Splatter=(()=>{
     g.restore();
   }
   function draw(g,run,x,y,w,h,air,still=false){
+    if(air||still)for(const f of run.fx||[]){
+      if(f.x<x-200||f.y<y-200||f.x>x+w+200||f.y>y+h+200)continue;
+      if(f.k==="electricDeath")drawElectric(g,f,still);
+      else if(f.k==="saberDeath")drawSaber(g,f,still);
+    }
     const list=byRun.get(run);if(!list)return;
     while(list.length&&run.t-list[0].t>14)list.shift();
     g.save();

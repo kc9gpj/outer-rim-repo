@@ -123,3 +123,59 @@ test("each operative selection plays an available short clip and stops the previ
   api.play({currentTime:21},"navigation");
   assert.ok(elements.filter(el=>!el.paused).every(el=>el.src.includes("jka-menu")));
 });
+
+test("walker steps track motion and walker guns and destruction select Steam clips",()=>{
+  const heard=[];
+  class Audio{
+    constructor(src){this.src=src}
+    pause(){}
+    play(){heard.push(this.src);return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  for(const [world,kind] of [[1,"atat"],[2,"atst"]]){
+    const run=new Survivor(0,world,()=>.5);run.training=false;run.nextWalker=0;
+    run.walkerPatrol();const e=run.enemies.find(e=>e.walker===kind);
+    e.x=100;e.y=0;
+    run.walkerStep(e,0);assert.ok(!run.events.has(kind+"Step"));
+    run.walkerStep(e,80);assert.ok(run.events.has(kind+"Step"));
+    e.nextAttack=0;run.encounterMove(e,100,0,100,2);
+    assert.ok(run.events.has(kind+"Fire"));assert.ok(!run.events.has("enemyBolt"));
+    run.damage(e,e.hp,0,0,"bolt");assert.ok(run.events.has(kind+"Destroy"));
+    for(const event of run.events)if(event.startsWith(kind))api.play({currentTime:10+world*10},event,run);
+    for(const suffix of ["step","fire","destroy"])assert.ok(heard.some(src=>src.includes(kind+"-"+suffix)));
+    run.events.clear();e.x=10000;run.walkerStep(e,80);assert.equal(run.events.size,0);
+  }
+  for(const clip of heard)assert.ok(fs.existsSync(require("node:path").join(__dirname,"..",clip)));
+});
+
+test("walker steps alternate takes and share a cooldown across the swarm",()=>{
+  const heard=[];
+  class Audio{
+    constructor(src){this.src=src}
+    pause(){}
+    play(){heard.push(this.src);return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  for(let i=0;i<100;i++)api.play({currentTime:i/60},"atatStep");
+  assert.equal(heard.length,2);assert.notEqual(heard[0],heard[1]);
+});
+
+
+test("walker volleys and destruction leave space in the mix and suppress overlapping steps",()=>{
+  const heard=[];
+  class Audio{
+    constructor(src){this.src=src}
+    pause(){}
+    play(){heard.push({src:this.src,volume:this.volume,rate:this.playbackRate});return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  const play=(id,time)=>api.play({currentTime:time},id);
+  play("atatFire",1);play("atatFire",1.26);play("atatStep",1.3);play("atstStep",1.3);
+  assert.equal(heard.length,1);
+  play("atatStep",1.8);assert.equal(heard.length,2);
+  play("atstDestroy",3);play("atstDestroy",3.2);play("atatStep",3.5);play("atstStep",3.5);
+  assert.equal(heard.length,3);
+  play("atstStep",4.3);assert.equal(heard.length,4);
+  assert.ok(heard.every(clip=>clip.rate>=.985&&clip.rate<=1.015));
+  assert.ok(heard[1].volume<heard[0].volume);
+});

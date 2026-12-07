@@ -960,8 +960,69 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
   .pause-extras button { flex-basis:100px;min-height:32px;padding:4px 8px;font-size:11px; }
 }
 
-
 #players-online { display:flex;align-items:center;gap:7px;margin:0 0 10px;color:#929da3;font-size:clamp(11px,1.8vmin,14px);font-weight:700;line-height:1.2; }
 #players-online i { width:7px;height:7px;flex:none;border-radius:50%;background:currentColor; }
 #players-online.active { color:#79df91; }
 @media (max-height:480px) { #players-online { margin-bottom:5px; } }
+
+#modal .dialog.mode-paused { width:min(1280px,100%); }
+.dialog.mode-paused > .pause-layout { grid-template-columns:minmax(0,1fr) minmax(250px,290px);grid-template-rows:auto minmax(0,1fr) auto;gap:8px 14px; }
+.pause-loadout { grid-column:2;grid-row:1;min-width:0;min-height:0; }
+.pause-layout > .pause-map { grid-column:1;grid-row:1/span 2; }
+.pause-loadout .loadout { display:flex;flex-direction:column;gap:3px; }
+.pause-loadout .loadrow { display:grid;grid-template-columns:52px repeat(var(--slots),minmax(0,1fr));gap:3px; }
+.pause-loadout .loadlabel { grid-column:auto;font-size:10px; }
+.pause-loadout .loadlabel small { display:none; }
+.pause-loadout .loadslot { min-height:24px; }
+.pause-loadout .loadname { display:none; }
+.pause-loadout .powerGlyph { width:20px;height:20px;max-width:100%; }
+.pause-loadout .loadrank { font-size:11px; }
+.pause-stats { grid-column:2;grid-row:2;min-width:0;min-height:0; }
+.pause-stats h3 { margin:0 0 6px;font-size:14px; }
+.pause-stats dl { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin:0; }
+.pause-stats dl > div { display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:11px;line-height:1.25; }
+.pause-stats dt { color:#aebec6; }
+.pause-stats dd { margin:0;color:#e8f0f4;font-weight:700;white-space:nowrap; }
+.pause-layout > .pause-controls { grid-column:1/-1;grid-row:3;display:flex;flex-flow:row wrap;align-items:center;gap:6px;border-top:1px solid #354452;padding-top:7px; }
+.pause-controls .pause-primary,.pause-controls .pause-group,.pause-controls .coop-actions { display:contents; }
+.pause-controls .pause-primary > .primary { flex:1 1 110px;min-height:36px; }
+.pause-controls .pause-audio { display:flex;flex:1 1 160px; }
+.pause-controls .pause-audio button,.pause-controls .coop-actions button,.pause-controls .pause-exit button { min-height:36px;padding:5px 9px;font-size:12px; }
+.pause-controls .pause-group legend { display:none; }
+.pause-controls .coop-actions button { flex:1 1 100px; }
+.pause-controls .pause-more { border:0;padding:0; }
+.pause-controls .pause-exit { margin:0;padding:0;flex:1 1 110px; }
+.pause-layout > .pause-detail-sheet { grid-column:1;grid-row:1/span 2; }
+@media (max-width:1000px),(max-height:600px),(pointer:coarse) {
+  .dialog.mode-paused > .pause-layout { grid-template-columns:minmax(190px,1fr) minmax(280px,.7fr);grid-template-rows:auto minmax(0,1fr) auto;gap:5px 10px; }
+  .pause-layout > .pause-loadout { grid-column:2;grid-row:1; }
+  .pause-loadout .loadout { gap:3px; }
+  .pause-loadout .loadrow { grid-template-columns:52px repeat(var(--slots),minmax(0,1fr));gap:3px; }
+  .pause-loadout .loadlabel { grid-column:auto;font-size:10px; }
+  .pause-loadout .loadlabel small { display:none; }
+  .pause-loadout .loadslot { min-height:25px; }
+  .pause-loadout .loadname { display:none; }
+  .pause-loadout .powerGlyph { width:22px;height:22px; }
+  .pause-layout > .pause-map { grid-column:1;grid-row:1/span 2; }
+  .pause-layout > .pause-stats { grid-column:2;grid-row:2; }
+  .pause-stats h3 { font-size:12px;margin-bottom:3px; }
+  .pause-stats dl { grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 10px; }
+  .pause-stats dl > div { font-size:10px;line-height:1.25;gap:3px; }
+  .pause-layout > .pause-controls { grid-row:3;padding-top:3px;gap:4px; }
+  .pause-layout > .pause-detail-sheet { grid-column:1;grid-row:1/span 2; }
+
+  .pause-controls .pause-primary > .primary,.pause-controls .pause-audio button,.pause-controls .coop-actions button,.pause-controls .pause-exit button { min-height:30px;font-size:11px;padding:4px 7px; }
+}
+@media (max-width:700px) and (orientation:landscape) {
+  .pause-controls .pause-primary > .primary { flex-basis:80px; }
+  .pause-controls .pause-audio { flex-basis:120px; }
+  .pause-controls .pause-audio button { min-width:0; }
+  .pause-controls .coop-actions button { flex-basis:75px; }
+  .pause-controls .pause-exit { flex-basis:100px; }
+}
+@media (max-height:400px) {
+  .pause-stats dl { gap:0 8px; }
+  .pause-stats dl > div { font-size:10px;line-height:1.15; }
+  .pause-loadout .loadslot { min-height:22px; }
+  .pause-loadout .powerGlyph { width:20px;height:20px; }
+}

@@ -150,11 +150,12 @@ $("public-game").checked=profile.publicGame;
 $("public-game").onchange=()=>{profile.publicGame=$("public-game").checked;Campaign.saveProfile(profile)};
 function openShop(){
   shop();$("menu").hidden=true;$("game").hidden=true;
-  $("shop-back").textContent=run?"Back to results":atTitle()?"Back to main menu":"Back to briefing";$("shop").hidden=false;$("shop-back").focus();
+  $("shop-back").textContent=run&&["won","lost"].includes(run.mode)?"Back to main menu":run?"Back to results":atTitle()?"Back to main menu":"Back to briefing";$("shop").hidden=false;$("shop-back").focus();
 }
 function closeShop(){
   $("shop").hidden=true;
-  if(run){$("game").hidden=false;resize();$("modal").querySelector('[data-act="shop"]')?.focus()}
+  if(run&&["won","lost"].includes(run.mode)){home();menuView(true)}
+  else if(run){$("game").hidden=false;resize();$("modal").querySelector('[data-act="shop"]')?.focus()}
   else{$("menu").hidden=false;$(atTitle()?"title-shop":"shop-launch").focus()}
 }
 $("shop-launch").onclick=openShop;
@@ -360,6 +361,27 @@ function loadout(){
     }).join("");
     return '<div class="loadrow" style="--slots:'+Math.max(items.length,(run.survivor?6:Galaxy.slotLimit))+'" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+run.slotCount(weapon)+' / '+(run.survivor?6:Galaxy.slotLimit)+(!weapon&&run.landmark.partner?' + bonus':'')+'</small></span>'+slots+'</div>';
   }).join("")+'</div>';
+}
+function pauseStats(){
+  const stats=run.stats||{};
+  const number=n=>Number((Number(n)||0).toFixed(2));
+  const bonus=n=>{const v=Math.round(((n??1)-1)*100);return (v>0?"+":"")+v+"%"};
+  const rows=[
+    ["HP",number(run.hp)+" / "+number(run.maxHp)],
+    ["Recovery",number(stats.regen)+" / s"],["Armor",number(stats.armor)],
+    ["Move speed",bonus(stats.moveSpeed)],["Damage",bonus(stats.power)],
+    ["Area",bonus(stats.area)],["Projectile speed",bonus(stats.speed)],
+    ["Duration",bonus(stats.duration)],["Extra projectiles","+"+number(stats.amount)],
+    ["Cooldown",bonus(stats.cooldown)],["Pickup range",number(150/.825*.30*(1+(stats.magnet||0)))],
+    ["XP gain",bonus(stats.growth)],["Credit gain",bonus(stats.greed)],
+    ["Luck",bonus(stats.luck)],["Curse",bonus(stats.curse)],
+    ["Revives left",Math.max(0,(stats.revivals||0)-(run.revived||0))],
+    ["Re-rolls left",run.redrawsLeft||0],["Skips left",run.skips||0],["Banishes left",run.banishes||0]
+  ];
+  return '<section class="pause-stats" aria-labelledby="pause-stats-title"><h3 id="pause-stats-title">Current stats</h3><dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>';
+}
+function pauseLoadout(){
+  return '<section class="pause-loadout" aria-label="Equipped weapons and passives">'+loadout()+'</section>';
 }
 function recipe(k){
   if(run.survivor){
@@ -568,12 +590,12 @@ function dialog(){
     }
     details+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section>';
     const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul></section>';
-    buttons='<div class="pause-layout">'+map+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
+    buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
       '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button><div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+extras+
       '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
     if(Coop.guest){
       body="The host paused the mission.";
-      buttons='<div class="pause-layout">'+map+'<div class="pause-controls"><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
+      buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<div class="pause-controls"><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
     }
   }else{
     syncCampaign(true);
@@ -824,12 +846,29 @@ const pauseMapObserver=typeof ResizeObserver==="function"?new ResizeObserver(sch
 function pauseMapPoints(){
   return PauseMap.collect(run,{gear,pilots,wingmate:Coop.other(),rareSupplies:Galaxy.rareSupplies,landmark:Galaxy.landmarks[Galaxy.sectorTheme(run.world)]});
 }
+const pausePickupIcons=new Map();
+function pausePickupIcon(point){
+  const kind=point.kind,key=point.category+"/"+kind;
+  if(!["item","credits","upgrade"].includes(point.category))return null;
+  if(pausePickupIcons.has(key))return pausePickupIcons.get(key);
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=64;
+  const g=canvas.getContext("2d");g.translate(32,32);
+  const alias={bacta:"heal",flame:"remote",clover:"luck",creditRush:"luck",relic:"holocron",codeCylinder:"cipher"};
+  const glyph=powerGlyphs[point.category==="upgrade"?kind:alias[kind]||kind];
+  if(glyph){
+    g.translate(-12,-12);g.strokeStyle=glyph[0];g.lineWidth=2;g.lineJoin=g.lineCap="round";
+    g.stroke(new Path2D(glyph[1]));
+  }else{
+    g.scale(.8,.8);TerrainArt.pickup(g,{kind,x:0,y:0});
+  }
+  pausePickupIcons.set(key,canvas);return canvas;
+}
 function renderPauseOverview(){
   const canvas=$("pause-map-canvas");
   if(!run||!canvas?.clientWidth||!canvas.clientHeight)return;
   const points=pauseMapPoints(),width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
   const nearby=$("modal").querySelector('[data-act="map-range"]').getAttribute("aria-pressed")==="true";
-  const visible=PauseMap.draw(canvas,points,{width,height,dpr,facing:run.facing,nearby,terrain:run.survivor?run:null}).layout.points;
+  const visible=PauseMap.draw(canvas,points,{width,height,dpr,facing:run.facing,nearby,terrain:run.survivor?run:null,icon:pausePickupIcon}).layout.points;
   const description=PauseMap.summary(visible);
   canvas.setAttribute("aria-label",description);
   const desc=$("pause-map-desc");if(desc)desc.textContent=description;
@@ -932,11 +971,9 @@ function draw(){
       Art.poly(g,"#e9cf83",[d.x,d.y-11,d.x+10,d.y,d.x,d.y+11,d.x-10,d.y]);
       g.fillStyle="#fcebc4";g.textAlign="center";g.font="bold 11px monospace";g.fillText(Galaxy.relicNames[d.relic],d.x,d.y-17);
     }else if(d.kind==="fieldUpgrade"){
-      g.fillStyle="#342643";g.fillRect(d.x-11,d.y-11,22,22);
-      g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 16px monospace";if(Galaxy.sheet(d.id)?.[0].isSpecialOnly){
-        const [color,path]=powerGlyphs[d.id];g.save();g.translate(d.x-10,d.y-10);g.scale(.85,.85);g.strokeStyle=color;g.lineWidth=2;g.stroke(new Path2D(path));g.restore();
-      }else g.fillText("+",d.x,d.y+5);
-      g.font="bold 11px monospace";g.fillText((d.maraKey?"Cipher · ":"")+gear[d.id][0],d.x,d.y-15);
+      g.drawImage(pausePickupIcon({category:"upgrade",kind:d.id}),d.x-32,d.y-32,64,64);
+      g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 11px monospace";
+      g.fillText((d.maraKey?"Cipher · ":"")+gear[d.id][0],d.x,d.y-18);
     }else if(d.kind&&d.kind!=="xp"){TerrainArt.pickup(g,d)}else{
       const bright=d.v>2?"#dc9fff":d.v>1?"#8fd9ff":"#57f4ee";
       const y=d.y+(reducedMotion?0:Math.sin(run.t*4+d.x*.13)*1.5);

@@ -37,7 +37,7 @@
     for(const drop of run.drops||[]){
       if(drop.v>0||drop.kind==="xp")continue;
       if(drop.v<0)pushPoint(points,"chest",drop.x,drop.y,(drop.rewards?drop.rewards+"-reward chest":"Chest"),"chest");
-      else if(drop.kind==="fieldUpgrade")pushPoint(points,"upgrade",drop.x,drop.y,gear[drop.id]?.[0]||drop.id||"Field upgrade","upgrade");
+      else if(drop.kind==="fieldUpgrade")pushPoint(points,"upgrade",drop.x,drop.y,gear[drop.id]?.[0]||drop.id||"Field upgrade",drop.id);
       else if(drop.kind==="credits")pushPoint(points,"credits",drop.x,drop.y,"Credit pickup","credits");
       else if(drop.kind)pushPoint(points,"item",drop.x,drop.y,itemName(drop.kind),drop.kind);
     }
@@ -214,7 +214,11 @@
     const size=Math.max(3.5,Math.min(7,Math.min(width,height)/28));
     for(const point of map.points){
       if(point.category==="player")continue;
-      marker(g,point,size);
+      const icon=options.icon?.(point);
+      if(icon){
+        g.fillStyle="#08131be8";g.fillRect(point.screenX-12,point.screenY-12,24,24);
+        g.drawImage(icon,point.screenX-24,point.screenY-24,48,48);
+      }else marker(g,point,size);
     }
     const player=map.points.find(point=>point.category==="player");
     if(player)marker(g,{...player,facing:options.facing},size);
