@@ -1050,7 +1050,7 @@ function draw(){
       }
     }else if(!reducedMotion&&e.action==="acklay"){
       g.save();g.translate(e.x,e.y+e.r);g.scale(1,1+.16*Math.min(1,e.clock/.65));g.translate(-e.x,-e.y-e.r);Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);g.restore();
-    }else if(!reducedMotion&&world===3&&e.role===2&&e.rank!==2&&!e.action&&!(e.frozen>run.t)){
+    }else if(!reducedMotion&&world===3&&(e.form??e.role)===2&&e.rank===0&&!e.action&&!(e.frozen>run.t)){
       g.save();g.translate(e.x,e.y);g.rotate(run.t*7);g.scale(.83,.83);g.translate(-e.x,-e.y);Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);g.restore();
     }else Art.enemy(g,world,e,run.t,run.downed&&run.wingmate?run.wingmate:run);
     if(recoil)g.restore();
