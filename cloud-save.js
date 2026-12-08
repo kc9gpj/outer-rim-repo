@@ -1,32 +1,18 @@
 (()=>{
-  const key="outerrim.cloud.v2",button=$("cloud-account"),status=$("cloud-status"),choices=$("cloud-conflict");
+  const key="outerrim.cloud.v2",button=$("cloud-account"),status=$("cloud-status");
   const snapshot=()=>JSON.stringify(Campaign.progress());
-  const blank=()=>{const p=Campaign.progress();return !p.journal?.totals?.some(Boolean)&&!p.journal?.collection?.length&&!p.bank.crew?.length&&!p.wins.length&&!p.recruits.length&&!p.sector&&!p.routes?.length&&!p.legacySidious&&!p.bank.credits&&!Object.keys(p.bank.ranks).length&&!Object.keys(p.bank.paid).length};
   const binding=()=>JSON.parse(localStorage.getItem(key)||"null");
-  const missionChoices=$("mission-conflict");
-  let cloud=null,busy=false,pending=false,timer,creditTimer,choice=null,missionChoice=null;
+  let cloud=null,busy=false,pending=false,timer,creditTimer;
   const resetKey="outerrim.v2.progressReset";
   const stamp=m=>m?.stamp||"";
   function schedule(){clearTimeout(creditTimer);creditTimer=null;clearTimeout(timer);timer=setTimeout(sync,300)}
   window.addEventListener("wingcredits",()=>{
     if(!creditTimer)creditTimer=setTimeout(()=>{creditTimer=null;sync()},10000);
   });
-  function side(local,remote,base,empty,hasRemote,decision,conflict){
+  function side(local,remote,base,hasRemote){
     if(local===remote)return "same";
-    if(decision)return decision;
-    if(base!==undefined){
-      if(local===base)return "remote";
-      if(remote===base)return "local";
-    }else{
-      if(empty&&hasRemote)return "remote";
-      if(!hasRemote)return "local";
-    }
-    return conflict;
-  }
-  function missionLabel(data){
-    if(!data)return "No active mission";
-    const s=data.state;
-    return worlds[s.world][0]+" · "+pilots[s.pilot].name+" · Level "+s.level+" · "+missionTime(s.t*(s.fast?2:1)+(s.stageOffset||0),s.fast)+(s.fast?" · Hurry":"");
+    if(base!==undefined&&remote===base)return "local";
+    return hasRemote||base!==undefined?"remote":"local";
   }
   async function decodeMission(m){
     if(!m)return null;
@@ -48,38 +34,14 @@
       if(!active())return;
       const same=base?.uid===uid;
       const stale=!!remote?.reset&&same&&base.reset!==remote.reset;
-      const preferenceKey="outerrim.v2.preferCloud."+uid;
-      const conflict=localStorage.getItem(preferenceKey)==="1"?"remote":"choose";
-      function rememberCloud(side){
-        if(side==="remote"&&active())localStorage.setItem(preferenceKey,"1");
-      }
-      const decision=(c,value)=>c?.uid===uid&&c.rev===rev&&c.value===value?c.side:null;
-      const progressDecision=decision(choice,local);
-      const profileSide=stale?"remote":base&&!same&&!remote&&!progressDecision?"choose":side(local,remote?.data,same?base.data:undefined,!base&&blank(),!!remote,progressDecision,conflict);
-      choices.hidden=true;missionChoices.hidden=true;
-      if(profileSide==="choose"){
-        choices.hidden=false;$("cloud-remote").hidden=!remote;
-        status.textContent="Choose which campaign to keep.";
-        for(const side of ["local","remote"])$("cloud-"+side).onclick=()=>{rememberCloud(side);choice={uid,rev,value:local,side};schedule()};
-        return;
-      }
-      let data=profileSide==="remote"?remote.data:local;
-      if(profileSide==="remote"&&remote.reset&&!JSON.parse(data).journal)data=JSON.stringify(Campaign.freshProgress());
-      const paid=JSON.parse(data).bank.paid;
+      const profileSide=stale||base&&!remote?"remote":side(local,remote?.data,same?base.data:undefined,!!remote);
+      let progress=JSON.parse(profileSide==="remote"?(remote?.data||JSON.stringify(Campaign.freshProgress())):local);
+      if(profileSide==="remote"&&remote?.reset&&!progress.journal)progress=Campaign.freshProgress();
+      if(!Number.isFinite(progress.playTime)||progress.playTime<0)progress.playTime=same?JSON.parse(local).playTime:0;
+      const data=JSON.stringify(progress),paid=progress.bank.paid||{};
       const own=current&&!Object.hasOwn(paid,current.state.missionId)?current:null;
       const theirs=other&&!Object.hasOwn(paid,other.id)?other:null;
-      const missionDecision=decision(missionChoice,token)||(progressDecision==="local"&&own&&!theirs?"local":null);
-      const missionSide=stale?"remote":base&&!same&&own&&!other&&!missionDecision?conflict:side(stamp(own),stamp(theirs),same?base.mission:undefined,!own,!!theirs,missionDecision,conflict);
-      if(missionSide==="choose"){
-        const fromCloud=await decodeMission(theirs);
-        if(!unchanged()){pending=true;return}
-        missionChoices.hidden=false;status.textContent="Choose the active mission to keep.";
-        for(const [side,name,save] of [["local","This browser",own],["remote","Always use cloud for conflicts",fromCloud]]){
-          const btn=$("mission-"+side);btn.textContent=name+" · "+missionLabel(save);
-          btn.onclick=()=>{rememberCloud(side);missionChoice={uid,rev,value:token,side};schedule()};
-        }
-        return;
-      }
+      const missionSide=stale||profileSide==="remote"?"remote":side(stamp(own),stamp(theirs),same?base.mission:undefined,!!theirs);
       const useRemote=missionSide==="remote";
       const nextStamp=useRemote?stamp(theirs):stamp(own);
       const replace=nextStamp!==token;
@@ -101,7 +63,6 @@
       if(replace){if(!Campaign.replaceMission(restored))throw Error("Local saving unavailable");savedMission=Campaign.restore()}
       if(replace||profileSide==="remote")select();
       localStorage.setItem(key,JSON.stringify({uid,revision,data,mission:nextStamp,reset:remote?.reset}));
-      choice=missionChoice=null;
       status.textContent="Campaign synced.";
     }catch{status.textContent="Cloud sync unavailable. Progress saves here."}
     finally{busy=false;if(pending){pending=false;schedule()}}
@@ -119,7 +80,7 @@
       const {auth,authSdk}=await load();
       if(auth.currentUser&&!auth.currentUser.isAnonymous){
         await authSdk.signOut(auth);await authSdk.signInAnonymously(auth);
-        button.textContent="Sign in with Google";status.textContent="Signed out.";choices.hidden=missionChoices.hidden=true;return;
+        button.textContent="Sign in with Google";status.textContent="Signed out.";return;
       }
       await authSdk.signInWithPopup(auth,new authSdk.GoogleAuthProvider());
       connected();

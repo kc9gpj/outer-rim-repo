@@ -8,12 +8,14 @@ const Campaign=(()=>{
     catch{document.getElementById("save-status").textContent="Local saving unavailable in this browser.";return false}
   }
   const timePrefix="outerrim.v2.playtime.",timeKey=timePrefix+(globalThis.crypto?.randomUUID?.()||Date.now()+"."+Math.random());
-  function playTime(sessionMs){
-    let total=sessionMs;
+  function playTime(sessionMs=Number(read(timeKey))||0){
+    let total=Number.isFinite(sessionMs)?Math.max(0,sessionMs):0;
     try{
       for(let i=0;i<localStorage.length;i++){
         const key=localStorage.key(i);
-        if(key&&key!==timeKey&&key.startsWith(timePrefix))total+=Math.max(0,Number(read(key))||0);
+        if(key&&key!==timeKey&&key.startsWith(timePrefix)){
+          const value=Number(read(key));if(Number.isFinite(value))total+=Math.max(0,value);
+        }
       }
     }catch{}
     return total;
@@ -290,7 +292,7 @@ const Campaign=(()=>{
   }
   function progress(){
     const {sector,routes,recruits,wins,legacySidious,journal}=profile();
-    return {journal,sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank()};
+    return {journal,sector,...(routes.length?{routes}:{}),recruits,wins,legacySidious,bank:bank(),playTime:playTime()};
   }
   function clearProgress(reset=newStamp()){
     const {publicGame,fast,music,sound,itemGuides}=profile();
@@ -303,12 +305,18 @@ const Campaign=(()=>{
     }
   }
   function freshProgress(){
-    return {journal:freshJournal(),sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}}};
+    return {journal:freshJournal(),sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}},playTime:0};
   }
   function restoreProgress(data){
     if(!data?.journal||!Array.isArray(data.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
     const p=profile();
     if(!write(profileKey,{...p,journal:data.journal,sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
+    for(let i=localStorage.length-1;i>=0;i--){
+      const key=localStorage.key(i);if(key?.startsWith(timePrefix))localStorage.removeItem(key);
+    }
+    const time=Number.isFinite(data.playTime)?Math.max(0,Math.round(data.playTime)):0;
+    if(!write(timePrefix+"cloud",time))throw Error("Local saving unavailable");
+    globalThis.dispatchEvent?.(new Event("playtimerestore"));
   }
   function checkpoint(run){
     if(run.downed)return false;

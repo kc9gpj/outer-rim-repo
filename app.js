@@ -14,6 +14,13 @@ function showPlayTime(){
   const seconds=Math.floor(Campaign.playTime(sessionMs)/1000),minutes=Math.floor(seconds/60);
   $("play-time").textContent=minutes>=60?Math.floor(minutes/60)+"h "+minutes%60+"m":minutes+"m "+String(seconds%60).padStart(2,"0")+"s";
 }
+function resetPlayTime(){
+  sessionMs=lastTimeSave=0;
+  if(activeSince!==null)activeSince=performance.now();
+  showPlayTime();
+}
+window.addEventListener("playtimerestore",resetPlayTime);
+window.addEventListener("storage",event=>{if(event.key==="outerrim.v2.playtime.cloud")resetPlayTime()});
 let savedMission=Campaign.restore(),finished=false;
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");

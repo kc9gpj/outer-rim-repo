@@ -66,3 +66,29 @@ test("Luke's unlock shows saved campaign kills until he can be recruited",()=>{
   b.record(saved,"second",0,evidence(1));
   assert.equal(b.unlockHint(1,saved),"Recruit · 500 credits");
 });
+
+test('play time totals across tabs and cloud restore replaces the local baseline',()=>{
+  const [a,b]=tabs();
+  a.savePlayTime(1000);b.savePlayTime(2000);
+  assert.equal(a.progress().playTime,3000);assert.equal(b.playTime(),3000);
+  const remote=a.freshProgress();remote.playTime=9000;
+  a.restoreProgress(remote);
+  assert.equal(a.playTime(0),9000);assert.equal(b.playTime(0),9000);
+  b.savePlayTime(1000);assert.equal(a.progress().playTime,10000);
+  a.clearProgress();assert.equal(a.playTime(),0);
+});
+
+test('a cloud restore resets the live app timer before more active time accrues',()=>{
+  const target=new EventTarget(),elements=new Map(),data=new Map();let now=10000;
+  const localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size}};
+  const context=vm.createContext({Galaxy,localStorage,Event,dispatchEvent:e=>target.dispatchEvent(e),window:{addEventListener:(...args)=>target.addEventListener(...args)},performance:{now:()=>now},document:{getElementById:id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id)}}});
+  vm.runInContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8'),context);
+  const app=fs.readFileSync(require.resolve('../app.js'),'utf8').split('let savedMission=')[0];
+  vm.runInContext(app+'sessionMs=5000;lastTimeSave=5000;activeSince=now=10000;',context);
+  vm.runInContext('const cloudProgress=Campaign.freshProgress();cloudProgress.playTime=60000;Campaign.restoreProgress(cloudProgress)',context);
+  assert.equal(elements.get('play-time').textContent,'1m 00s');
+  now=12000;
+  vm.runInContext('trackPlayTime(false);showPlayTime()',context);
+  assert.equal(elements.get('play-time').textContent,'1m 02s');
+  assert.equal(vm.runInContext('Campaign.progress().playTime',context),62000);
+});
