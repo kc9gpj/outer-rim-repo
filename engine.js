@@ -19,7 +19,8 @@ const Galaxy = (() => {
     {name:"Kyle Katarn",role:"Jedi Knight",color:"#79abeb",weapon:"disc",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
     {name:"Bossk",role:"Bounty Hunter",color:"#cbdf72",weapon:"booma",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
     {name:"Jango Fett",role:"Bounty Hunter",color:"#88bfff",weapon:"darts",hp:300,speed:150,detail:"Two revives, 30% extra damage and +1% enemy strength each level. Any chest can evolve a ready weapon."},
-    {name:"Mara Jade",role:"Emperor’s Hand",color:"#d99aff",weapon:"handBlades",hp:120,speed:195,detail:"Fast on foot. Slow violet blades hang behind her as she moves."}
+    {name:"Mara Jade",role:"Emperor’s Hand",color:"#d99aff",weapon:"handBlades",hp:120,speed:195,detail:"Fast on foot. Slow violet blades hang behind her as she moves."},
+    {name:"Revan",role:"Sith Lord",color:"#ba83f0",weapon:"stasisBeam",hp:100,speed:150,detail:"Freeze enemies in a rotating ray. Start one level ahead with five rerolls and skips, faster cooldowns and longer weapon duration."}
   ];
   const worlds = [
     ["Tatooine","Dune Sea","Sandcrawler","f9b373","574031",["womp rat","Tusken raider","scavenger droid"]],
@@ -36,8 +37,9 @@ const Galaxy = (() => {
     ["Kamino","Tipoca Platforms","Kaminoan Sentinel","88d4dc","344555",["clone trooper","security droid","aqua droid"]],
     ["Petranaki Arena","Geonosian Gauntlet","Arena Champion","eca16a","593d31",["picador","Geonosian guard","arena beast"]],
     ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","seeker droid","temple sentinel"]],
-    ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]]);
-  const strideLength=id=>({0:105,6:1494/13,7:980/11,8:1162/11,14:1120/11,16:1120/11}[id]??(id===2?48:70));
+    ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]],
+    ["Star Forge","Sith Foundry Catwalk","Sith Overseer","e6a474","161b24",["Sith trooper","Sith elite","security drone"]]);
+  const strideLength=id=>({20:1162/11,0:105,6:1494/13,7:980/11,8:1162/11,14:1120/11,16:1120/11}[id]??(id===2?48:70));
   function advanceGait(actor,dt,distance,stride){
     const weight=actor.walkWeight||0;
     actor.walkWeight=actor.walking?Math.min(1,weight+dt*12):Math.max(0,weight-dt*9);
@@ -45,7 +47,7 @@ const Galaxy = (() => {
     else if(!actor.walkWeight)actor.walkCycle=0;
   }
   const relicNames=["Field manual","Quartermaster cipher","Galactic atlas","Force chronometer","Jedi star chart","Signal amplifier","Merchant transponder","Kyber signet","Forbidden archive","Imperial testament","Memory prism"];
-  const sectorTheme=id=>[2,5,4,5,3,1,6][id-7]??id;
+  const sectorTheme=id=>[2,5,4,5,3,1,6,5][id-7]??id;
   const enemyVoices=[
     ["womprat","raider","droid","droid"],
     ["trooper","wampa","droid","droid"],
@@ -56,6 +58,7 @@ const Galaxy = (() => {
   ];
   const tactics=["Rat packs rush from one dune at a time.","Bait wampa charges through the trooper lines. Watch for AT-AT cannon sights.","Slip through seeker rings, watch the flanks for boar-wolves, and sidestep AT-ST volleys.","Drones circle in a tightening ring before diving.","Acolytes mark the ground for delayed lava eruptions.","Cross the reactor shafts on catwalks. Dodge cannon sights and cut through the Royal Guard.","Cross the Gungan and droid lines. Blue boomas burst where the landing ring appears."];
   const gear = {
+    stasisBeam:["Force Stasis","A rotating ray freezes enemies. Ignores damage, area, projectile speed and extra projectiles.","silverFocus","Force Dominion"],
     darts:["Kamino Saberdarts","Fire three gauntlet darts at random enemies.",null,"Flechette Salvo"],
     flechettes:["Flechette Salvo","Piercing volleys travel farther.",null,"Plasma Salvo"],
     plasmaDarts:["Plasma Salvo","Leaves a damaging plasma charge where each dart expires.",null,"Plasma Salvo"],
@@ -1257,6 +1260,18 @@ const Galaxy = (() => {
     advanceHazards(dt){
       for(const h of this.hazards){
         if(this.world===6&&Math.hypot(h.x-1920,h.y)<245){h.age=h.limit;continue}
+        if(h.k==="aatShell"&&h.forgeStar){
+          h.age+=dt;
+          if(h.age<2)continue;
+          if(!h.fired){h.fired=true;this.fx.push({k:"booma",x:h.x,y:h.y,r:h.r,life:.32,tank:true});this.events.add("proton-impact")}
+          const targets=this.wingmate?[this,this.wingmate]:[this];
+          h.hitPlayers??=[];
+          for(let i=0;i<targets.length;i++){
+            const target=targets[i];
+            if(!h.hitPlayers.includes(i)&&Math.hypot(target.x-h.x,target.y-h.y)<h.r){target.hurt(h.damage);h.hitPlayers.push(i)}
+          }
+          continue;
+        }
         if(h.k==="aatShell"){
           h.age+=dt;
           if(h.age<h.limit)continue;
@@ -1469,10 +1484,12 @@ const Galaxy = (() => {
       if(e.action==="shield"&&["bolt","caster","throw","remote"].includes(weapon)&&Math.cos(a+Math.PI-e.lock)>.35){
         if(this.fx.length<90)this.fx.push({k:"spark",x:e.x+Math.cos(e.lock)*e.r,y:e.y+Math.sin(e.lock)*e.r,r:9,a:e.lock,life:.18});return;
       }
-      if(this.shieldedGungan(e))n*=.30;
+      const fixedDamage=this.survivor&&weapon==="stasisBeam";
+      if(fixedDamage)n=e.hp*.5;
+      if(!fixedDamage&&this.shieldedGungan(e))n*=.30;
       const incoming=weapon||push?a:Math.atan2(e.y-this.y,e.x-this.x);
-      if(e.action==="exposed"&&(this.world!==3||Math.cos(incoming+Math.PI-e.lock)<.4))n*=1.5;
-      if(this.survivor&&!e.refID&&!e.crate&&(this.gear[weapon]||this.wingmate?.gear[weapon])&&n>0)n*=20;
+      if(!fixedDamage&&e.action==="exposed"&&(this.world!==3||Math.cos(incoming+Math.PI-e.lock)<.4))n*=1.5;
+      if(!fixedDamage&&this.survivor&&!e.refID&&!e.crate&&(this.gear[weapon]||this.wingmate?.gear[weapon])&&n>0)n*=20;
       if(n>0&&!e.crate){
         const row=this.scoreRow(weapon==="trample"?"field":owner),dealt=Math.min(n,e.hp);
         row.damage+=dealt;
@@ -1767,7 +1784,7 @@ const Galaxy = (() => {
     }
     crossBlades(origin,angle,reach,crossing,damage,targets,evolved){
       const cos=Math.cos(angle),sin=Math.sin(angle);
-      this.fx.push({k:"twins",x:origin.x,y:origin.y,a:angle,r:reach,crossing,evolved,ally:origin!==this,life:.32});
+      this.fx.push({k:"twins",ownerPilot:origin.pilot,x:origin.x,y:origin.y,a:angle,r:reach,crossing,evolved,ally:origin!==this,life:.32});
       this.events.add("saber");
       for(const e of targets){
         const dx=e.x-origin.x,dy=e.y-origin.y;
@@ -1781,7 +1798,7 @@ const Galaxy = (() => {
       }
     }
     startRotors(angle,reach,damage,evolved,owner=this){
-      this.fields.push({k:"rotors",ally:owner!==this,allyPilot:owner!==this?owner.pilot:undefined,x:owner.x,y:owner.y,a:angle,r:reach,damage,evolved,life:.56,max:.56,ticks:0});
+      this.fields.push({k:"rotors",ownerPilot:owner.pilot,ally:owner!==this,allyPilot:owner!==this?owner.pilot:undefined,x:owner.x,y:owner.y,a:angle,r:reach,damage,evolved,life:.56,max:.56,ticks:0});
       this.events.add("rotors");
     }
     updateRotors(f,targets){
@@ -2007,7 +2024,7 @@ const Galaxy = (() => {
       }else if(k==="saber"||k==="pulse"){
         const pulse=k==="pulse",r=this.areaRadius((pulse?116:100)+(lv-1)*24+(evolved?50:0)),arc=pulse||evolved?Math.PI:1.85+(lv-1)*.22;
         if(dist>r+12)return;
-        this.fx.push({k,x:this.x,y:this.y,a,r,arc,evolved,life:.32});if(pulse)this.shake=2;
+        this.fx.push({k,ownerPilot:k==="saber"?this.pilot:undefined,x:this.x,y:this.y,a,r,arc,evolved,life:.32});if(pulse)this.shake=2;
         const killsBefore=this.kills;
         for(const e of targets){
           const b=Math.atan2(e.y-this.y,e.x-this.x);
@@ -2032,7 +2049,7 @@ const Galaxy = (() => {
           const speed=({bolt:560,throw:370,caster:440,thermal:260,remote:180}[k])*this.speed;
           const life=({bolt:1.05,throw:this.pilot===1?1.05:1.65,caster:1,thermal:.65,remote:2.6}[k])*this.sustain;
           const size=(1+lv*.09)*this.size;
-          const volley={};
+          const volley=k==="throw"?{ownerPilot:this.pilot}:{};
           if(k==="throw"||k==="thermal")volley.delay=i*(k==="throw"?.063:.095);
           if(k==="thermal"){
             const range=Math.min(dist,speed*.65),spread=i?blast*.9:0;

@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const Galaxy=require("../engine.js");
 
 test("accepted eight-pose walks retain their proposal stride and advance by distance",()=>{
-  for(const [id,stride] of [[0,105],[6,1494/13],[7,980/11],[8,1162/11],[14,1120/11],[16,1120/11]]){
+  for(const [id,stride] of [[0,105],[6,1494/13],[7,980/11],[8,1162/11],[14,1120/11],[16,1120/11],[20,1162/11]]){
     assert.equal(Galaxy.strideLength(id),stride);
     const actor={walking:true,walkCycle:.125,walkWeight:1};
     Galaxy.advanceGait(actor,.02,stride/8,stride);

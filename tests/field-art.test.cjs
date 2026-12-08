@@ -22,7 +22,8 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
   const matchMedia=()=>({matches:false,addEventListener:(_,callback)=>{preferenceChanged=callback}});
   const context=vm.createContext({Image,matchMedia,Art:{},Galaxy:require("../engine.js"),document:{createElement:()=>({getContext:()=>g})}});
   vm.runInContext(fs.readFileSync(require.resolve("../opus-art.js"),"utf8"),context);
-  const walkRows={0:0,6:1,7:2,8:3,14:4,16:5};
+  const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6};
+  for(const id of [8,19,20])assert.doesNotThrow(()=>context.Art.operative(g,id,0,0));
   for(const [id] of context.Galaxy.pilots.entries()){
     for(const armed of [true,false]){
       context.Art.operative(g,id,0,0,1,armed,{walking:true,walkCycle:.75});

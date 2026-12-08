@@ -21,7 +21,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | **Jedi Mind Trick → Force Harmony**<br>![Jedi Mind Trick → Force Harmony](media/guide/mind.gif) | **FC-1 Flechette Launcher → Shrapnel Barrage**<br>![FC-1 Flechette Launcher → Shrapnel Barrage](media/guide/disc.gif) |
 | **Dioxis Canister → Dioxis Ambush**<br>![Dioxis Canister → Dioxis Ambush](media/guide/dioxis.gif) | **Gold Squadron Beacon → Rebel Air Wing**<br>![Gold Squadron Beacon → Rebel Air Wing](media/guide/goldWing.gif) |
 | **Red Squadron Beacon → Rebel Air Wing**<br>![Red Squadron Beacon → Rebel Air Wing](media/guide/redWing.gif) | **Kamino Saberdarts → Flechette Salvo → Plasma Salvo**<br>![Kamino Saberdarts → Flechette Salvo → Plasma Salvo](media/guide/darts.gif) |
-| **Emperor’s Hand**<br>![Emperor’s Hand](media/guide/handBlades.gif) | |
+| **Emperor’s Hand**<br>![Emperor’s Hand](media/guide/handBlades.gif) | **Force Stasis → Force Dominion**<br>![Force Stasis → Force Dominion](media/guide/stasisBeam.gif) |
 
 </details>
 
@@ -49,6 +49,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
 | <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Cavallo | Dioxis Canister | Cherry Bomb | 100 | Stasis chamber → Dioxis Ambush |
 | <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Boon Marrabbio | Emperor’s Hand | Thousand Edge | 120 | Starts evolved |
+| <img src="media/guide/operatives/revan.webp" width="48" height="48" alt=""> Revan | Iguana Gallo Valletto | Force Stasis | Clock Lancet | 100 | Extra starting level; cooldown and duration bonuses |
 
 </details>
 
@@ -74,6 +75,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | **Petranaki Arena**<br>![Petranaki Arena enemies](media/guide/enemies-11.gif) | picador, arena beast, Geonosian guard |
 | **Ilum**<br>![Ilum enemies](media/guide/enemies-12.gif) | crystal moth, temple sentinel, seeker droid |
 | **Mortis**<br>![Mortis enemies](media/guide/enemies-13.gif) | The Son |
+| **Star Forge**<br>![Star Forge enemies](media/guide/enemies-14.gif) | Sith troopers, red Sith elites, war droids, Dark Jedi, security drones |
 
 The four Kyber Signet pickups each have a Sith sentinel. [Wave tables](survivor-data.js) · [Encounter rules](survivor.js)
 
@@ -107,6 +109,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Survive 20 mission minutes with at least 10% Curse |
 | <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Defeat 3,000 Imperial troopers |
 | <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Collect both cyan-marked upgrades on the Death Star, follow three code cylinders, then defeat Mara. Base price 666 credits |
+| <img src="media/guide/operatives/revan.webp" width="48" height="48" alt=""> Revan | Evolve Force Stasis into Force Dominion. Base price 2,000 credits |
 | <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Defeat 3,000 horned sentries |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
@@ -122,6 +125,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | Defeat the 25-minute boss on 1 / 2 / 3 / 4 / 5 distinct normal stage templates | Felucia / Ord Mantell / Dathomir / Kamino / Petranaki Arena |
 | Defeat Kamino’s eclipse sentinel | Ilum |
 | Collect all eleven relics | Mortis |
+| Level 80 on Geonosis | Star Forge |
 
 </details>
 
@@ -144,7 +148,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 
 Recover the Galactic Atlas on Endor for optional item guide arrows. Field upgrades return on fresh missions. Recovered relics stay collected.
 
-Find the Salvage Contract on the ground to add it to drafts. Hold six evolved weapons to unlock the Sith Vault. Recover the Kyber Signet on Ilum for the Silver and Gold Kyber Foci, Jedi Ward Shard and Sith Wrath Shard. Jango starts with Kamino Saberdarts.
+Find the Salvage Contract on the ground to add it to drafts. Hold six evolved weapons to unlock the Sith Vault. Recover the Kyber Signet on Ilum for the Silver and Gold Kyber Foci, Jedi Ward Shard and Sith Wrath Shard. Jango starts with Kamino Saberdarts. Find an Ion Charge to unlock Force Stasis; evolve rank VII with both Kyber Foci at rank IX.
 
 </details>
 

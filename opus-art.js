@@ -519,12 +519,12 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=cast3";
-const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105];
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=revan1";
+const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105,1.051];
 const operativeMotion=typeof Image==="function"?new Image():null;
 const operativeWalk=typeof Image==="function"?new Image():null;
-if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=opus1";
-const walkRows={0:0,6:1,7:2,8:3,14:4,16:5};
+if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=revan1";
+const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=cast3";
 if(enemyMotion)enemyMotion.src="media/field-sprites/enemy-motion.webp";
@@ -550,10 +550,11 @@ function accentPose(id,actor,time,identity){
     default:return false;
   }
 }
+const heldSaberTips={"8":[[[17,-56],[17,-56],[16,-57],[17,-56],[19,-56]],[[17,-55],[16,-56],[16,-56],[16,-56],[17,-55],[18,-55],[19,-55],[18,-55]]],"19":[[[17,-48],[18,-48],[17,-50],[18,-48],[20,-48]],[[17,-48],[18,-48],[17,-50],[18,-48],[20,-48]]]};
 function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false,time=motion?.t,identity=motion){
   if(operativeAtlas?.naturalWidth===720){
     const cycle=motion?.walkCycle||0;
-    const walk=!reduce&&motion?.walking&&gaitWeight(motion)>.06&&walkRows[id]!==undefined&&operativeWalk?.naturalWidth===1152;
+    const walk=!!(!reduce&&motion?.walking&&gaitWeight(motion)>.06&&walkRows[id]!==undefined&&operativeWalk?.naturalWidth===1152);
     const frame=!reduce&&motion&&gaitWeight(motion)>.06?1+Math.floor((cycle-Math.floor(cycle))*(walk?8:4)):0;
     const scale=s*operativeScale[id];
     g.save();g.translate(x,y);g.scale(motion?.walkLeft?-scale:scale,scale);
@@ -562,8 +563,15 @@ function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false,time=motion?
     const row=animate?motionRows[id]*2+Number(accentPose(id,motion,time,identity)):id;
     const atlas=walk?operativeWalk:animate?operativeMotion:operativeAtlas;
     const column=walk?frame-1+(armed?0:8):frame+(armed?0:5);
-    g.drawImage(atlas,column*72,(walk?walkRows[id]:row)*72,72,72,-31,-68,72,72);g.restore();return;
+    g.drawImage(atlas,column*72,(walk?walkRows[id]:row)*72,72,72,-31,-68,72,72);
+    if(armed&&heldSaberTips[id]){
+      const [tx,ty]=heldSaberTips[id][Number(walk)][walk?frame-1:frame];
+      g.fillStyle=id===8?"#ff5965":"#d986ff";g.fillRect(tx,ty-1,2,1);g.fillRect(tx+1,ty-2,1,1);
+      g.fillStyle="#fff0ff";g.fillRect(tx+1,ty-1,1,1);
+    }
+    g.restore();return;
   }
+  if(id===20)return operative(g,8,x,y,s,armed,motion,reduce,time,identity);
   const [widthScale,heightScale,feet]=operativeFrames[id];
   g.save();g.translate(x,y);g.scale(s*widthScale,s*heightScale);
   const toeOffset=id===7||id===18?1:(3.4*(H[id].lw||1)-1.8)/2;
@@ -580,7 +588,19 @@ D(g,"#0b1117",[0,63,102,59,102,66,0,66]);
 const portraitTiles=[0,1,6,8,3,5,7,9,11,2,13,10,12,4];
 const portraitAtlases=[];
 const pendingPortrait=new WeakMap();
+let revanPortrait;
 function portrait(canvas,id){
+  if(id===20){
+    pendingPortrait.set(canvas,id);
+    if(!revanPortrait){revanPortrait=new Image();revanPortrait.src="media/revan-portrait.webp"}
+    const paint=()=>{
+      if(pendingPortrait.get(canvas)!==id||!revanPortrait.naturalWidth)return;
+      canvas.width=canvas.height=144;const g=canvas.getContext("2d");g.fillStyle="#182331";g.fillRect(0,0,144,144);
+      g.drawImage(revanPortrait,400,20,390,390,0,0,144,144);
+    };
+    if(revanPortrait.complete)paint();else revanPortrait.addEventListener("load",paint,{once:true});
+    return;
+  }
   if(id===18){
     canvas.width=canvas.height=144;const g=canvas.getContext("2d");
     g.fillStyle="#233347";g.fillRect(0,0,144,144);
@@ -942,7 +962,7 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   else if(duelist)darkDuelist(ctx,frame*TAU/poses,mini===4);
   else (boss?BOSSES[Galaxy.sectorTheme(w)]:FOES[Galaxy.sectorTheme(w)*3+role])(ctx,frame*TAU/poses,"#"+Galaxy.worlds[w][3]);
   if(flash){
-    ctx.globalCompositeOperation="source-atop";ctx.fillStyle=softHitFlash?"#fff4db70":"#fff9ed";ctx.fillRect(-40,-40,80,64);
+    ctx.globalCompositeOperation="source-atop";ctx.fillStyle=flash===2?"#2544d9cc":softHitFlash?"#fff4db70":"#fff9ed";ctx.fillRect(-40,-40,80,64);
   }
   bodyFrames.set(key,canvas);return canvas;
 }
@@ -959,7 +979,7 @@ if(e.refID&&(e.contact??Galaxy.data.enemies[e.refID]?.power)>=40){
 if(e.mara||e.vader){
   const clock=e.frozen>time?e.frozenAt??0:time;
   const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;
-  g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(3)";
+  g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(3)";else if(e.stasisUntil>time)g.filter="sepia(1) saturate(5) hue-rotate(180deg) brightness(.6)";
   operative(g,e.vader?8:19,e.x,e.y+(e.vader?18:0),e.vader?1.48:1.15,true,{walking:!e.strikeAt,walkCycle:cycle,walkLeft:e.facingLeft},softHitFlash,clock,e);
   g.restore();return;
 }
@@ -982,8 +1002,8 @@ if(!softHitFlash&&enemyMotion?.naturalWidth===1280&&Number.isFinite(time)&&!(e.f
 const groundY=e.y-8*sc*(1-1/enemyArtScale);
 if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   useSector(w);
-  const flash=e.hit>0;
-  const key=((Number.isInteger(e.form)?8+e.form:e.specialist?3:role)*2+Number(flash))*5+accent+1;
+  const flash=e.hit>0?1:e.stasisUntil>time?2:0;
+  const key=((Number.isInteger(e.form)?8+e.form:e.specialist?3:role)*3+flash)*5+accent+1;
   const poses=accent<0?16:row===3?8:4;
   let sheet=troopSheets.get(key);
   if(!sheet){
@@ -1001,7 +1021,7 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
 }
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
-g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0,e.mini,variant,row,accent),-40,-40,80,64);
+g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0?1:e.stasisUntil>time?2:0,e.mini,variant,row,accent),-40,-40,80,64);
 if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&((w===0||w===4)&&role===0||w===1&&role===1)){
   D(g,"#e5c69d",[-6,-7,-3,-11,-4,-6,-1,-9,-2,-5]);
 }else if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&row!==1){

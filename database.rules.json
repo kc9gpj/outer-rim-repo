@@ -12,7 +12,7 @@
       ".indexOn": ["updated"],
       "$room": {
         ".write": "auth != null && (root.child('rooms').child($room).child('owner').val() === auth.uid || (data.child('owner').val() === auth.uid && !newData.exists()))",
-        ".validate": "newData.hasChildren(['owner','ticket','world','fast','elapsed','updated']) && newData.child('owner').val() === auth.uid && newData.child('ticket').isString() && newData.child('world').isNumber() && newData.child('world').val() >= 0 && newData.child('world').val() < 14 && newData.child('fast').isBoolean() && newData.child('elapsed').isNumber() && newData.child('updated').val() === now"
+        ".validate": "newData.hasChildren(['owner','ticket','world','fast','elapsed','updated']) && newData.child('owner').val() === auth.uid && newData.child('ticket').isString() && newData.child('world').isNumber() && newData.child('world').val() >= 0 && newData.child('world').val() < 15 && newData.child('fast').isBoolean() && newData.child('elapsed').isNumber() && newData.child('updated').val() === now"
       }
     },
     "rooms": {

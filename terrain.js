@@ -30,6 +30,48 @@ const TerrainArt=(()=>{
     g.save();g.scale(scale,scale);g.imageSmoothingEnabled=false;g.globalAlpha=.80;
     g.fillStyle=floorPattern;g.fillRect(x/scale,y/scale,w/scale,h/scale);g.restore();
   }
+  function starForgeFloor(g,run,x,y,w,h){
+    const tile=run.tileSize,right=x+w,bottom=y+h;
+    g.fillStyle="#0b111b";g.fillRect(x,y,w,h);
+    for(let i=Math.floor(x/130);i<right/130;i++)for(let j=Math.floor(y/110);j<bottom/110;j++){
+      if(Art.hash(i,j)>.45)continue;
+      g.fillStyle=Art.hash(i+5,j)<.2?"#67737e":"#343b4a";
+      g.fillRect(i*130+Art.hash(j,i)*108,j*110+Art.hash(i,j+1)*94,1.6,1.6);
+    }
+    for(let i=Math.floor(x/520)-1;i<=right/520+1;i++)for(const side of [-1,1]){
+      const px=i*520,py=-tile+side*300;
+      g.fillStyle="#131c28";g.fillRect(px-48,py-180,96,360);
+      g.fillStyle="#202734";g.fillRect(px-42,py-170,13,340);
+      g.fillStyle="#283141";g.fillRect(px-28,py-166,3,332);
+      g.fillStyle="#512d2c";g.fillRect(px+18,py-160,10,320);
+      g.fillStyle="#ab63413c";g.fillRect(px+20,py-154,4,308);
+      for(let k=-3;k<=3;k++){g.fillStyle="#111824";g.fillRect(px-22,py+k*40,58,5)}
+      g.fillStyle="#1e2734";g.fillRect(px-33,-tile+side*170,64,12);
+    }
+    for(let row=run.tileRow(y);row<=run.tileRow(bottom);row++){
+      let first;
+      const end=run.tileColumn(right);
+      for(let col=run.tileColumn(x);col<=end+1;col++){
+        const open=col<=end&&!run.wallAt(col,row);
+        if(open&&first===undefined)first=col;
+        if(!open&&first!==undefined){
+          g.fillStyle="#4c484a";g.fillRect(run.tileX(first),run.tileY(row),(col-first)*tile+2,tile+2);first=undefined;
+        }
+      }
+    }
+    for(let row=run.tileRow(y);row<=run.tileRow(bottom);row++)for(let col=run.tileColumn(x);col<=run.tileColumn(right);col++){
+      if(run.wallAt(col,row))continue;
+      const px=run.tileX(col),py=run.tileY(row),seed=Art.hash(col,row);
+      if(seed<.55){g.fillStyle="#625652";g.fillRect(px+7,py+tile*.62,tile*.35,1.5);g.fillStyle="#393b43";g.fillRect(px+tile*.43,py+tile*.30,tile*.32,2)}
+      for(const side of [-1,1])if(run.wallAt(col,row+side)){
+        const edge=py+(side>0?tile-5:0);
+        g.fillStyle="#242734";g.fillRect(px,edge,tile,5);
+        g.fillStyle="#b48762";g.fillRect(px,edge+(side>0?1:3),tile,1.5);
+        g.fillStyle="#d7784e";g.fillRect(px+6,edge+2,5,1.5);
+        g.fillStyle="#252c39";g.fillRect(px+tile*.7,edge-2,3,9);
+      }
+    }
+  }
   const banks=new Map(),bankSize=8,bankPixels=16,bankWidth=bankSize*bankPixels;
   let bankLayout="";
   function makeBank(run,col,row){
@@ -89,7 +131,7 @@ const TerrainArt=(()=>{
     return banks.get(key);
   }
   function prepare(run){
-    if(!run?.survivor||!run.halfW||!run.halfH)return;
+    if(!run?.survivor||run.world===14||!run.halfW||!run.halfH)return;
     checkLayout(run);
     const left=Math.floor(run.tileColumn(run.x-run.halfW)/bankSize)-1,top=Math.floor(run.tileRow(run.y-run.halfH)/bankSize)-1;
     const right=Math.floor(run.tileColumn(run.x+run.halfW)/bankSize)+1,bottom=Math.floor(run.tileRow(run.y+run.halfH)/bankSize)+1;
@@ -248,7 +290,7 @@ const TerrainArt=(()=>{
   function draw(g,run,x,y,w,h){
     const size=Galaxy.cellSize,pad=65,right=x+w,bottom=y+h;
     if(run.survivor){
-      sectorWalls(g,run,x,y,right,bottom);
+      if(run.world!==14)sectorWalls(g,run,x,y,right,bottom);
       for(const c of run.lightSources)if(c.hp>0&&c.x+20>=x&&c.x-20<=right&&c.y+20>=y&&c.y-20<=bottom)container(g,c,run.world);
       return;
     }
@@ -354,5 +396,5 @@ const TerrainArt=(()=>{
     g.fillText("THEED GENERATOR",0,70);
     g.fillText(run.boss?"DUEL OF THE FATES":"SHIELD OPEN",0,86);g.restore();
   }
-  return {draw,prepare,pickup,seismicCanister,stationFloor,theedFloor,sectorFloor:paintedFloor};
+  return {draw,prepare,starForgeFloor,pickup,seismicCanister,stationFloor,theedFloor,sectorFloor:paintedFloor};
 })();

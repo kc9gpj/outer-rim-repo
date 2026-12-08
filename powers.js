@@ -1,4 +1,5 @@
 const powerGlyphs={
+ stasisBeam:["#be9cf4","M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3M12 8v4l3 2"],
  dl44:["#ff956d","M3 8h17v4H9l-2 7H4l1-8M13 6h5"],
  holdout:["#8abdf8","M4 9h15v3H9l-2 5H4l2-6"],
  mind:["#afcafe","M2 12q10-13 20 0-10 13-20 0zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],

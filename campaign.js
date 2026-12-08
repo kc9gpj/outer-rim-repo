@@ -118,10 +118,10 @@ const Campaign=(()=>{
     for(const amount of Object.values(account.spent))account.credits+=amount;
     account.ranks={};account.spent={};return write(bankKey,account);
   }
-  const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666];
+  const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666,2000];
   const lukeKillGoal=100000;
-  const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Defeat Vader on Mustafar or earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade"];
-  const sectorHints=["","Reach level 20 on Tatooine or Naboo","Reach level 40 on Hoth or Death Star","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine or Naboo","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics"];
+  const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Defeat Vader on Mustafar or earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Mind Trick rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade","Evolve Force Stasis into Force Dominion"];
+  const sectorHints=["","Reach level 20 on Tatooine or Naboo","Reach level 40 on Hoth or Death Star","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine or Naboo","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics","Reach level 80 on Geonosis"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
     return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
@@ -184,6 +184,8 @@ const Campaign=(()=>{
     const has=(key,condition)=>{if(condition)add(unlocks,key)};
     has("throw",finds.seismic||finds.gunship||finds.purge);has("pulse",j.totals[5]>=5);has("rockets",j.totals[4]>=20);
     has("lightning",j.totals[0]>=5000);has("disc",j.totals[2]>=3000);has("booma",j.totals[3]>=3000);
+    has("stasisBeam",finds.stun>0);
+    if(gear.stasisBeam===9)add(j.eligible,20);
     has("mind",v.time>=1200);has("goldWing",v.time>=600);has("redWing",gear.goldWing>=7);
     has("caster",v.pilot===6&&v.time>=300);has("fault",v.pilot===9&&v.time>=900);
     has("staff",v.pilot===13&&v.time>=900);has("sundering",v.pilot===12&&v.time>=900);
@@ -203,6 +205,7 @@ const Campaign=(()=>{
     if(world===11&&v.time>=900&&v.singleWeapon===true)add(j.eligible,18);
     const stage=[0,1,2,3,4,1,0][world];
     if(stage<4&&v.level>=[20,40,60,80][stage]){add(j.maps,stage+1);if(stage===0)add(j.maps,5)}
+    if(world===3&&v.level>=80)add(j.maps,14);
     if(v.hyper&&stage!==undefined)add(j.hypers,stage);
     for(let i=0;i<j.hypers.length;i++)add(j.maps,7+i);
     if(v.eclipse)add(j.maps,12);
@@ -243,6 +246,7 @@ const Campaign=(()=>{
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
     const log=data.journal||freshJournal();
+    if(log.maps.includes(4))grant(log.maps,14);
     const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,itemGuides:data.itemGuides!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
     profileBases.set(result,{journal:JSON.parse(JSON.stringify(log)),ref:log,reset:resetStamp()});
     return result;

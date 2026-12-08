@@ -161,8 +161,8 @@ function closeShop(){
 $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
-const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13];
-const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19];
+const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13,14];
+const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19,20];
 function operativeDescription(id){
   const {weapons,hp,move,traits,growth}=Galaxy.operativeIntel(id);
   const starter=weapons.map(w=>gear[w][0]).join(" + ");
@@ -387,6 +387,7 @@ function recipe(k){
   if(run.survivor){
     if(["darts","flechettes"].includes(k))return "Rank VI + chest → "+gear[k][3];
     if(k==="plasmaDarts")return "Final form · maximum rank VI";
+    if(k==="stasisBeam")return gear[k][3]+" · Rank VII + "+Galaxy.recipe(k).map(p=>gear[p][0]+" IX").join(" + ");
     if(Galaxy.data.weaponIDs[k]&&!Galaxy.sheet(k)[0].evoInto)return "Final form · maximum rank "+Galaxy.sheet(k).length;
     if(Galaxy.data.weaponIDs[k])return gear[k][3]+" · Rank VIII + "+Galaxy.recipe(k).map(p=>gear[p][p==="saber"?3:0]+(Galaxy.data.weaponIDs[p]&&p!=="saber"?" VIII":"")).join(" + ");
     return Object.keys(Galaxy.data.weaponIDs).filter(w=>Galaxy.recipe(w).includes(k)).map(w=>gear[w][0]+" → "+gear[w][3]).join(" · ");
@@ -787,6 +788,7 @@ document.addEventListener("pointerdown",()=>{document.body.classList.remove("pad
 document.addEventListener("keydown",phoneLandscape);
 resize();
 function ground(g,W,H,ox,oy,s){
+  if(world===14){TerrainArt.starForgeFloor(g,run,ox,oy,W,H);return}
   g.fillStyle="#"+worlds[world][4];g.fillRect(ox,oy,W,H);
   if(run.survivor&&world!==6){TerrainArt.sectorFloor(g,world,ox,oy,W,H);return}
   if(world===10||world===8){TerrainArt.stationFloor(g,ox,oy,W,H,true);return}
@@ -890,7 +892,9 @@ function draw(){
   frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
   TerrainArt.prepare(run);
   const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
-  g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);TerrainArt.draw(g,run,ox,oy,W,H);
+  g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);
+  for(const f of run.fx)if(f.k==="forceDominion")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  TerrainArt.draw(g,run,ox,oy,W,H);
   const drowner=world===9&&run.enemies.find(e=>e.drowner&&e.hp>0);
   if(drowner&&drowner.y<oy+H){
     const y=Math.max(oy,drowner.y);
@@ -1054,7 +1058,7 @@ function draw(){
       g.save();g.font="bold 11px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#11151c";g.fillStyle=Galaxy.sectorGlows[world];
       const name=Galaxy.minibosses[world][e.mini][0]+(e.chestLeader?" · Chest":"");g.strokeText(name,e.x,e.y-e.r*2.5*Art.enemyArtScale-8);g.fillText(name,e.x,e.y-e.r*2.5*Art.enemyArtScale-8);g.restore();
     }
-    if(e.frozen>run.t){
+    if(e.frozen>run.t&&!(e.stasisUntil>run.t)){
       g.save();g.translate(e.x,e.y);g.scale(e.r*Art.enemyArtScale/12,e.r*Art.enemyArtScale/12);
       Art.poly(g,"#acefff50",[-13,4,-8,-12,0,-17,10,-10,14,3,6,11,-7,12]);
       Art.poly(g,"#daffffaa",[-8,-12,0,-17,-4,-4,-12,3]);
@@ -1081,10 +1085,10 @@ function draw(){
     Art.poly(g,tint,[d.x-4,y-4,d.x+4,y-4,d.x,y+1]);
   }
   for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color,reducedMotion);
-  for(const f of run.fx)if(f.k!=="damage"&&(f.k!=="gripMark"||f.victim===undefined))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  for(const f of run.fx)if(f.k!=="damage"&&f.k!=="forceDominion"&&(f.k!=="gripMark"||f.victim===undefined))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   for(const h of run.hazards){
     if(h.k==="aatShell"){
-      const flight=Math.min(1,Math.max(0,(h.age-.40)/(h.limit-.40)));
+      const flight=Math.min(1,Math.max(0,h.forgeStar?(h.age-1.5)/.5:(h.age-.40)/(h.limit-.40)));
       g.save();g.strokeStyle="#ffac79";g.fillStyle="#ef62422e";g.lineWidth=1.5;g.setLineDash([6,4]);
       g.beginPath();g.arc(h.x,h.y,h.r,0,Math.PI*2);g.fill();g.stroke();g.setLineDash([]);
       if(flight>0){
@@ -1264,8 +1268,8 @@ const practiceModifierRank=id=>Math.min(4,Galaxy.sheet(id).length);
 let practiceModifier="";
 const labTabs=[...$("lab").querySelectorAll("[data-lab-panel]")];
 const practiceGroups={
-  "lab-operatives":{"Jedi":[0,1,2,4,9,15,16],"Rebels":[5,6,14,19],"Dark side":[8,10,12,13],"Hunters & troops":[3,7,11,17,18]},
-  "lab-gear":{"Sabers":["saber","throw","twins","rotors","sundering","staff","handBlades"],"Force":["pulse","choke","fault","lightning","mind"],"Blasters":["bolt","caster","dl44","holdout"],"Launchers":["plasmaDarts","flechettes","darts","rockets","disc"],"Support":["remote","booma","goldWing","redWing"]},
+  "lab-operatives":{"Jedi":[0,1,2,4,9,15,16],"Rebels":[5,6,14,19],"Dark side":[8,10,12,13,20],"Hunters & troops":[3,7,11,17,18]},
+  "lab-gear":{"Sabers":["saber","throw","twins","rotors","sundering","staff","handBlades"],"Force":["pulse","choke","fault","lightning","mind","stasisBeam"],"Blasters":["bolt","caster","dl44","holdout"],"Launchers":["plasmaDarts","flechettes","darts","rockets","disc"],"Support":["remote","booma","goldWing","redWing"]},
   "lab-passives":{"Armament":["lens","emitter","accelerator","stasis","splitter","cell"],"Survival":["plating","core","bacta","boots","magnet","rescue"],"Rewards":["luck","archive","ration","beacon"],"Relics":["vault","silverFocus","goldFocus","wardShard","wrathShard"]},
   "modlabel":{"Power":["","emitter","splitter","cell"],"Handling":["stasis","accelerator","lens"]},
   "lab-pickups":{"Support":["seismic","ywing","superlaser"],"Strikes":["tiebomber","orbital","gunship"]}

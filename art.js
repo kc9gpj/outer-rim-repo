@@ -8,6 +8,19 @@ const Art=(()=>{
     const c=document.createElement("canvas"),size=80;
     c.width=c.height=size;
     const g=c.getContext("2d"),img=g.createImageData(size,size);
+    if(world===14){
+      const hull="#6d6770",shade="#323b4a",edge="#b9a48d";
+      poly(g,shade,[36,8,43,8,48,49,42,69,35,69,30,49]);
+      for(const side of [-1,1]){
+        poly(g,hull,[40,28,40+side*27,12,40+side*24,24,40+side*11,44,40,49]);
+        poly(g,shade,[40,38,40+side*25,27,40+side*23,34,40+side*10,49,40,52]);
+        poly(g,edge,[40+side*11,30,40+side*25,16,40+side*23,21,40+side*12,33]);
+      }
+      poly(g,hull,[36,11,41,5,44,17,43,58,39,73,35,57]);
+      poly(g,edge,[37,14,39,8,39,63,37,56]);
+      g.fillStyle="#e98b5d";g.fillRect(39,24,3,18);g.fillStyle="#ffc683";g.fillRect(40,25,1,15);
+      orbCache.set(key,c);return c;
+    }
     const palettes=[
       ["915338","cb8451","e5a361","ffda94"],["728fb2","95bbcf","c4e3e0","f2f5e4"],
       ["284854","416855","66875b","abc282"],["884b40","b9684a","db8858","eeb67d"],

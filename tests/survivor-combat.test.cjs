@@ -181,7 +181,7 @@ test("Mace's visible slash bounds agree with contact at the tip, flanks and rear
   }
 });
 
-test("both sources of Area enlarge every weapon form except the screen-wide purge",()=>{
+test("Area enlarges damage weapons while purge and Clock Lancet keep native fixed coverage",()=>{
   const G=require("../engine.js");
   function footprint(id,rank,source){
     const r=new Survivor(0,0,()=>.5);
@@ -191,7 +191,7 @@ test("both sources of Area enlarge every weapon form except the screen-wide purg
     r.spawnUnit("BAT1",false,0,{x:20,y:0});
     const blasts=[];r.blast=(key,x,y,radius)=>blasts.push(radius);
     r.attack({id,i:0,count:1});
-    return blasts[0]??r.fields[0]?.r??r.zones[0]?.r??(r.shots.length?r.shots[0].size*r.shots[0].radius:r.fx.find(f=>f.k==="mindWave")?.r);
+    return blasts[0]??r.fields[0]?.r??(r.zones[0]?.rMax??r.zones[0]?.r)??(r.shots.length?r.shots[0].size*r.shots[0].radius:r.fx.find(f=>f.k==="mindWave"||f.k==="stasisRay")?.r);
   }
   for(const id of Object.keys(G.data.weaponIDs)){
     const ranks=G.sheet(id)[0].evoInto&&!["darts","flechettes"].includes(id)?[1,9]:[1];
@@ -200,7 +200,7 @@ test("both sources of Area enlarge every weapon form except the screen-wide purg
       assert.ok(base>0,id);
       for(const source of ["passive","shop"]){
         const boosted=footprint(id,rank,source);
-        assert.ok(id==="mind"?boosted===base:boosted>base,[id,rank,source].join(" "));
+        assert.ok(["mind","stasisBeam"].includes(id)?boosted===base:boosted>base,[id,rank,source].join(" "));
       }
     }
   }
