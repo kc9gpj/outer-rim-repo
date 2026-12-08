@@ -360,7 +360,7 @@ function createSurvivorRules(Galaxy,data){
     }
     draftAction(action,id){
       if(this.mode!=="choice")return;
-      if(action==="skip"&&this.skips)this.inv=Math.max(this.inv,.5);
+      if(action==="skip"&&this.skips){this.inv=Math.max(this.inv,.5);this.xp+=Math.max(0,this.need-this.xp)*.2;}
       if(action==="redraw"){if(this.canRedraw&&this.redrawsLeft){this.redrawsLeft--;this.drawCards(this.cards)}return}
       super.draftAction(action,id);
     }
@@ -438,7 +438,7 @@ function createSurvivorRules(Galaxy,data){
         if(Object.keys(weaponIDs).filter(key=>this.gear[key]&&evolvedWeapon(key,this.gear[key])).length>=6)this.vaultUnlocked=true;
         this.notice=Galaxy.gear[id][3]+" evolved";return id}
       const owned=Object.keys(this.gear).filter(k=>this.canUpgrade(k)&&(elite!=="EXISTING_WEAPON"||weaponIDs[k]));
-      if(!owned.length){this.earnCredits(25);return "credits"}
+      if(!owned.length){this.notice="+"+this.earnCredits(25)+" Galactic Credits";return "credits"}
       const pick=owned[Math.floor(this.random()*owned.length)];this.upgrade(pick);this.notice=Galaxy.gear[pick][0]+" upgraded";return pick;
     }
     updateRegion(){if(this.lightSources){this.crates=this.lightSources;return}super.updateRegion()}
@@ -675,10 +675,13 @@ function createSurvivorRules(Galaxy,data){
       }
       this.rewardChest(e);
     }
+    rollChest(prize){
+      const [five,three,one]=prize.chances,luck=this.stats.luck;
+      return this.random()*100<five*luck?5:this.random()*100<three*luck?3:this.random()*100<one*luck?1:0;
+    }
     rewardChest(e){
       if(e.prize&&(e.remainingLives||1)===1){
-        const [five,three,one]=e.prize.chances,luck=this.stats.luck;
-        const count=this.random()*100<five*luck?5:this.random()*100<three*luck?3:this.random()*100<one*luck?1:0;
+        const count=e.prize.rewards??this.rollChest(e.prize);
         if(count)this.drops.push({...this.openGround({x:e.x,y:e.y},this.playerRadius),v:-1,rewards:count,prizeTypes:e.prize.prizeTypes});
       }
     }
@@ -761,7 +764,7 @@ function createSurvivorRules(Galaxy,data){
       if(row.skills?.includes(3))e.weave=true;
       if(row.skills?.includes(2))e.explosive=true;
       if(row.bulletType)e.firePeriod=(row.fireDelay||2000)/1000;
-      e.harmless=!row.res_Defang&&this.stats.defang>0&&this.random()<this.stats.defang;
+      e.harmless=!boss&&!row.res_Defang&&this.stats.defang>0&&this.random()<this.stats.defang;
       this.setEnemyCollider(e);
       e.remainingLives=row.lives||1;e.freezeRes=row.res_Freeze||0;
       e.contact=row.power;e.gemXP=row.xp||0;e.knockback=row.knockback??1;
@@ -1018,14 +1021,18 @@ function createSurvivorRules(Galaxy,data){
         this.stageMinute=minute;
         this.stageEvents=this.stageEvents.filter(ev=>ev.left>0);
         for(const ev of wave.events||[])this.stageEvents.push({...ev,realAt:this.t-(this.stageTime-minute*60)/(this.fast?2:1)+(ev.delay||0)/1000,left:1+(ev.repeat||0),minute});
-        let carrier;
+        let carrier,rewards=0;
         for(const id of wave.bosses||[]){
           const e=this.spawnUnit(id,true);
           if(!e)continue;
           carrier??=e;
+          if(this.world===11&&wave.treasure&&!rewards)rewards=this.rollChest(wave.treasure);
           if(minute===25&&this.world<=6)e.unlockHyper=true;
         }
-        if(carrier)carrier.prize=wave.treasure;
+        if(carrier&&wave.treasure){
+          if(this.world!==11)carrier.prize=wave.treasure;
+          else if(rewards)carrier.prize={...wave.treasure,rewards};
+        }
         this.spawnAt=0;
       }
       for(const event of this.stageEvents)if(event.left&&(event.realAt===undefined?this.stageTime>=event.at:this.t>=event.realAt)){
@@ -1245,11 +1252,11 @@ function createSurvivorRules(Galaxy,data){
         z.tick=this.t+z.interval;
         if(z.cut){this.blast(z.id,z.x,z.y,z.r,z.damage,"cut",z.angle,z);continue}
         if(z.beam){
-          const a=z.angle+this.t*1.8*this.stats.speed,c=Math.cos(a),s=Math.sin(a);
+          const a=z.angle+this.t*1.8*this.stats.speed,c=Math.cos(a),s=Math.sin(a),push=this.weaponStats(z.id).knockback??1;
           for(const e of targets){
             const dx=e.x+(e.bodyX||0)-this.x,dy=e.y+(e.bodyY||0)-this.y,r=e.bodyR||e.r;
             const along=dx*c+dy*s;
-            if(e.hp>0&&along>=-r&&along<=z.reach+r&&Math.abs(dx*s-dy*c)<r+z.r)this.damage(e,z.damage,a,1,z.id);
+            if(e.hp>0&&along>=-r&&along<=z.reach+r&&Math.abs(dx*s-dy*c)<r+z.r)this.damage(e,z.damage,a,push,z.id);
           }
           this.fx.push({k:"crossfire",x:this.x,y:this.y,a,r:z.reach,life:.17,tint:"#fb7e96"});continue;
         }
@@ -1259,7 +1266,7 @@ function createSurvivorRules(Galaxy,data){
     }
     blast(id,x,y,r,power,shape,a=0,cut=null){
       const evolved=this.gear[id]===9,draining=evolved&&(id==="saber"||id==="sundering");
-      const weapon=draining?this.weaponStats(id):null;
+      const weapon=this.gear[id]&&sheet(id)?this.weaponStats(id):null;
       const whipCut=id==="saber"&&shape==="cut",halfHeight=r*11/147;
       let shock=null;
       for(const e of this.enemies.concat(this.crates)){
@@ -1271,8 +1278,8 @@ function createSurvivorRules(Galaxy,data){
         if(hit){
           if(cut)cut.hit[e.id]=true;
           const wasAlive=e.hp>0;
-          const crit=draining&&!e.crate&&this.random()<weapon.critChance*this.stats.luck;
-          if(crit){
+          const crit=(draining||id==="sundering")&&weapon&&!e.crate&&this.random()<weapon.critChance*this.stats.luck;
+          if(crit&&draining){
             const healAt=id==="saber"?"drainAt":"reckoningHealAt";
             if(this.t>=(this[healAt]||0)){
               this.recover(8);this[healAt]=this.t+(id==="saber"?1:.5);
@@ -1281,7 +1288,7 @@ function createSurvivorRules(Galaxy,data){
               this.reckoningBurstAt=this.t+.5;shock={x:e.x,y:e.y};
             }
           }
-          this.damage(e,crit?power*weapon.critMul:power,Math.atan2(dy,dx),id==="remote"||id==="flame"||id==="pulse"?0:1,id);
+          this.damage(e,crit?power*weapon.critMul:power,Math.atan2(dy,dx),weapon?.knockback??(id==="remote"||id==="flame"||id==="pulse"?0:1),id);
           const row=data.enemies[e.refID];
           if(e.hp>0&&row&&!(row.res_Debuffs>=1)){
             if(id==="pulse"){
