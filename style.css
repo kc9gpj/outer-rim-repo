@@ -1019,3 +1019,5 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
   .pause-loadout .loadslot { min-height:22px; }
   .pause-loadout .powerGlyph { width:20px;height:20px; }
 }
+
+#modal .mode-choice .choices.fallback-rewards { grid-template-columns:minmax(0,1fr); }

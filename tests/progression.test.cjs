@@ -212,7 +212,7 @@ test("each sector has two one-time field upgrades at rescue distance", () => {
     const drops = [...run.drops];
     assert.deepEqual(drops.map(d => d.id), ["boots", "core"]);
     for (const d of drops) {
-      assert.equal(Math.hypot(d.x, d.y), Math.hypot(run.rescue.x, run.rescue.y));
+      assert.equal(Math.hypot(d.x, d.y), run.rescue?Math.hypot(run.rescue.x, run.rescue.y):Math.hypot(drops[0].x,drops[0].y));
       run.x = d.x; run.y = d.y;
       run.step(1 / 60);
       assert.equal(run.gear[d.id], 1);
@@ -559,28 +559,13 @@ test("Saberstaff cashes a front brand from behind and an evolved reversal requir
   assert.equal(run.fx.filter(f=>f.pivot).length,1);
 });
 
-test("Vader replaces the Mustafar guards, telegraphs his grip, and unlocks only on defeat", () => {
-  for(const state of ["hidden","guarded","clear"]){
-    const run=new Run(0,4,()=>.5);
-    run.beginRescue();
-    run.rescue.state=state;run.x=run.rescue.x-150;run.y=run.rescue.y;
-    if(state==="guarded"){run.spawn(1,1);run.enemies[0].guard=true}
-    run.updateRescue();run.updateRescue();
-    assert.equal(run.enemies.filter(e=>e.guard).length,1);
-    const vader=run.enemies.find(e=>e.vader);
-    run.t=2;run.advanceEnemy(vader,-150,0,150,.02);
-    assert.ok(vader.grasp&&vader.strikeAt>run.t);
-    assert.equal(run.hp,run.maxHp);
-    run.y+=65;run.t=vader.strikeAt;run.advanceEnemy(vader,-150,65,164,.02);
-    assert.equal(run.hp,run.maxHp);
-    assert.equal(run.rescue.state,"duel");
-    run.damage(vader,vader.hp);
-    assert.equal(run.rescue.state,"rescued");
-    assert.equal(run.ally.pilot,8);
-    assert.equal(run.mode,"play");
+test("Mustafar no longer creates a Vader duel or rescue site", () => {
+  for(const recruits of [[],[8]]){
+    const run=new Run(0,4);run.beginRescue(recruits);
+    assert.equal(run.rescue,undefined);assert.equal(run.secondRescue,undefined);
+    run.updateRescue({pilot:8,state:"hidden",x:run.x,y:run.y});
+    assert.ok(!run.enemies.some(e=>e.vader));
   }
-  const veteran=new Run(0,4);veteran.beginRescue([8]);
-  assert.equal(veteran.rescue,undefined);
 });
 
 test("Endor hunting parties ambush scouts and both sides can win without player rewards", () => {
@@ -805,12 +790,11 @@ test("a canister landing just before a half second cannot burn twice at ignition
   run.t=.99;run.updateFields(.48);assert.equal(enemy.hp,100-2*field.damage);
 });
 
-test("underleveled duelists take harder telegraphed hits from Vader and Maul",()=>{
-  for(const [world,ready,base] of [[4,10,28],[6,18,35]])for(const fast of [false,true]){
+test("underleveled duelists take harder telegraphed hits from Maul",()=>{
+  for(const [world,ready,base] of [[6,18,35]])for(const fast of [false,true]){
     for(const level of [1,5,ready,ready+5]){
       const run=new Run(0,world,()=>.5);run.fast=fast;run.level=level;run.equip({});
-      if(world===4){run.beginRescue();run.x=run.rescue.x;run.y=run.rescue.y;run.updateRescue()}
-      else{run.t=1801;run.x=1700;run.spawnAt=run.nextElite=Infinity;run.step(.016)}
+      run.t=1801;run.x=1700;run.spawnAt=run.nextElite=Infinity;run.step(.016)
       const boss=run.enemies.find(e=>e.vader||e.rank===2);
       run.x=boss.x+30;run.y=boss.y;run.t=boss.nextAttack+1;
       run.advanceEnemy(boss,30,0,30,.016);

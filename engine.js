@@ -398,26 +398,15 @@ const Galaxy = (() => {
       this.fieldUpgradesPlaced=true;
     }
     beginRescue(recruits=[]){
-      if(this.world>=5)return;
+      if(this.world>=4)return;
       const [col,row]=rescueCells[this.world];
       if(!recruits.includes(4+this.world))this.rescue??={pilot:4+this.world,x:col*cellSize,y:row*cellSize,state:"hidden"};
       if(this.world===3&&!recruits.includes(11))this.secondRescue??={pilot:11,x:-col*cellSize,y:-row*cellSize,state:"hidden"};
     }
     updateRescue(camp=this.rescue){
-      if(!camp||camp.state==="rescued")return;
+      if(!camp||camp.pilot===8||camp.state==="rescued")return;
       const mate=this.wingmate;
       const distance=Math.min(this.downed?Infinity:Math.hypot(this.x-camp.x,this.y-camp.y),mate&&!mate.downed?Math.hypot(mate.x-camp.x,mate.y-camp.y):Infinity);
-      if(camp.pilot===8){
-        if(camp.state!=="duel"&&distance<325){
-          this.enemies=this.enemies.filter(e=>!(e.guard&&(e.guardPilot??8)===8));
-          this.spawn(1,1);const vader=this.enemies.at(-1);
-          const hp=(2850+Math.min(this.stageTime,1200)*2.7)*this.threat;
-          Object.assign(vader,{vader:true,guard:true,guardPilot:8,x:camp.x,y:camp.y,r:19,hp,maxHp:hp,speed:85*this.enemyPace,nextAttack:this.t+1.1});
-          this.resolveTerrain(vader,14);camp.state="duel";this.events.add("vaderBreath");
-          this.notice="Defeat Darth Vader to recruit him";this.messageUntil=this.t+4;
-        }
-        return;
-      }
       if(camp.state==="hidden"&&distance<325){
         camp.state="guarded";this.events.add("quote:trap");
         const roles=[[1,1,1],[0,0,2],[0,2,0],[1,2,1],[1,2,1]];
@@ -489,33 +478,54 @@ const Galaxy = (() => {
       let target,range=315;
       for(const e of this.enemies){
         const d=Math.hypot(e.x-ally.x,e.y-ally.y);
-        if(e.hp>0&&!(ally.pilot===8&&e.gripDamage)&&d<range){range=d;target=e}
+        if(e.hp>0&&!(ally.pilot===8&&e.gripDamage)&&d<range&&(pilots[ally.pilot].weapon!=="fault"||Math.abs(e.x-ally.x)<=54+e.r)){range=d;target=e}
       }
       if(!target){ally.fireAt=this.t+.12;return}
       const angle=Math.atan2(target.y-ally.y,target.x-ally.x),weapon=pilots[ally.pilot].weapon;
       const owner="ally/"+ally.pilot;
-      const damage=43+Math.min(25,this.combatTime/60)*3;
+      const damage=(43+Math.min(25,this.combatTime/60)*3)*1.45;
       if(weapon==="twins"&&range>106+target.r){ally.fireAt=this.t+.12;return}
+      if(weapon==="dl44"||weapon==="fault"||weapon==="sundering"){
+        if(weapon==="sundering"&&range>140+target.r){ally.fireAt=this.t+.12;return}
+        ally.facing=angle;ally.walkLeft=target.x<ally.x;ally.attackUntil=this.t+.32;
+        ally.fireAt=this.t+(weapon==="fault"?1.35:.95);
+        if(weapon==="dl44"){
+          this.fx.push({k:"muzzle",ally:true,ownerPilot:ally.pilot,weapon:"dl44",x:ally.x,y:ally.y-8,a:angle,r:18,life:.14});this.events.add("hanBlaster");
+          for(const offset of [-.025,.025])this.shots.push({k:"dl44",id:"dl44",allyPilot:ally.pilot,scoreOwner:owner,x:ally.x,y:ally.y-8,vx:480*Math.cos(angle+offset),vy:480*Math.sin(angle+offset),speed:480,angle:angle+offset,life:.85,max:.85,size:1.2,hit:new Set(),damage:damage*.55,pierce:1});
+        }else if(weapon==="fault"){
+          this.fx.push({k:"forceColumn",ally:true,ownerPilot:ally.pilot,x:ally.x,y:ally.y,r:54,h:315,life:.32});this.events.add("forcePush");
+          for(const e of this.enemies)if(e.hp>0&&Math.abs(e.x-ally.x)<=54+e.r&&Math.abs(e.y-ally.y)<=315+e.r)this.damage(e,damage,Math.atan2(e.y-ally.y,e.x-ally.x),1,"fault","fault",owner);
+        }else{
+          this.fx.push({k:"sundering",ally:true,ownerPilot:ally.pilot,x:ally.x,y:ally.y,a:angle,r:140,width:.43,life:.32});this.events.add("sundering@"+ally.pilot);
+          const c=Math.cos(angle),s=Math.sin(angle);
+          for(const e of this.enemies){
+            const dx=e.x-ally.x,dy=e.y-ally.y,forward=dx*c+dy*s,lateral=dy*c-dx*s;
+            if(e.hp<=0||forward < -e.r||forward>140+e.r||Math.abs(lateral)>forward*.43+e.r)continue;
+            for(let blade=0;blade<2&&e.hp>0;blade++)this.damage(e,damage*.6,angle,1,"sundering","sundering",owner);
+          }
+        }
+        return;
+      }
       if(weapon==="rockets"){
-        ally.fireAt=this.t+1.9;ally.facing=angle;ally.walkLeft=target.x<ally.x;
+        ally.fireAt=this.t+1.5;ally.facing=angle;ally.walkLeft=target.x<ally.x;
         this.launchRocket(ally,target,51,damage*1.1,0,false);
         return;
       }
       if(weapon==="rotors"){
         if(range>75+target.r){ally.fireAt=this.t+.12;return}
-        ally.fireAt=this.t+1.25;ally.attackUntil=this.t+.56;ally.facing=angle;ally.walkLeft=target.x<ally.x;
+        ally.fireAt=this.t+1;ally.attackUntil=this.t+.56;ally.facing=angle;ally.walkLeft=target.x<ally.x;
         this.startRotors(angle,68,damage*.44,false,ally);
         return;
       }
       if(weapon!=="thermal"&&weapon!=="twins")this.fx.push({k:"allyCast",pilot:ally.pilot,x:ally.x,y:ally.y,a:angle,tx:target.x,ty:target.y,life:.38});
       ally.attackUntil=this.t+.26;ally.facing=angle;ally.walkLeft=target.x<ally.x;
-      ally.fireAt=this.t+(weapon==="thermal"?2:1.25);
+      ally.fireAt=this.t+(weapon==="thermal"?1.6:1);
       if(weapon==="twins"){
         this.crossBlades(ally,angle,106,range,damage*.54,this.enemies,false);return;
       }
       if(weapon!=="thermal")this.events.add(weapon);
       if(weapon==="choke"){
-        this.grip(target,damage,.75,false,owner);ally.fireAt=this.t+1.9;return;
+        this.grip(target,damage,.75,false,owner);ally.fireAt=this.t+1.5;return;
       }
       if(weapon==="arc"||weapon==="siphon"){
         const drain=weapon==="siphon";
@@ -1785,7 +1795,7 @@ const Galaxy = (() => {
     crossBlades(origin,angle,reach,crossing,damage,targets,evolved){
       const cos=Math.cos(angle),sin=Math.sin(angle);
       this.fx.push({k:"twins",ownerPilot:origin.pilot,x:origin.x,y:origin.y,a:angle,r:reach,crossing,evolved,ally:origin!==this,life:.32});
-      this.events.add("saber");
+      this.events.add("fulcrumCut@"+origin.pilot);
       for(const e of targets){
         const dx=e.x-origin.x,dy=e.y-origin.y;
         const forward=dx*cos+dy*sin,depth=evolved?Math.abs(forward):forward;
@@ -1799,7 +1809,7 @@ const Galaxy = (() => {
     }
     startRotors(angle,reach,damage,evolved,owner=this){
       this.fields.push({k:"rotors",ownerPilot:owner.pilot,ally:owner!==this,allyPilot:owner!==this?owner.pilot:undefined,x:owner.x,y:owner.y,a:angle,r:reach,damage,evolved,life:.56,max:.56,ticks:0});
-      this.events.add("rotors");
+      this.events.add("rotorSweep@"+owner.pilot);
     }
     updateRotors(f,targets){
       const owner=f.ally?(f.allyPilot===undefined?this.secondAlly:[this.ally,this.secondAlly].find(a=>a?.pilot===f.allyPilot)):this;

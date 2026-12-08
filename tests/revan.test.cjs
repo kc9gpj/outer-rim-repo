@@ -57,15 +57,13 @@ test('Force Dominion halves current health once per expanding and contracting cy
 });
 
 test('Force Dominion halves custom duel and walker health without legacy damage multipliers',()=>{
-  for(const kind of ['maul','vader','walker']){
-    const r=new Survivor(20,kind==='maul'?6:kind==='vader'?4:1,()=>.5);
+  for(const kind of ['maul','walker']){
+    const r=new Survivor(20,kind==='maul'?6:1,()=>.5);
     r.setViewport(1320,825);r.gear={stasisBeam:9};r.refreshStats();r.enemies=[];
     if(kind==='maul')r.spawn(2,2);
-    else if(kind==='vader'){r.rescue={pilot:8,state:'hidden',x:r.x+150,y:r.y};r.updateRescue(r.rescue)}
     else{r.nextWalker=0;r.walkerPatrol()}
     const e=r.enemies.at(-1),before=e.hp;e.x=r.x+150;e.y=r.y+60;e.action='exposed';
     r.attack({id:'stasisBeam',i:0,count:1});r.t=1;r.advanceWeapons(0);
     assert.equal(e.hp,before*.5,kind);assert.equal(r.kills,0);
-    if(kind==='vader')assert.equal(r.rescue.state,'duel');
   }
 });

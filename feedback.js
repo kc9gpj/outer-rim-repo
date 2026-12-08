@@ -21,6 +21,7 @@ const CombatAudio=(()=>{
   };
   let bus,mapBus,noise,master,context,quiet=false,mapPlayback=false;
   const clipLUFS={
+    "saber-sith-flight":-12.2,"saber-sith-swing1":-13.4,"saber-sith-swing2":-12.5,"saber-sith-swing3":-11.1,"saber-catch":-25.6,
     "atat-step-1":-18.4,"atat-step-2":-18.9,"atat-step-3":-18.9,"atat-destroy":-18.4,"atst-step-1":-19.8,"atst-step-2":-19.1,"atst-step-3":-19.2,"atst-destroy":-18.4,"atat-fire":-18.4,"atst-fire-2":-20.3,"atst-fire-3":-18.4,
     "reflect-1":-20.4, "reflect-2":-16.2, "reflect-3":-16.6, "fc1-volley":-13.0, "air-wing-flyby":-18.3,
     "aat-cannon":-18.4, "air-wing-pass":-33.7, "arc-eaw":-16.6, "arc":-15.4,
@@ -135,6 +136,74 @@ const CombatAudio=(()=>{
     source.connect(gain);gain.connect(output(audio));
     source.onended=()=>{source.disconnect();gain.disconnect()};
     source.start(t);lightningVoice={source,gain,volume,level};
+  }
+  const saberHumNames=["saber-hum-jedi","saber-hum-sith"],saberHumSamples=[],saberHumLoads=[],saberHumVoices=[],saberHumRetryAt=[];
+  function saberMix(actors){
+    const mix=[0,0],weapons=["saber","throw","rotors","twins","handBlades","sundering","staff"];
+    for(const actor of actors){
+      if(!actor||actor.downed)continue;
+      const colors=weapons.filter(id=>actor.gear?.[id]).flatMap(id=>CombatArt.saberColors(actor.pilot,id));
+      if([0,1,2,4,8,9,11,12,13,15,16,19,20].includes(actor.pilot))colors.push(...CombatArt.saberColors(actor.pilot,"saber"));
+      const red=colors.includes("#ff3d48")||colors.includes("#ff566f"),other=colors.some(color=>color!=="#ff3d48"&&color!=="#ff566f");
+      const level=red&&other ? .5 : 1;
+      if(other)mix[0]=Math.max(mix[0],level);
+      if(red)mix[1]=Math.max(mix[1],level);
+    }
+    return mix;
+  }
+  function syncSabers(audio,actors=[],active=false){
+    if(!active)saberEpoch++;
+    const mix=active?saberMix(actors):[0,0];
+    if(audio&&mix.some(Boolean))saberHumNames.forEach((name,i)=>{
+      if(saberHumLoads[i]||audio.currentTime<(saberHumRetryAt[i]||0))return;
+      saberHumLoads[i]=fetch("audio/sfx/"+name+".wav").then(response=>{
+        if(!response.ok)throw Error("Saber hum unavailable");
+        return response.arrayBuffer();
+      }).then(bytes=>audio.decodeAudioData(bytes)).then(buffer=>{saberHumSamples[i]=buffer}).catch(()=>{saberHumLoads[i]=null;saberHumRetryAt[i]=audio.currentTime+5});
+    });
+    for(let i=0;i<2;i++){
+      const current=saberHumVoices[i],level=audio?mix[i]:0;
+      if(!level){
+        if(current){
+          const t=current.gain.context.currentTime;
+          current.gain.gain.cancelAndHoldAtTime?current.gain.gain.cancelAndHoldAtTime(t):current.gain.gain.cancelScheduledValues(t);
+          current.gain.gain.setTargetAtTime(.0001,t,.015);current.source.stop(t+.08);saberHumVoices[i]=null;
+        }
+        continue;
+      }
+      if(current){
+        if(current.level!==level){current.gain.gain.setTargetAtTime(current.volume*level,audio.currentTime,.06);current.level=level}
+        continue;
+      }
+      if(!saberHumSamples[i])continue;
+      const source=audio.createBufferSource(),gain=audio.createGain(),t=audio.currentTime,volume=i?.1:.14;
+      source.buffer=saberHumSamples[i];source.loop=true;
+      gain.gain.setValueAtTime(.0001,t);gain.gain.setTargetAtTime(volume*level,t,.09);
+      source.connect(gain);gain.connect(output(audio));source.onended=()=>{source.disconnect();gain.disconnect()};
+      source.start(t+(i&&mix[0] ? .045 : 0));saberHumVoices[i]={source,gain,volume,level};
+    }
+  }
+  const saberEvents={saber:"saber",throw:"throw",rotors:"rotors",cleave:"saber",saberFlight:"throw",saberCatch:"throw",rotorSweep:"rotors",staff:"staff",staffPivot:"staff",sundering:"sundering",handBladeCast:"handBlades",fulcrumCut:"twins"};
+  let saberEpoch=0;
+  function playSaber(audio,id,pilot){
+    const weapon=saberEvents[id];
+    if(!weapon)return false;
+    const palette=CombatArt.saberColors(pilot,weapon),colors=["sundering","rotorSweep","rotors"].includes(id)?palette:palette.slice(0,1);
+    const red=colors.includes("#ff3d48")||colors.includes("#ff566f"),mixed=red&&colors.some(c=>c!=="#ff3d48"&&c!=="#ff566f");
+    if(!red&&id!=="saberCatch")return false;
+    const key="saber:"+id+":"+pilot,gap=id==="saberCatch"?.45:["saberFlight","rotorSweep","staffPivot"].includes(id)?.38:.32;
+    if(audio.currentTime-(last[key]??-10)<gap)return true;
+    last[key]=audio.currentTime;
+    const flight=["throw","saberFlight","rotors","rotorSweep","staffPivot"].includes(id);
+    const samples=id==="saberCatch"?["saber-catch"]:flight?["saber-sith-flight"]:["saber-sith-swing1","saber-sith-swing2","saber-sith-swing3"];
+    const take=(battleTake[key]=(battleTake[key]??-1)+1)%samples.length,rate=id==="saberCatch"&&red?.84:.97+Math.random()*.04;
+    if(mixed){
+      const normal=flight?"saber-flight":id==="sundering"?"divided-cut":"saber-swing2",epoch=saberEpoch;
+      fire(normal,-31,1);
+      const play=()=>{if(epoch===saberEpoch)fire(samples[take],-31,rate)};
+      if(globalThis.setTimeout)globalThis.setTimeout(play,45);else play();
+    }else fire(samples[take],id==="saberCatch"?-31:-28,rate);
+    return true;
   }
   const last={};
   function voice(audio,kind,from,to,time,volume,cutoff,delay=0){
@@ -255,7 +324,7 @@ const CombatAudio=(()=>{
     }
     if(el.pan)el.pan.pan.value=position?.pan||0;
     if(el.route)el.route.gain.value=el.muted?0:el.level;
-    try{el.pause();el.currentTime=0;el.volume=el.route?1:Math.min(1,el.level);if(name==="kyber-pickup")el.preservesPitch=false;el.playbackRate=rate;el.play().catch(error=>{
+    try{el.pause();el.currentTime=0;el.volume=el.route?1:Math.min(1,el.level);if(name==="kyber-pickup"||name==="saber-catch"||name.startsWith("saber-sith-"))el.preservesPitch=false;el.playbackRate=rate;el.play().catch(error=>{
         if(error.name==="NotSupportedError"||el.error){unavailable.add(name);onFailure?.()}
       })}
     catch{return false}
@@ -318,6 +387,9 @@ const CombatAudio=(()=>{
     try{playEvent(audio,id,run)}finally{mapPlayback=false}
   }
   function playEvent(audio,id,run){
+    const [event,owner]=id.split("@"),saberPilot=owner!==undefined&&Number.isInteger(Number(owner))&&Number(owner)>=0&&Number(owner)<21?Number(owner):run?.pilot;
+    id=event;
+    if(playSaber(audio,id,saberPilot))return;
     if(["elite","meter"].includes(id))return;
     if(id==="navigation"||readyClips[id]){
       for(const name of Object.values(readyClips).flat())for(const el of clips[name]||[])if(!el.paused)el.pause();
@@ -492,11 +564,19 @@ const CombatAudio=(()=>{
     if(id==="blast"||id==="break")voice(audio,"sine",125,33,.31,.17,1200);
     if(id==="evolve"||id==="echo"||id==="revive")voice(audio,"sine",480,980,.28,.053,1900,.12);
   }
-  return {play,output,setQuiet,loadLightning,syncLightning};
+  return {play,output,setQuiet,loadLightning,syncLightning,saberMix,syncSabers};
 })();
 const CombatArt=(()=>{
  const tints={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",throw:"#5dff98",twins:"#b8f4ff",handBlades:"#a65cff",rotors:"#6dff9c",staff:"#ff2e4c",rockets:"#ff8a2a",disc:"#8fdcff",booma:"#b7d94f",darts:"#4fd2ff",flechettes:"#ffbb52",plasmaDarts:"#9c86ff",echo:"#6cc2ff",choke:"#ff1f3d"};
  const saberPalettes={0:["#d99aff"],1:["#80efae"],2:["#bcec81"],4:["#ffffff"],8:["#ff3d48"],9:["#9cff98"],10:["#ff3d48"],11:["#82ff73","#62bdff"],12:["#78bfff","#ff566f"],13:["#ff3d48"],15:["#86ccff"],16:["#79abeb"],19:["#d99aff"],20:["#ff3d48","#ae79ed"]};
+ function saberColors(pilot,id){
+  if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return ["#ff3d48"];
+  if(id==="staff")return ["#ff3d48"];
+  if(id==="sundering")return ["#78bfff","#ff566f"];
+  if(id==="twins")return ["#ffffff"];
+  if(id==="handBlades")return ["#a65cff"];
+  return saberPalettes[pilot]||["#80efae"];
+ }
  function saberTint(id,owner,fallback,index=0){
   if(fallback===undefined)return fallback;
   if((owner.ownerPilot??owner.allyPilot)===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
@@ -552,7 +632,7 @@ const CombatArt=(()=>{
   return false;
  }
  function strafe(g,f,reduce){
-  const phase=Math.max(0,Math.min(1,1-f.life/.22)),red=f.gold?"#ffc23a":"#ff2638",fade=1-phase;
+  const phase=Math.max(0,Math.min(1,1-f.life/.22)),red="#ff2638",fade=1-phase;
   g.save();g.translate(f.x,f.y);
   g.fillStyle=red+"1c";g.strokeStyle=red+"b0";g.lineWidth=1.6;g.setLineDash(reduce?[]:[7,5]);
   g.beginPath();g.arc(0,0,f.r,0,Math.PI*2);g.fill();g.stroke();g.setLineDash([]);
@@ -1234,7 +1314,7 @@ const CombatArt=(()=>{
   }
   function drawEffect(g,f,color,reduce){
     const p=Math.min(1,f.life/.32),age=1-p;g.save();g.translate(f.x,f.y);
-    color=f.k==="saber"?saberTint("saber",f,f.tint||"#c685ff"):f.tint||color;
+    color=f.k==="strafe"?"#ff2638":f.k==="saber"?saberTint("saber",f,f.tint||"#c685ff"):f.tint||color;
     if(f.k==="stasisRay"){
       g.rotate(f.a);g.globalAlpha=Math.min(1,f.life/.5);
       line(g,0,0,f.r,0,"#a2d8ff45",4);
@@ -1708,5 +1788,5 @@ const CombatArt=(()=>{
       g.fillStyle="rgba(207,234,255,"+opacity+")";g.fillRect(0,0,width,height);
     }
   }
-  return {shot,effect,field,drawCraft,grippedEnemy,airborneCanisters,seismicDrop,seismicFlash};
+  return {shot,effect,field,drawCraft,grippedEnemy,airborneCanisters,seismicDrop,seismicFlash,saberColors};
 })();

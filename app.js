@@ -213,7 +213,7 @@ function select(){
     button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
   [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorProgress(i,profile.journal):"";b.title=b.disabled?hint.textContent:worlds[i][0]});
-  if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"")+(world===4?" Follow Vader’s marker for an optional duel.":"");
+  if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
   if(world>=7){
@@ -306,15 +306,16 @@ function syncCampaign(force=false){
 }
 function checkpointMission(){
   if(testing||Coop.guest||!["choice","paused"].includes(run.mode)||!run.missionId)return;
-  if(run.mode==="choice"&&savedMission?.missionId===run.missionId&&savedMission.level===run.level)return;
+  const draft=JSON.stringify([run.cards,run.redrawsLeft,run.levelRerolls,run.redraws,run.banishes,run.skips,[...run.banned]]);
+  if(run.mode==="choice"&&savedMission?.missionId===run.missionId&&savedMission.level===run.level&&savedMission.draft===draft)return;
   if(Campaign.checkpoint(run)){
-    savedMission={missionId:run.missionId,pilot,world,level:run.level,stageTime:run.stageTime,fast:run.fast};
+    savedMission={missionId:run.missionId,pilot,world,level:run.level,stageTime:run.stageTime,fast:run.fast,draft};
     window.dispatchEvent(new Event("missionchange"));
   }
 }
-window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
-document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
+window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
+document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
+function home(){pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);if(run.mode==="paused")checkpointMission();dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
@@ -534,7 +535,7 @@ function dialog(){
   }else if(watched){
     tag="SPECTATING · LEVEL "+watched.level;
     title=pilots[watched.pilot].name+" is choosing an upgrade";
-    const rewards={heal:"Field bacta",stun:"Ion charge",credits:"Galactic Credits",overcharge:"Weapon overcharge"};
+    const rewards={autoHeal:"Auto-pick Field bacta",autoCredits:"Auto-pick Galactic Credits",heal:"Field bacta",stun:"Ion charge",credits:"Galactic Credits",overcharge:"Weapon overcharge"};
     buttons='<div class="choices">'+watched.cards.map(k=>'<div class="choice">'+powerIcon(gear[k]?k:"luck")+'<span class="copy"><b>'+(gear[k]?.[0]||rewards[k]||"Reward")+'</b><small>'+(gear[k]?.[1]||"")+'</small></span></div>').join("")+'</div>';
     body="";
   }else if(mode==="choice"){
@@ -542,12 +543,12 @@ function dialog(){
       choiceReadyAt=performance.now()+350;choiceRun=run;choiceLevel=run.level;
     }
     title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="";
-    if(run.cards.includes("overcharge")){title="Choose a level-up reward";body="Your available upgrades are maxed. Choose a reward."}
+    if(run.cards.includes("overcharge")||run.cards.includes("autoHeal")){title="Choose a level-up reward";body="Your available upgrades are maxed. Choose a reward."}
     if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups and prevent its evolution this run. You still get to pick an upgrade."}
     buttons='<div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
-    buttons+='<div class="choices">'+run.cards.map((k,i)=>{
+    buttons+='<div class="choices'+(run.cards.includes("autoHeal")?" fallback-rewards":"")+'">'+run.cards.map((k,i)=>{
       const data=gear[k],lv=run.gear[k]||0,weapon=Boolean(Galaxy.partners[k]);
-      const support={stun:["Ion charge","Stun nearby enemies for 3 seconds. Sector bosses recover after half a second.","arc"],heal:["Field bacta","Restore 40 health.","bacta"],credits:["Galactic Credits","Earn 25 Galactic Credits before bonuses.","luck"],overcharge:["Weapon overcharge","Gain 20% weapon damage for 20 mission seconds. Refreshes on use.","lens"]}[k];
+      const support={autoHeal:["Auto-pick Field bacta","Restore 30 HP. Will auto-pick Field bacta on future reward-only level-ups this mission.","bacta"],autoCredits:["Auto-pick Galactic Credits","Earn 25 Galactic Credits before bonuses. Will auto-pick Galactic Credits on future reward-only level-ups this mission.","luck"],stun:["Ion charge","Stun nearby enemies for 3 seconds. Sector bosses recover after half a second.","arc"],heal:["Field bacta","Restore 40 health.","bacta"],credits:["Galactic Credits","Earn 25 Galactic Credits before bonuses.","luck"],overcharge:["Weapon overcharge","Gain 20% weapon damage for 20 mission seconds. Refreshes on use.","lens"]}[k];
       let detail=Galaxy.ranks[k]?.[lv-1]||data?.[1]||support?.[1];
       if(k==="luck"&&!run.survivor){
         const next=run.nextMiniboss();
@@ -566,7 +567,7 @@ function dialog(){
       return '<button class="choice" data-card="'+i+'">'+powerIcon(support?.[2]||k)+'<span class="copy"><small>'+rank+'</small><b>'+(union?data[3]:data?.[0]||support?.[0])+'</b><small>'+detail+'</small>'+(data&&!union?'<small class="combo">'+recipe(k)+'</small>':'')+'</span></button>';
     }).join("")+'</div><section class="evolutionlog draft-loadout"><strong>Your loadout</strong>'+loadout()+'</section>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
-    else if((!Coop.guest||run.survivor)&&!run.signatureDraft&&!run.cards.includes("overcharge")){
+    else if((!Coop.guest||run.survivor)&&!run.signatureDraft&&!run.cards.includes("overcharge")&&!run.cards.includes("autoHeal")){
       const redrawInfo=run.survivor?run.redrawsLeft+(run.redrawsLeft===1?" use left":" uses left"):run.redrawCost+" CR";
       buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||(!run.survivor&&run.credits<run.redrawCost)?'disabled':'')+'><b>Re-roll</b><small>'+redrawInfo+'</small></button>';
       if(!Coop.guest)buttons+=
@@ -942,7 +943,7 @@ function draw(){
     const lean=reducedMotion?0:Math.sin(Math.PI*Math.min(1,strike));
     g.save();g.translate(ally.x+Math.cos(ally.facing||0)*lean*5,ally.y);
     g.rotate((ally.walkLeft?-1:1)*lean*.15);
-    Art.operative(g,ally.pilot,0,0,1,!([4,11].includes(ally.pilot)&&strike>0),ally,reducedMotion,run.t);g.restore();
+    Art.operative(g,ally.pilot,0,0,1,!([4,11,12].includes(ally.pilot)&&strike>0),ally,reducedMotion,run.t);g.restore();
   }
   const camps=[run.rescue,run.secondRescue];
   for(const camp of camps)if(camp&&camp.state!=="rescued"){
@@ -953,7 +954,7 @@ function draw(){
     g.fillText(camp.pilot===8?"Challenge Darth Vader":free?"Approach to recruit":"Guards · "+run.enemies.filter(e=>e.guard&&(e.guardPilot??4+world)===camp.pilot&&e.hp>0).length,camp.x,camp.y-78);g.restore();
   }
   if(run.fields.some(f=>f.k==="orbital"))Art.destroyer(g,ox+W*.71,oy+H*.15,2.4);
-  for(const f of run.fields)CombatArt.field(g,f,run.t,reducedMotion,H/2);
+  for(const f of run.fields)if(f.k!=="gunship")CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
   const itemGuides=[],showItems=profile.itemGuides&&hasItemAtlas();
   let nearestChest=null,chestDistance=Infinity;
@@ -1157,7 +1158,7 @@ function draw(){
   g.beginPath();g.ellipse(run.x,run.y,16,6,0,0,Math.PI*2);g.fill();g.stroke();
   g.save();
   if(run.inv>0)g.globalAlpha=.82;
-  const armed=!(pilot===11&&run.fields.some(f=>f.k==="rotors"))&&!(pilot===1&&run.saberAway)&&!run.fx.some(f=>f.k==="saber"||f.k==="sundering"||(f.k==="twins"&&!f.ally)||f.k==="muzzle");
+  const armed=!(pilot===11&&run.fields.some(f=>f.k==="rotors"))&&!(pilot===1&&run.saberAway)&&!run.fx.some(f=>!f.ally&&(f.k==="saber"||f.k==="sundering"||f.k==="twins"||f.k==="muzzle"));
   if(run.hurtGlow>.16){
     const h=hitPortrait.getContext("2d");
     h.save();h.clearRect(0,0,192,192);h.setTransform(2,0,0,2,96,156);
@@ -1193,6 +1194,7 @@ function draw(){
     if(healAge<1)reward("+"+Math.ceil(run.healAmount)+" HP","#aeffba",run.y-61-(reducedMotion?0:healAge*12),(1-healAge)*4);
     g.restore();
   }
+  for(const f of run.fields)if(f.k==="gunship")CombatArt.field(g,f,run.t,reducedMotion,H/2);
   g.setTransform(renderRatio,0,0,renderRatio,0,0);
   const side=run.survivor?Math.max(0,(cw-ch*1.6)/2):0;
   drawSidePanels(g,cw,ch,side);
@@ -1439,6 +1441,7 @@ function updateMissionAudio(){
   const playing=sound&&!document.hidden&&run.mode==="play"&&!showingChest()&&!Coop.blocked();
   const lightningLevel=playing?Math.max(lightningVolume(run.fx),run.wingmate?lightningVolume(run.wingmate.fx):0):0;
   CombatAudio.syncLightning(audio,lightningLevel);
+  CombatAudio.syncSabers(audio,[run,run.wingmate,Coop.guest?run.partner:null,run.ally,run.secondAlly],playing&&!seismicQuiet);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
 let lastDraftAt=-Infinity;

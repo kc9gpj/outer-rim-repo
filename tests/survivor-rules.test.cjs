@@ -98,7 +98,7 @@ test("Maul remains a free-entry duel and the three launch rescue pods award thei
   for(const world of [0,1,2,3,4]){
     const r=new Survivor(0,world,()=>.51);r.beginRescue([]);
     assert.equal(r.rescue?.pilot,[14,undefined,9,undefined,12][world]);
-    if(world===4)assert.equal(r.secondRescue.pilot,8);
+    assert.equal(r.secondRescue,undefined);
     for(const camp of [r.rescue,r.secondRescue].filter(Boolean)){
       r.x=camp.x;r.y=camp.y;r.updateRescue(camp);
       {
@@ -107,7 +107,6 @@ test("Maul remains a free-entry duel and the three launch rescue pods award thei
         r.updateRescue(camp);
       }
       assert.equal(camp.state,"rescued");
-      if(camp.pilot===8){assert.equal(r.secondAlly.pilot,8);assert.equal(r.ally.pilot,12);assert.equal(r.mode,"play")}
     }
   }
 });
@@ -144,7 +143,7 @@ test("Maul releases his double blade after stopping and fast shots hit between f
   const e=r.spawnUnit("BAT1");e.x=s.x+70;e.y=s.y;e.hp=100;
   r.walking=false;r.t+=.02;r.advanceWeapons(.02);assert.ok(s.planted);
   r.t+=.05;r.advanceWeapons(.05);assert.equal(s.planted,false);
-  assert.ok(r.events.has("staffPivot")&&e.hp<100);
+  assert.ok([...r.events].some(event=>event.startsWith("staffPivot@"))&&e.hp<100);
 });
 
 test("contact uses the source sprite width, scale, and collider override independently of artwork",()=>{

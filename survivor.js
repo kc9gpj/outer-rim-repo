@@ -322,49 +322,61 @@ function createSurvivorRules(Galaxy,data){
       if((k==="goldWing"||k==="redWing")&&this.gear[k]===9)return !this.banned.has(k)&&(this.airWingRank||1)<equipment.SILF3.length;
       return !!sheet(k)&&!this.banned.has(k)&&(this.gear[k]||0)<sheet(k).length&&(this.gear[k]||this.slotCount(!!weaponIDs[k])<slotCount)}
     nextRank(k){return this.gear[k]===9&&["redWing","goldWing"].includes(k)?(this.airWingRank||1)+1:(this.gear[k]||0)+1}
-    roll(){this.drawCards([])}
+    roll(reset=true){if(reset)this.levelRerolls=0;this.drawCards([])}
     drawCards(previous){
       const eligible=Object.keys({...weaponIDs,...passiveIDs}).filter(k=>this.canUpgrade(k));
-      const pool=eligible.filter(k=>!previous.includes(k));
-      this.cards=[];
+      const reroll=previous.length>0,pool=eligible.filter(k=>!previous.includes(k));
       const owned=Object.keys(this.gear).sort((a,b)=>Number(!!weaponIDs[b])-Number(!!weaponIDs[a]));
-      const existingChance=(this.level%2 ? .3 : .6)+1-1/this.stats.luck;
-      for(let i=0;i<2;i++){
+      const synergy=new Set(owned.flatMap(id=>{
+        const row=sheet(id)?.[0],form=weaponIDs[id]&&this.gear[id]===9?equipment[row?.evoInto]?.[0]:row;
+        return form?.evoSynergy||[];
+      }));
+      const luck=this.stats.luck,existingChance=luck>0?(this.level%2?.3:.6)+1-1/luck:0;
+      const rarity=id=>sheet(id)[0].rarity??1;
+      const weight=id=>rarity(id)*Math.trunc((sheet(id)[0].dropRateAffectedByLuck?luck:1)*(synergy.has(weaponIDs[id]||passiveIDs[id])?(reroll?Math.min(5,2+(this.levelRerolls||0)):2):1));
+      this.cards=[];
+      for(let i=0;i<(reroll?1:2);i++){
         if(this.random()>existingChance)continue;
         const candidates=[...owned];
         while(candidates.length){
           const index=this.random()>.5?0:Math.floor(this.random()*candidates.length);
           const [id]=candidates.splice(index,1);
-          if(!pool.includes(id)||this.nextRank(id)*2.5>this.level)continue;
+          if(!eligible.includes(id)||this.nextRank(id)*2.5>this.level)continue;
           if(!this.cards.includes(id))this.cards.push(id);
           break;
         }
       }
-      const count=this.random()>1/this.stats.luck?4:3;
-      const rarity=id=>sheet(id)[0].rarity??1;
-      const total=pool.reduce((n,id)=>n+rarity(id),0);
-      const early=this.level<=3&&this.slotCount(true)<slotCount&&pool.some(id=>weaponIDs[id]);
-      while(this.cards.length<Math.min(pool.length,count)){
+      const count=this.random()>1/(luck||-1)?4:3;
+      const pick=(items,value)=>{
+        const total=items.reduce((n,id)=>n+value(id),0);
+        if(total<=0)return;
+        let roll=this.random()*total;
+        return items.find(id=>(roll-=value(id))<0)??items.at(-1);
+      };
+      const weaponWeight=id=>rarity(id)*Math.trunc(sheet(id)[0].dropRateAffectedByLuck?luck:1);
+      const early=!reroll&&this.level<=3&&this.slotCount(true)<slotCount&&pool.some(id=>weaponIDs[id]&&weaponWeight(id)>0);
+      const total=pool.reduce((n,id)=>n+weight(id),0);
+      while(this.cards.length<count){
         const remaining=pool.filter(id=>!this.cards.includes(id));
-        const duplicateWeight=this.cards.reduce((n,id)=>n+(weaponIDs[id]?rarity(id):0),0);
-        const weight=id=>rarity(id)*(early?duplicateWeight+(weaponIDs[id]?total:0):1);
-        let pick=this.random()*remaining.reduce((n,id)=>n+weight(id),0);
-        this.cards.push(remaining.find(id=>(pick-=weight(id))<0)??remaining.at(-1));
-      }
-      const repeats=previous.filter(id=>eligible.includes(id));
-      while(this.cards.length<count&&repeats.length){
-        const index=Math.floor(this.random()*repeats.length);
-        this.cards.push(repeats.splice(index,1)[0]);
+        const duplicateWeight=this.cards.reduce((n,id)=>n+(weaponIDs[id]?weaponWeight(id):0),0);
+        const id=pick(remaining,id=>early?(weaponIDs[id]?weaponWeight(id)*total:0)+duplicateWeight*weight(id):weight(id));
+        if(!id)break;
+        this.cards.push(id);
       }
       this.cards.reverse();
-      this.canRedraw=!!this.redrawsLeft&&eligible.length>this.cards.length;
-      if(!this.cards.length)this.cards=["heal","credits"];
+      this.canRedraw=!!this.redrawsLeft&&eligible.some(id=>!this.cards.includes(id));
+      if(!this.cards.length){
+        if(["heal","credits"].includes(this.autoLevelReward)){
+          this.upgrade(this.autoLevelReward);this.inv=Math.max(this.inv,.5);this.mode="play";return;
+        }
+        this.cards=["heal","credits","autoHeal","autoCredits"];
+      }
       this.mode="choice";
     }
     draftAction(action,id){
       if(this.mode!=="choice")return;
       if(action==="skip"&&this.skips){this.inv=Math.max(this.inv,.5);this.xp+=Math.max(0,this.need-this.xp)*.2;}
-      if(action==="redraw"){if(this.canRedraw&&this.redrawsLeft){this.redrawsLeft--;this.drawCards(this.cards)}return}
+      if(action==="redraw"){if(this.canRedraw&&this.redrawsLeft){this.redrawsLeft--;this.levelRerolls=(this.levelRerolls||0)+1;this.drawCards(this.cards)}return}
       super.draftAction(action,id);
     }
     upgrade(k){
@@ -375,7 +387,9 @@ function createSurvivorRules(Galaxy,data){
     }
     choose(i){
       if(this.mode!=="choice"||!this.cards[i])return;
-      this.upgrade(this.cards[i]);this.cards=[];this.mode="play";this.inv=Math.max(this.inv,.5);this.checkLevel();
+      const chosen=this.cards[i],automatic={autoHeal:"heal",autoCredits:"credits"}[chosen];
+      if(automatic)this.autoLevelReward=automatic;
+      this.upgrade(automatic||chosen);this.cards=[];this.mode="play";this.inv=Math.max(this.inv,.5);this.checkLevel();
     }
     collectXP(value){
       const gain=value*this.stats.growth*(this.stage.mods.XPBonus+(this.fast?.25:0));
@@ -388,10 +402,12 @@ function createSurvivorRules(Galaxy,data){
     }
     collectBacta(){const before=this.hp;this.recover(30);if(this.hp<=before)return false;this.inv=Math.max(this.inv,.3);this.healAmount=this.hp-before;this.lastHeal=this.t;this.events.add("bacta");return true}
     checkLevel(){
-      if(this.training&&!this.previewXP||this.mode!=="play"||this.xp<this.need)return;
-      this.xp-=this.need;this.levelGoal=this.need;this.level++;const lv=this.level;
-      const total=n=>Math.min(8,5+1.5*Math.floor(n/20))*n*n;
-      this.need=total(lv)-total(lv-1);this.refreshStats();this.levelAt=this.t;this.events.add("level");if(!this.downed)this.roll();
+      while(!(this.training&&!this.previewXP)&&this.mode==="play"&&this.xp>=this.need){
+        this.xp-=this.need;this.levelGoal=this.need;this.level++;const lv=this.level;
+        const total=n=>Math.min(8,5+1.5*Math.floor(n/20))*n*n;
+        this.need=total(lv)-total(lv-1);this.refreshStats();this.levelAt=this.t;this.events.add("level");if(!this.downed)this.roll();
+        if(this.downed)break;
+      }
     }
     earnCredits(base){
       const credits=Math.round(base*this.stats.greed*this.stage.mods.GoldMultiplier*100)/100;
@@ -446,7 +462,6 @@ function createSurvivorRules(Galaxy,data){
     }
     updateRegion(){if(this.lightSources){this.crates=this.lightSources;return}super.updateRegion()}
     beginRescue(recruits=[]){
-      if(this.world===4&&!recruits.includes(8))this.secondRescue??={pilot:8,...this.openGround({x:-2600,y:4200},30),state:"hidden"};
       if(this.rescue)return;
       const pod={0:[14,5300,-3900],2:[9,-4300,3700],4:[12,2100,-4700]}[this.world];
       if(pod&&!recruits.includes(pod[0]))this.rescue={pilot:pod[0],x:pod[1],y:pod[2],state:"hidden"};
@@ -1200,7 +1215,7 @@ function createSurvivorRules(Galaxy,data){
         if(s.planted){
           if(this.walking){s.stopTime=0;s.angle=this.facing}
           else if((s.stopTime=(s.stopTime||0)+dt)>=.04+(s.index||0)*.05){
-            this.events.add("staffPivot");s.planted=false;
+            this.events.add("staffPivot@"+this.pilot);s.planted=false;
             const multiplier=Math.min(5,this.stats.speed);
             const flight=multiplier===0?s.life:.15/Math.abs(multiplier);
             const speed=10*worldUnits*s.size*multiplier;
@@ -1220,6 +1235,7 @@ function createSurvivorRules(Galaxy,data){
             if(factor<=0&&!s.reversed){s.reversed=true;s.hit.clear()}
           }
           s.x+=s.vx*dt;s.y+=s.vy*dt;
+          if(s.id==="throw"&&s.reversed&&!s.catchCue&&Math.hypot(s.x-this.x,s.y-this.y)<24){s.catchCue=true;this.events.add("saberCatch@"+this.pilot)}
           let bounced=false;
           const bounces=["caster","disc","booma"].includes(s.id);
           if(bounces||s.id==="bolt"||s.id==="handBlades"||s.id==="twins"||s.id==="rockets"&&!s.evolved){
@@ -1483,7 +1499,7 @@ function createSurvivorRules(Galaxy,data){
         this.events.add("crossfireVolley");return;
       }
       const sound={darts:"holdoutShot",flechettes:"hanBlaster",plasmaDarts:"crossfireVolley",dl44:"hanBlaster",holdout:"holdoutShot",disc:"discThrow",booma:"dioxisLaunch",saber:"saber",staff:"staff",sundering:"sundering",throw:"saberFlight",pulse:"pulse",choke:evolved?"crimsonCyclone":"voltaicOrbit",fault:"forcePush",rotors:"rotorSweep",lightning:"arc",bolt:"bolt",handBlades:"handBladeCast",twins:"fulcrumCut",caster:"caster",rockets:"rocketLaunch",remote:"grenadeToss"}[id];
-      if(!i)this.events.add(sound);
+      if(!i)this.events.add(["saber","saberFlight","rotorSweep","staff","sundering","handBladeCast","fulcrumCut"].includes(sound)?sound+"@"+this.pilot:sound);
       if(id==="staff"){
         if(!this.walking)return;
         this.shots.push({id,reference:true,k:"throw",radius:.08*worldUnits,index:i,x:this.x-Math.cos(this.facing)*18,y:this.y-Math.sin(this.facing)*18,vx:0,vy:0,angle:this.facing,planted:true,life:(w.duration||1000)*Math.min(5,this.stats.duration)/1000,max:(w.duration||1000)*Math.min(5,this.stats.duration)/1000,size:area,damage:power,pierce:999,hit:new Set(),push:1,rehit:w.hitBoxDelay/1000,refresh:this.t+w.hitBoxDelay/1000,evolved});
