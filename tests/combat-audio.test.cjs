@@ -3,6 +3,40 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
 const {Survivor}=require("../engine.js");
 
+test("a nearby Jawa calls Utinni only after a successful roll and the Felucian rancor roars on approach",()=>{
+  const heard=[];
+  class Audio{
+    constructor(src){this.src=src;this.paused=true}
+    pause(){}
+    play(){heard.push(this.src);return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  const tatooine=new Survivor(0,0,()=>.5);
+  const jawa=tatooine.spawnUnit("ZOMBIE",false,0,{x:120,y:0});
+  assert.equal(jawa.species,"Jawa");
+  const draws=[.9,.1];
+  tatooine.random=()=>draws.shift();
+  for(const t of [24,25,26,35,36,109]){
+    tatooine.t=t;tatooine.advanceEnemy(jawa,-120,0,120,0);
+    for(const id of tatooine.events)api.play({currentTime:t},id,tatooine);
+    tatooine.events.clear();
+  }
+  assert.equal(draws.length,0);
+  assert.deepEqual(heard,["audio/sfx/jawa-utinni.mp3"]);
+  const felucia=new Survivor(0,7,()=>.5);
+  const rancor=felucia.spawnUnit("MOLISANO_ANFORA",true,0,{x:300,y:0});
+  const sith=felucia.spawnUnit("MOLISANO_VECCHIO",true,0,{x:300,y:20});
+  assert.deepEqual([rancor.form,rancor.species,sith.form,sith.species],[2,"jungle rancor",5,"Ancient Sith"]);
+  felucia.advanceEnemy(rancor,-400,0,400,0);
+  assert.ok(!felucia.events.has("enemy-rancor"));
+  for(const t of [3,8]){
+    felucia.t=t;felucia.advanceEnemy(rancor,-300,0,300,0);
+    for(const id of felucia.events)api.play({currentTime:t},id,felucia);
+    felucia.events.clear();
+  }
+  assert.deepEqual(heard,["audio/sfx/jawa-utinni.mp3","audio/sfx/jka-rancor-roar.mp3"]);
+});
+
 test("Sidious uses the cleaned laugh and retains his second take",()=>{
   const heard=[],math=Object.create(Math);
   class Audio{

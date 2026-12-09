@@ -459,7 +459,7 @@ const Campaign=(()=>{
       if(r.survivor){
         for(const e of [...r.enemies,...(r.returningEnemies||[]).map(entry=>entry.enemy)]){
           r.setEnemyCollider(e);
-          if(r.world===2&&e.form===3&&e.firePeriod)r.setEnemyForm(e,e.form);
+          if(e.reaper||e.refID&&Number.isInteger(e.form)&&!e.mara&&e.species!=="Ancient Sith sentinel")r.setEnemyForm(e,e.form);
         }
       }
       r.banned=new Set(banned);r.shots=shots.map(s=>({...s,hit:new Set(s.hit),pierce:(!s.reference&&s.k==="throw"&&s.allyPilot===undefined)||s.pierce===-1?Infinity:s.pierce}));

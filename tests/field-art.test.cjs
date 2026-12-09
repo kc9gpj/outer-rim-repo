@@ -15,6 +15,7 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
       if(file.endsWith(".webp")){
         assert.equal(data.toString("ascii",12,16),"VP8L");
         this.naturalWidth=1+(data.readUInt32LE(21)&16383);
+        this.naturalHeight=1+((data.readUInt32LE(21)>>>14)&16383);
       }
     }
   }
@@ -95,6 +96,13 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
   preferenceChanged({matches:true});
   assert.ok(raiderSheets().includes("media/field-sprites/sector-0.webp"));
   preferenceChanged({matches:false});
+  for(const world of [0,2,7,14]){
+    draws.length=0;
+    context.Art.enemy(g,world,{...tusken,rank:1,reaper:true,phase:0},1);
+    const [image,,y]=draws.find(([image])=>image.file);
+    assert.equal(image.file,"media/field-sprites/enemy-motion.webp");
+    assert.equal(y,4*128);
+  }
   for(const [world] of context.Galaxy.worlds.entries()){
     for(const [boss,variant,slot] of [[false,1,1],[true,undefined,world<7?15:6]]){
       if(boss&&world===1)continue;

@@ -25,10 +25,10 @@ const Galaxy = (() => {
   const worlds = [
     ["Tatooine","Dune Sea","Sandcrawler","f9b373","574031",["womp rat","Tusken raider","scavenger droid"]],
     ["Hoth","Echo Base","AT-ST Walker","a8dafa","334951",["snowtrooper","wampa cub","Imperial probe droid"]],
-    ["Endor","Sanctuary Moon","Scout Commander","a5d88e","344738",["scout trooper","Imperial seeker droid","speeder scout"]],
+    ["Endor","Sanctuary Moon","Scout Commander","a5d88e","344738",["scout trooper","ID9 seeker droid","scout trooper on speeder"]],
     ["Geonosis","Stalgasin Hive","Acklay Matriarch","ef966d","533e35",["Geonosian drone","B1 droid","droideka"]],
-    ["Mustafar","Lava Fields","Sith Inquisitor","ff796a","4e323b",["lava flea","dark acolyte","sentry droid"]],
-    ["Death Star","Reactor Galleries","Galak Fyyar","9fc8df","101820",["stormtrooper","Emperor’s Royal Guard","heavy repeater trooper"]],
+    ["Mustafar","Lava Fields","Sith Inquisitor","ff796a","4e323b",["lava trooper","dark acolyte","sentry droid"]],
+    ["Death Star","Reactor Galleries","Galak Fyyar","9fc8df","101820",["stormtrooper","Emperor’s Royal Guard","heavy weapons stormtrooper"]],
     ["Naboo","Theed Palace","Darth Maul","c1d79a","506746",["Gungan warrior","B1 battle droid","droideka"]]
   ];
   worlds.push(["Felucia","Spore Gardens","Ancient Felucian","ace978","404734",["spore pod","fungal stalk","jungle rancor"]],
@@ -36,7 +36,7 @@ const Galaxy = (() => {
     ["Dathomir","Burial Grounds","Nightbrother Elder","e6827a","4c3037",["burial guardian","nightbrother","undead Nightsister"]],
     ["Kamino","Tipoca Platforms","Kaminoan Sentinel","88d4dc","344555",["clone trooper","security droid","aqua droid"]],
     ["Petranaki Arena","Geonosian Gauntlet","Arena Champion","eca16a","593d31",["picador","Geonosian guard","arena beast"]],
-    ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","seeker droid","temple sentinel"]],
+    ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","ID9 seeker droid","temple sentinel"]],
     ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]],
     ["Star Forge","Sith Foundry Catwalk","Sith Overseer","e6a474","161b24",["Sith trooper","Sith elite","security drone"]]);
   const strideLength=id=>({20:1162/11,0:105,6:1494/13,7:980/11,8:1162/11,12:98,14:1120/11,15:102,16:1120/11}[id]??(id===2?48:70));

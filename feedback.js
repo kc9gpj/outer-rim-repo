@@ -37,6 +37,7 @@ const CombatAudio=(()=>{
     "enemy-beast-2":-19.4, "enemy-beast-3":-19.5, "enemy-droid-1":-19.4, "enemy-droid-2":-19.4,
     "enemy-droid-3":-19.4, "enemy-droid-4":-20.4, "enemy-galak-1":-18.7, "enemy-raider-1":-19.4,
     "enemy-jawa-1":-13.5, "enemy-jawa-2":-12.7, "enemy-raider-2":-19.4, "enemy-seeker-1":-21.4, "enemy-trooper-1":-19.4, "enemy-trooper-2":-19.4,
+    "jawa-utinni":-4.4, "jka-rancor-roar":-9.1,
     "enemy-trooper-3":-19.4, "enemy-trooper-4":-20.5, "enemy-wampa-1":-19.4, "enemy-wampa-2":-19.4,
     "enemy-wampa-3":-19.5, "enemy-wampa-4":-20.4, "enemy-womprat-1":-20.2, "enemy-womprat-2":-22.0,
     "enemybolt-eaw":-16.9, "evolve-eaw":-16.9, "evolve":-15.7, "fambaa-shield":-14.7,
@@ -371,6 +372,8 @@ const CombatAudio=(()=>{
     battleBlaster:[["battle-blaster","enemybolt-eaw"],-29,.50],
     staff:[["saber-swing5","saber-swing2"],-27,.33],
     "enemy-gungan":[["gungan-call1","gungan-call3","gungan-call6"],-32,3],
+    "enemy-jawa-utinni":[["jawa-utinni"],-23,75],
+    "enemy-rancor":[["jka-rancor-roar"],-24,4],
     forceStasis:[["force-stasis"],-24,.8],forceDominion:[["force-dominion"],-33,2],
     forcePush:[["jka-force-push"],-25,.48],voltaicOrbit:[["arc-eaw"],-28,.65],crimsonCyclone:[["lightning-impact"],-25,.75],
     grenadeToss:[["jka-grenade-toss"],-29,.35],grenadeBurst:[["jka-grenade-burst"],-25,.58],
@@ -423,7 +426,7 @@ const CombatAudio=(()=>{
       if(walkerStep&&audio.currentTime<(last.walkerStepUntil??0))return;
       const gunganVoice=run?.world===6&&(id==="gunganCall"||id==="enemy-gungan");
       if(gunganVoice&&audio.currentTime<(last.gunganVoiceUntil??0))return;
-      if(audio.currentTime-(last[id]??-10)>=delay){
+      if(last[id]===undefined||audio.currentTime-last[id]>=delay){
         if(walkerStep)last.walkerStepUntil=audio.currentTime+delay;
         if(walkerImpact)last.walkerStepUntil=Math.max(last.walkerStepUntil||0,audio.currentTime+(id.endsWith("Destroy")?1.2:.65));
         if(gunganVoice)last.gunganVoiceUntil=audio.currentTime+45+Math.random()*30;

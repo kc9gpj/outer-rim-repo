@@ -35,24 +35,24 @@ function createSurvivorRules(Galaxy,data){
     rotors:"Throw heavy spinning sabers in high arcs.",sundering:"Rapid forward saber strikes grow stronger in motion.",staff:"Leave spinning saberstaffs while moving. Stop to send them in your last direction."
   };
   const species=[
-    ["pit droid","Tusken raider","scavenger droid","Jawa","dune tracker","sand creature"],
-    ["snowtrooper recruit","snowtrooper","probe droid","wampa","blizzard scout","Imperial walker"],
-    ["scout trooper","seeker droid","speeder scout","boar-wolf","forest patrol","AT-ST"],
+    ["pit droid","Tusken raider","scavenger droid","Jawa","dune tracker","bantha"],
+    ["snowtrooper","snowtrooper commander","probe droid","wampa","snow scout trooper","AT-AT"],
+    ["scout trooper","ID9 seeker droid","scout trooper on speeder","boar-wolf","scout trooper captain","AT-ST"],
     ["Geonosian drone","B1 battle droid","droideka","Geonosian warrior","hive sentry","acklay"],
-    ["lava flea","dark acolyte","sentry droid","Mustafarian guard","mining droid","lava behemoth"],
-    ["stormtrooper","Royal Guard","repeater trooper","mouse droid","naval sentry","dark trooper"],
+    ["lava trooper","dark acolyte","sentry droid","Mustafarian guard","mining droid","lava behemoth"],
+    ["stormtrooper","Emperor’s Royal Guard","heavy weapons stormtrooper","mouse droid","stormtrooper officer","dark trooper"],
     ["Gungan warrior","B1 battle droid","droideka","veermok","OOM commander","AAT"]
   ];
   const enemyVoice=[
     ["droid","raider","droid","droid","raider","sand"],
-    ["droid","trooper","seeker","wampa","trooper","droid"],
+    ["trooper","trooper","seeker","wampa","trooper","droid"],
     ["trooper","seeker","trooper","beast","trooper","droid"],
     ["beast","droid","droid","beast","droid","beast"],
-    ["beast","acolyte","droid","acolyte","droid","beast"],
+    ["trooper","acolyte","droid","acolyte","droid","beast"],
     ["trooper","acolyte","trooper","seeker","trooper","droid"],
     ["gungan","droid","droid","beast","droid","droid"]
   ];
-  const speciesVoice={Jawa:"jawa","snowtrooper recruit":"trooper","clone trooper":"trooper"};
+  const speciesVoice={Jawa:"jawa","clone trooper":"trooper","ID9 seeker droid":"seeker","jungle rancor":"rancor"};
   const stageItems={
     TOWER: [
       ["DURATION", 0.0, 18618.2, 1.0],
@@ -661,7 +661,7 @@ function createSurvivorRules(Galaxy,data){
         if(pilot===3&&!this.enemies.some(other=>(other.prize||other.refID&&other.rank===1)&&other.hp>0))this.events.add("areaSecure");
         if(weapon==="remote"||weapon==="rockets")this.events.add("quote:wilhelm");
       }
-      if(e.species!=="clone trooper"&&/trooper$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
+      if(e.species!=="clone trooper"&&/trooper(?: commander| captain| officer| on speeder)?$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
       if(e.mara){this.maraDefeated=true;this.notice="Mara Jade can now be recruited";this.messageUntil=this.t+6;this.events.add("level")}
       if(e.refID==="BUER")this.buerKills=(this.buerKills||0)+1;
       if(e.unlockHyper)this.hyperEarned=true;
@@ -763,8 +763,11 @@ function createSurvivorRules(Galaxy,data){
       if(collider){e.bodyX=collider.offsetX*pixel;e.bodyY=-collider.offsetY*pixel}
     }
     setEnemyForm(e,form){
-      if(this.world===7&&e.refID==="MOON_FISHMAN"){
-        e.form=7;e.species="Felucian scout";e.voice="beast";return;
+      if(e.reaper){e.species="Imperial Inquisitor";e.voice="acolyte";return}
+      if(this.world===7){
+        if(e.refID==="MOON_FISHMAN"){e.form=7;e.species="Felucian scout";e.voice="beast";return}
+        if(e.rank&&e.refID==="MOLISANO_ANFORA")form=2;
+        if(form===5){e.form=5;e.species="Ancient Sith";e.voice="acolyte";return}
       }
       if(this.world===2&&form===3&&data.enemies[e.refID]?.bulletType)form=0;
       if(this.world===14){
@@ -810,6 +813,16 @@ function createSurvivorRules(Galaxy,data){
     advanceEnemy(e,dx,dy,d,dt){
       if(!e.refID)return super.advanceEnemy(e,dx,dy,d,dt);
       if(e.departAt&&this.t>=e.departAt){e.hp=0;return}
+      if(!e.harmless&&!(e.frozen>this.t)){
+        if(e.voice==="jawa"&&d<220&&this.t>=(this.nextJawaCall??25)){
+          const call=this.random()<.25;
+          this.nextJawaCall=this.t+(call?75:10);
+          if(call)this.events.add("enemy-jawa-utinni");
+        }
+        if(e.voice==="rancor"&&!e.roared&&d<330){
+          e.roared=true;this.events.add("enemy-rancor");
+        }
+      }
       if(e.drowner){
         const focus=this.downed&&this.wingmate?this.wingmate:this;
         const halfWidth=this.halfW||this.spawnHalfH*1.6;
@@ -1056,9 +1069,9 @@ function createSurvivorRules(Galaxy,data){
         if(this.world===10&&this.eclipseSpawned&&!this.reaperTime&&this.enemies.some(e=>e.eclipse&&e.hp>0))return;
         const minute=Math.floor(this.stageTime/60);
         if(this.stageMinute!==minute){
-          if(!this.reaperTime){this.enemies=this.enemies.filter(e=>!e.refID||e.testamentKeeper);this.reaperTime=true;this.notice="Sector cleared · Imperial pursuit inbound";this.messageUntil=this.t+5}
+          if(!this.reaperTime){this.enemies=this.enemies.filter(e=>!e.refID||e.testamentKeeper);this.reaperTime=true;this.notice="Sector cleared · Imperial Inquisitors inbound";this.messageUntil=this.t+5}
           this.stageMinute=minute;const pursuer=this.spawnUnit("BOSS_XLDEATH",true);
-          if(pursuer){pursuer.reaper=true;pursuer.knockback=0;pursuer.gemXP=0}
+          if(pursuer){pursuer.reaper=true;pursuer.knockback=0;pursuer.gemXP=0;this.setEnemyForm(pursuer,pursuer.form)}
         }
         return;
       }

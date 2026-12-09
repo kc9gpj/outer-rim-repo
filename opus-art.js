@@ -527,7 +527,10 @@ if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=sa
 const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6,12:7,15:8};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=saber-hands1";
-if(enemyMotion)enemyMotion.src="media/field-sprites/enemy-motion.webp";
+if(enemyMotion){
+  enemyMotion.onload=()=>{bodyFrames.clear();troopSheets.clear()};
+  enemyMotion.src="media/field-sprites/enemy-motion.webp?v=enemy-roster1";
+}
 const motionRows={2:0,6:1,7:2,8:3,9:4,10:5,11:6,18:7,19:8};
 const lastPose=new WeakMap();
 function accentPose(id,actor,time,identity){
@@ -822,7 +825,7 @@ function useSector(w){
   if(typeof Image!=="function")return;
   sectorSheet=new Image();
   sectorSheet.onload=()=>{if(cachedSector===w){bodyFrames.clear();troopSheets.clear()}};
-  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v="+(w===7?"sith1":"motion2");
+  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v="+([0,2,4,7,12].includes(w)?"enemy-roster1":"motion2");
 }
 function sectorSprite(w,role,boss,mini,variant){
   if(boss)return w<7?15:6;
@@ -948,6 +951,9 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   ctx.setTransform(2,0,0,2,80,80);ctx.lineJoin="round";
   if(variant==="vader"||variant==="mara"){
     operative(ctx,variant==="vader"?8:19,0,8,variant==="vader"?.9:.73,true);
+  }else if(variant==="inquisitor"){
+    if(enemyMotion?.naturalHeight>=640)drawCell("enemy-motion",enemyMotion,8,softHitFlash?0:Math.floor(frame/2),4);
+    else darkDuelist(ctx,frame*TAU/poses,true);
   }else if(accent>=0){
     drawCell("enemy-motion",enemyMotion,8,row>=0?Math.floor(frame/2):Math.floor(frame/4),accent);
   }else if(row>=0&&vehicleAtlas?.naturalWidth){
@@ -987,7 +993,7 @@ if(e.mara||e.vader){
   g.restore();return;
 }
 const r=e.rank||0,sc=enemyScale(e),ac=e.hit?"#fff8d9":e.mini!==undefined?Galaxy.sectorGlows[w]:"#"+Galaxy.worlds[w][3],f=e.facingLeft?-1:1,role=(((e.role|0)%3)+3)%3;
-const variant=e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":!r&&e.specialist?"patrol":null);
+const variant=e.reaper?"inquisitor":e.walker??e.form??(e.aat?"aat":e.fambaa?"fambaa":e.ewok?"ewok":e.boar?"boar":!r&&e.specialist?"patrol":null);
 const row=vehicleRow(w,role,r===2,e.mini,variant);
 const vehicleTime=e.frozen>time?Math.round((e.frozenAt??0)*100)/100:time;
 const p=row>=0&&Number.isFinite(vehicleTime)?Math.round(e.phase||0)+vehicleTime*(row===2?5:row<2?10:7):(e.phase||0)+(Number.isFinite(vehicleTime)?vehicleTime*6:e.x*.035);

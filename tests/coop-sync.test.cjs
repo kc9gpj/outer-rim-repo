@@ -4,12 +4,15 @@ const {encoder,decoder}=require("../coop-sync.js");
 
 test("guest reconstructs motion, removals, enemy tells and effect expiry over ordered frames",()=>{
   const encode=encoder(),decode=decoder();
-  const boss={id:3,x:0,y:0,hp:300,maxHp:1000,rank:2,action:"charge",aim:.5,frozen:2,stasisUntil:2};
+  const boss={id:3,x:0,y:0,hp:300,maxHp:1000,rank:2,action:"charge",aim:.5,frozen:2,stasisUntil:2,reaper:true,species:"Imperial Inquisitor"};
   const spark={k:"spark",heavy:true,life:.4,x:3,y:4};
   const state={t:0,enemies:[boss],fx:[spark]};
   const frame=()=>decode(JSON.parse(JSON.stringify(encode(state))));
-  assert.equal(frame().enemies[0].hp,300);
-  assert.equal(frame().enemies[0].stasisUntil,2);
+  const guestBoss=frame().enemies[0];
+  assert.equal(guestBoss.hp,300);
+  assert.equal(guestBoss.stasisUntil,2);
+  assert.equal(guestBoss.reaper,true);
+  assert.equal(guestBoss.species,"Imperial Inquisitor");
   state.t=.1;boss.x=10;spark.life=.3;frame();
   state.t=.2;boss.x=20;spark.life=.2;delete boss.action;
   const diff=encode(state);

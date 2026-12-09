@@ -1,6 +1,6 @@
 const CoopSync=(()=>{
-  const visualKeys="role form rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen frozenAt gripUntil brandUntil hit hitAngle hp maxHp specialist mara drowner species eclipse testamentKeeper archiveKeeper stasisUntil".split(" ");
-  const commonKeys=visualKeys.filter(k=>!["facingLeft","hit","hitAngle","species","eclipse","testamentKeeper","archiveKeeper"].includes(k));
+  const visualKeys="role form rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen frozenAt gripUntil brandUntil hit hitAngle hp maxHp specialist mara drowner species eclipse testamentKeeper archiveKeeper stasisUntil reaper".split(" ");
+  const commonKeys=visualKeys.filter(k=>!["facingLeft","hit","hitAngle","species","eclipse","testamentKeeper","archiveKeeper","reaper"].includes(k));
   const bossOnlyKeys=visualKeys.filter(k=>!commonKeys.includes(k));
   const rounded=(k,v)=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100)/100:v;
   function encoder(){

@@ -59,25 +59,166 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 ## Enemies
 
-| Sector clip | Enemies |
-| --- | --- |
-| **Tatooine**<br>![Tatooine enemies](media/guide/enemies-0.gif) | pit droid, Jawa, sand creature, scavenger droid, dune tracker, Tusken raider |
-| **Hoth**<br>![Hoth enemies](media/guide/enemies-1.gif) | snowtrooper recruit, Imperial walker, probe droid, blizzard scout, snowtrooper, wampa |
-| **Endor**<br>![Endor enemies](media/guide/enemies-2.gif) | scout trooper, AT-ST, boar-wolf, speeder scout, seeker droid, forest patrol |
-| **Geonosis**<br>![Geonosis enemies](media/guide/enemies-3.gif) | Geonosian drone, acklay, Geonosian warrior, B1 battle droid, droideka, hive sentry |
-| **Mustafar**<br>![Mustafar enemies](media/guide/enemies-4.gif) | lava flea, lava behemoth, Mustafarian guard, sentry droid, mining droid, dark acolyte, Imperial Testament keeper |
-| **Death Star**<br>![Death Star enemies](media/guide/enemies-5.gif) | stormtrooper, dark trooper, repeater trooper, naval sentry, Royal Guard, mouse droid |
-| **Naboo**<br>![Naboo enemies](media/guide/enemies-6.gif) | Gungan warrior, veermok, AAT, droideka, OOM commander, B1 battle droid, Darth Maul |
-| **Felucia**<br>![Felucia enemies](media/guide/enemies-7.gif) | spore pod, jungle rancor, fungal stalk, Felucian scout, Ancient Sith |
-| **Ord Mantell**<br>![Ord Mantell enemies](media/guide/enemies-8.gif) | salvage droid, scrap walker, mercenary |
-| **Dathomir**<br>![Dathomir enemies](media/guide/enemies-9.gif) | burial guardian, undead Nightsister, nightbrother, ossuary guardian |
-| **Kamino**<br>![Kamino enemies](media/guide/enemies-10.gif) | clone trooper, aqua droid, security droid, eclipse sentinel |
-| **Petranaki Arena**<br>![Petranaki Arena enemies](media/guide/enemies-11.gif) | picador, arena beast, Geonosian guard |
-| **Ilum**<br>![Ilum enemies](media/guide/enemies-12.gif) | crystal moth, temple sentinel, seeker droid |
-| **Mortis**<br>![Mortis enemies](media/guide/enemies-13.gif) | The Son |
-| **Star Forge**<br>![Star Forge enemies](media/guide/enemies-14.gif) | Sith troopers, red Sith elites, war droids, Dark Jedi, security drones |
+Meet the enemy roster by sector. Wave bosses and special encounters can reuse the same in-game sprite.
 
-The four Kyber Signet pickups each have a Sith sentinel. [Wave tables](survivor-data.js) · [Encounter rules](survivor.js)
+### Tatooine
+
+[Watch the Tatooine enemy clip](media/guide/enemies-0.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Pit droid | <img src="media/guide/enemies/0-0.webp" width="64" height="56" alt="Pit droid sprite"> | Tusken raider | <img src="media/guide/enemies/0-1.webp" width="64" height="56" alt="Tusken raider sprite"> |
+| Scavenger droid | <img src="media/guide/enemies/0-2.webp" width="64" height="56" alt="Scavenger droid sprite"> | Jawa | <img src="media/guide/enemies/0-3.webp" width="64" height="56" alt="Jawa sprite"> |
+| Dune tracker | <img src="media/guide/enemies/0-4.webp" width="64" height="56" alt="Dune tracker sprite"> | Bantha | <img src="media/guide/enemies/0-5.webp" width="64" height="56" alt="Bantha sprite"> |
+
+### Hoth
+
+[Watch the Hoth enemy clip](media/guide/enemies-1.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Snowtrooper | <img src="media/guide/enemies/1-0.webp" width="64" height="56" alt="Snowtrooper sprite"> | Snowtrooper commander | <img src="media/guide/enemies/1-1.webp" width="64" height="56" alt="Snowtrooper commander sprite"> |
+| Probe droid | <img src="media/guide/enemies/1-2.webp" width="64" height="56" alt="Probe droid sprite"> | Wampa | <img src="media/guide/enemies/1-3.webp" width="64" height="56" alt="Wampa sprite"> |
+| Snow Scout Trooper | <img src="media/guide/enemies/1-4.webp" width="64" height="56" alt="Snow Scout Trooper sprite"> | AT-AT | <img src="media/guide/enemies/1-v2.webp" width="64" height="56" alt="AT-AT sprite"> |
+
+### Endor
+
+[Watch the Endor enemy clip](media/guide/enemies-2.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Scout trooper | <img src="media/guide/enemies/2-0.webp" width="64" height="56" alt="Scout trooper sprite"> | ID9 seeker droid | <img src="media/guide/enemies/2-1.webp" width="64" height="56" alt="ID9 seeker droid sprite"> |
+| Scout trooper on speeder | <img src="media/guide/enemies/2-v0.webp" width="64" height="56" alt="Scout trooper on speeder sprite"> | Boar-wolf | <img src="media/guide/enemies/2-3.webp" width="64" height="56" alt="Boar-wolf sprite"> |
+| Scout trooper captain | <img src="media/guide/enemies/2-4.webp" width="64" height="56" alt="Scout trooper captain sprite"> | AT-ST | <img src="media/guide/enemies/2-v3.webp" width="64" height="56" alt="AT-ST sprite"> |
+
+### Geonosis
+
+[Watch the Geonosis enemy clip](media/guide/enemies-3.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Geonosian drone | <img src="media/guide/enemies/3-0.webp" width="64" height="56" alt="Geonosian drone sprite"> | B1 battle droid | <img src="media/guide/enemies/3-1.webp" width="64" height="56" alt="B1 battle droid sprite"> |
+| Droideka | <img src="media/guide/enemies/3-2.webp" width="64" height="56" alt="Droideka sprite"> | Geonosian warrior | <img src="media/guide/enemies/3-3.webp" width="64" height="56" alt="Geonosian warrior sprite"> |
+| Hive sentry | <img src="media/guide/enemies/3-4.webp" width="64" height="56" alt="Hive sentry sprite"> | Acklay | <img src="media/guide/enemies/3-5.webp" width="64" height="56" alt="Acklay sprite"> |
+
+### Mustafar
+
+[Watch the Mustafar enemy clip](media/guide/enemies-4.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Lava trooper | <img src="media/guide/enemies/4-0.webp" width="64" height="56" alt="Lava trooper sprite"> | Dark acolyte | <img src="media/guide/enemies/4-1.webp" width="64" height="56" alt="Dark acolyte sprite"> |
+| Sentry droid | <img src="media/guide/enemies/4-2.webp" width="64" height="56" alt="Sentry droid sprite"> | Mustafarian guard | <img src="media/guide/enemies/4-3.webp" width="64" height="56" alt="Mustafarian guard sprite"> |
+| Mining droid | <img src="media/guide/enemies/4-4.webp" width="64" height="56" alt="Mining droid sprite"> | Lava behemoth | <img src="media/guide/enemies/4-5.webp" width="64" height="56" alt="Lava behemoth sprite"> |
+| Testament Keeper | <img src="media/guide/enemies/4-5.webp" width="64" height="56" alt="Testament Keeper sprite"> |  |  |
+
+### Death Star
+
+[Watch the Death Star enemy clip](media/guide/enemies-5.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Stormtrooper | <img src="media/guide/enemies/5-0.webp" width="64" height="56" alt="Stormtrooper sprite"> | Emperor’s Royal Guard | <img src="media/guide/enemies/5-1.webp" width="64" height="56" alt="Emperor’s Royal Guard sprite"> |
+| Heavy Weapons Stormtrooper | <img src="media/guide/enemies/5-2.webp" width="64" height="56" alt="Heavy Weapons Stormtrooper sprite"> | Mouse droid | <img src="media/guide/enemies/5-3.webp" width="64" height="56" alt="Mouse droid sprite"> |
+| Stormtrooper officer | <img src="media/guide/enemies/5-4.webp" width="64" height="56" alt="Stormtrooper officer sprite"> | Dark trooper | <img src="media/guide/enemies/5-5.webp" width="64" height="56" alt="Dark trooper sprite"> |
+| Mara Jade | <img src="media/guide/enemies/5-o19.webp" width="64" height="56" alt="Mara Jade sprite"> |  |  |
+
+### Naboo
+
+[Watch the Naboo enemy clip](media/guide/enemies-6.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Gungan warrior | <img src="media/guide/enemies/6-0.webp" width="64" height="56" alt="Gungan warrior sprite"> | B1 battle droid | <img src="media/guide/enemies/6-1.webp" width="64" height="56" alt="B1 battle droid sprite"> |
+| Droideka | <img src="media/guide/enemies/6-2.webp" width="64" height="56" alt="Droideka sprite"> | Veermok | <img src="media/guide/enemies/6-3.webp" width="64" height="56" alt="Veermok sprite"> |
+| OOM commander | <img src="media/guide/enemies/6-4.webp" width="64" height="56" alt="OOM commander sprite"> | AAT | <img src="media/guide/enemies/6-5.webp" width="64" height="56" alt="AAT sprite"> |
+| Darth Maul | <img src="media/guide/enemies/6-15.webp" width="64" height="56" alt="Darth Maul sprite"> |  |  |
+
+### Felucia
+
+[Watch the Felucia enemy clip](media/guide/enemies-7.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Spore pod | <img src="media/guide/enemies/7-3.webp" width="64" height="56" alt="Spore pod sprite"> | Fungal stalk | <img src="media/guide/enemies/7-1.webp" width="64" height="56" alt="Fungal stalk sprite"> |
+| Jungle rancor | <img src="media/guide/enemies/7-2.webp" width="64" height="56" alt="Jungle rancor sprite"> | Felucian scout | <img src="media/guide/enemies/7-7.webp" width="64" height="56" alt="Felucian scout sprite"> |
+| Ancient Sith | <img src="media/guide/enemies/7-5.webp" width="64" height="56" alt="Ancient Sith sprite"> |  |  |
+
+### Ord Mantell
+
+[Watch the Ord Mantell enemy clip](media/guide/enemies-8.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Salvage droid | <img src="media/guide/enemies/8-0.webp" width="64" height="56" alt="Salvage droid sprite"> | Mercenary | <img src="media/guide/enemies/8-1.webp" width="64" height="56" alt="Mercenary sprite"> |
+| Scrap walker | <img src="media/guide/enemies/8-v5.webp" width="64" height="56" alt="Scrap walker sprite"> | Heavy scrap walker | <img src="media/guide/enemies/8-v6.webp" width="64" height="56" alt="Heavy scrap walker sprite"> |
+
+### Dathomir
+
+[Watch the Dathomir enemy clip](media/guide/enemies-9.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Burial guardian | <img src="media/guide/enemies/9-0.webp" width="64" height="56" alt="Burial guardian sprite"> | Nightbrother | <img src="media/guide/enemies/9-1.webp" width="64" height="56" alt="Nightbrother sprite"> |
+| Undead Nightsister | <img src="media/guide/enemies/9-2.webp" width="64" height="56" alt="Undead Nightsister sprite"> | Archive Keeper (ossuary guardian) | <img src="media/guide/enemies/9-5.webp" width="64" height="56" alt="Archive Keeper (ossuary guardian) sprite"> |
+| Drowner | <img src="media/guide/enemies/9-5.webp" width="64" height="56" alt="Drowner sprite"> |  |  |
+
+### Kamino
+
+[Watch the Kamino enemy clip](media/guide/enemies-10.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Clone trooper | <img src="media/guide/enemies/10-0.webp" width="64" height="56" alt="Clone trooper sprite"> | Security droid | <img src="media/guide/enemies/10-1.webp" width="64" height="56" alt="Security droid sprite"> |
+| Aqua droid | <img src="media/guide/enemies/10-2.webp" width="64" height="56" alt="Aqua droid sprite"> | Eclipse Sentinel | <img src="media/guide/enemies/10-5.webp" width="64" height="56" alt="Eclipse Sentinel sprite"> |
+
+### Petranaki Arena
+
+[Watch the Petranaki Arena enemy clip](media/guide/enemies-11.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Picador | <img src="media/guide/enemies/11-0.webp" width="64" height="56" alt="Picador sprite"> | Geonosian guard | <img src="media/guide/enemies/11-4.webp" width="64" height="56" alt="Geonosian guard sprite"> |
+| Arena beast | <img src="media/guide/enemies/11-2.webp" width="64" height="56" alt="Arena beast sprite"> | Heavy arena beast | <img src="media/guide/enemies/11-5.webp" width="64" height="56" alt="Heavy arena beast sprite"> |
+
+### Ilum
+
+[Watch the Ilum enemy clip](media/guide/enemies-12.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Crystal moth | <img src="media/guide/enemies/12-0.webp" width="64" height="56" alt="Crystal moth sprite"> | ID9 seeker droid | <img src="media/guide/enemies/12-1.webp" width="64" height="56" alt="ID9 seeker droid sprite"> |
+| Temple sentinel | <img src="media/guide/enemies/12-2.webp" width="64" height="56" alt="Temple sentinel sprite"> |  |  |
+
+### Mortis
+
+[Watch the Mortis enemy clip](media/guide/enemies-13.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| The Son | <img src="media/guide/enemies/13-6.webp" width="64" height="56" alt="The Son sprite"> |  |  |
+
+### Star Forge
+
+[Watch the Star Forge enemy clip](media/guide/enemies-14.gif)
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Sith trooper | <img src="media/guide/enemies/14-0.webp" width="64" height="56" alt="Sith trooper sprite"> | Sith elite | <img src="media/guide/enemies/14-1.webp" width="64" height="56" alt="Sith elite sprite"> |
+| Security drone | <img src="media/guide/enemies/14-2.webp" width="64" height="56" alt="Security drone sprite"> | Sith commando | <img src="media/guide/enemies/14-3.webp" width="64" height="56" alt="Sith commando sprite"> |
+| Sith war droid | <img src="media/guide/enemies/14-4.webp" width="64" height="56" alt="Sith war droid sprite"> | Dark Jedi | <img src="media/guide/enemies/14-5.webp" width="64" height="56" alt="Dark Jedi sprite"> |
+
+### Across multiple sectors
+
+The four Kyber Signet pickups each have an Ancient Sith sentinel. Imperial Inquisitors hunt surviving operatives after the time limit on eligible sectors. Ancient Sith sentinels take on the appearance of the local sector’s enemies.
+
+| Enemy | Sprite | Enemy | Sprite |
+| --- | :---: | --- | :---: |
+| Ancient Sith sentinel | <img src="media/guide/enemies/7-5.webp" width="64" height="56" alt="Ancient Sith sentinel sprite"> | Imperial Inquisitor | <img src="media/guide/enemies/15-m4.webp" width="64" height="56" alt="Imperial Inquisitor sprite"> |
+
+The occasional Jawa shout is [“Utinni!”](audio/sfx/jawa-utinni.mp3) ([clip source](https://www.myinstants.com/en/instant/jawa-utinni-7636/)). The [rancor roar](audio/sfx/jka-rancor-roar.mp3) is from *Star Wars Jedi Knight: Jedi Academy*. The [ID9 seeker droid](https://www.starwars.com/databank/id9-seeker-droid) appearance follows the Star Wars Databank.
+
+See the [wave tables](survivor-data.js) and [encounter rules](survivor.js) for individual wave variants.
 
 ## Co-op
 

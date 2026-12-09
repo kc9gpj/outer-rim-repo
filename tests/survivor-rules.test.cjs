@@ -78,7 +78,7 @@ test("stage tables drive every minute, preserve the Naboo duel, and send pursuit
     }
     r.t=1800/(fast?2:1);r.director();
     if(w===6)assert.equal(r.reaperTime,undefined);
-    else {assert.ok(r.enemies.some(e=>e.reaper));r.hp=0;r.checkSurvival();assert.equal(r.mode,"won")}
+    else {assert.equal(r.enemies.find(e=>e.reaper)?.species,"Imperial Inquisitor");r.hp=0;r.checkSurvival();assert.equal(r.mode,"won")}
   }
 });
 
