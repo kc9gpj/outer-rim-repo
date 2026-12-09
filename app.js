@@ -74,6 +74,12 @@ function shop(){
   $("refund").disabled=!refund;
   $("refund").textContent=refund?"Refund all upgrades · +"+refund.toLocaleString()+" CR":"Refund all upgrades";
 }
+function menuKey(e){
+  const key=e.key.toLowerCase();
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.("input,textarea,select,[contenteditable]"))return key;
+  if(run?.mode==="play"&&["unlocks","lobby","shop"].every(id=>$(id).hidden))return key;
+  return {w:"arrowup",a:"arrowleft",s:"arrowdown",d:"arrowright"}[key]||key;
+}
 function screenKey(e,k,scope,back){
   if(k==="escape"){e.preventDefault();back();return}
   if(e.target.tagName==="SELECT")return;
@@ -744,11 +750,11 @@ $("modal").addEventListener("keydown",e=>{
     (e.shiftKey?items.at(-1):items[0])?.focus();
   }
 });
-window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!$("unlocks").hidden){screenKey(e,k,"unlocks",()=>$("unlocks-back").click());return}if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
+window.addEventListener("keydown",e=>{const k=menuKey(e);if(!$("unlocks").hidden){screenKey(e,k,"unlocks",()=>$("unlocks-back").click());return}if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
 }if(draftKey(e,k))return;
-if(run.mode==="paused"&&k.startsWith("arrow")){screenKey(e,k,"modal",pause);return}
+if(["paused","won","lost"].includes(run.mode)&&k.startsWith("arrow")){screenKey(e,k,"modal",pause);return}
 if(run.mode==="play"&&e.target.closest?.("button,select")&&(k===" "||k==="enter"||e.target.tagName==="SELECT"&&["arrowdown","arrowup","arrowleft","arrowright","escape"].includes(k)))return;
 if(testing&&run.mode==="play"&&["[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
