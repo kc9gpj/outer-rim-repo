@@ -18,7 +18,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | **Force Lightning → Emperor’s Wrath**<br>![Force Lightning → Emperor’s Wrath](media/guide/lightning.gif) | **Saber Rotors → Four-Armed Onslaught**<br>![Saber Rotors → Four-Armed Onslaught](media/guide/rotors.gif) |
 | **Divided Blades → Reckoning**<br>![Divided Blades → Reckoning](media/guide/sundering.gif) | **Saberstaff → Duel of the Fates**<br>![Saberstaff → Duel of the Fates](media/guide/staff.gif) |
 | **DL-44 Blaster → Crossfire**<br>![DL-44 Blaster → Crossfire](media/guide/dl44.gif) | **Hold-out Blaster → Crossfire**<br>![Hold-out Blaster → Crossfire](media/guide/holdout.gif) |
-| **Jedi Mind Trick → Force Harmony**<br>![Jedi Mind Trick → Force Harmony](media/guide/mind.gif) | **FC-1 Flechette Launcher → Shrapnel Barrage**<br>![FC-1 Flechette Launcher → Shrapnel Barrage](media/guide/disc.gif) |
+| **Force Surge → Force Harmony**<br>![Force Surge → Force Harmony](media/guide/mind.gif) | **FC-1 Flechette Launcher → Shrapnel Barrage**<br>![FC-1 Flechette Launcher → Shrapnel Barrage](media/guide/disc.gif) |
 | **Dioxis Canister → Dioxis Ambush**<br>![Dioxis Canister → Dioxis Ambush](media/guide/dioxis.gif) | **Gold Squadron Beacon → Rebel Air Wing**<br>![Gold Squadron Beacon → Rebel Air Wing](media/guide/goldWing.gif) |
 | **Red Squadron Beacon → Rebel Air Wing**<br>![Red Squadron Beacon → Rebel Air Wing](media/guide/redWing.gif) | **Kamino Saberdarts → Flechette Salvo → Plasma Salvo**<br>![Kamino Saberdarts → Flechette Salvo → Plasma Salvo](media/guide/darts.gif) |
 | **Emperor’s Hand**<br>![Emperor’s Hand](media/guide/handBlades.gif) | **Force Stasis → Force Dominion**<br>![Force Stasis → Force Dominion](media/guide/stasisBeam.gif) |
@@ -44,7 +44,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | <img src="media/guide/operatives/anakin-skywalker.webp" width="48" height="48" alt=""> Anakin Skywalker | Zi'Assunta | Divided Blades | Vento Sacro | 100 | Shatterpoint |
 | <img src="media/guide/operatives/darth-maul.webp" width="48" height="48" alt=""> Darth Maul | Concetta | Saberstaff | Shadow Pinion | 100 | Repulsor boots |
 | <img src="media/guide/operatives/han-solo.webp" width="48" height="48" alt=""> Han Solo | Pugnala | DL-44 and Hold-out Blaster | Phiera Der Tuphello and Eight the Sparrow | 100 | Both blasters VIII and Rescue beacon |
-| <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Christine | Jedi Mind Trick | Pentagram | 50 | Jedi archives |
+| <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Christine | Force Surge | Pentagram | 50 | Jedi archives |
 | <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Mortaccio | FC-1 Flechette Launcher | Bone | 100 | Beskar weave |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Gyorunton | Kamino Saberdarts | Bracelet | 300 | Flechette Salvo → Plasma Salvo, six ranks per form |
 | <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Cavallo | Dioxis Canister | Cherry Bomb | 100 | Stasis chamber → Dioxis Ambush |
@@ -68,7 +68,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 | **Mustafar**<br>![Mustafar enemies](media/guide/enemies-4.gif) | lava flea, lava behemoth, Mustafarian guard, sentry droid, mining droid, dark acolyte, Imperial Testament keeper |
 | **Death Star**<br>![Death Star enemies](media/guide/enemies-5.gif) | stormtrooper, dark trooper, repeater trooper, naval sentry, Royal Guard, mouse droid |
 | **Naboo**<br>![Naboo enemies](media/guide/enemies-6.gif) | Gungan warrior, veermok, AAT, droideka, OOM commander, B1 battle droid, Darth Maul |
-| **Felucia**<br>![Felucia enemies](media/guide/enemies-7.gif) | spore pod, jungle rancor, fungal stalk |
+| **Felucia**<br>![Felucia enemies](media/guide/enemies-7.gif) | spore pod, jungle rancor, fungal stalk, Felucian scout, Ancient Sith |
 | **Ord Mantell**<br>![Ord Mantell enemies](media/guide/enemies-8.gif) | salvage droid, scrap walker, mercenary |
 | **Dathomir**<br>![Dathomir enemies](media/guide/enemies-9.gif) | burial guardian, undead Nightsister, nightbrother, ossuary guardian |
 | **Kamino**<br>![Kamino enemies](media/guide/enemies-10.gif) | clone trooper, aqua droid, security droid, eclipse sentinel |
@@ -101,7 +101,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/yoda.webp" width="48" height="48" alt=""> Yoda | Force Pulse VII |
 | <img src="media/guide/operatives/boba-fett.webp" width="48" height="48" alt=""> Boba Fett | Wrist Rockets IV |
 | <img src="media/guide/operatives/darth-sidious.webp" width="48" height="48" alt=""> Darth Sidious | Force Lightning IV |
-| <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Mind Trick VII |
+| <img src="media/guide/operatives/obi-wan-kenobi.webp" width="48" height="48" alt=""> Obi-Wan Kenobi | Force Surge VII |
 | <img src="media/guide/operatives/han-solo.webp" width="48" height="48" alt=""> Han Solo | Open the rescue pod on Tatooine |
 | <img src="media/guide/operatives/kit-fisto.webp" width="48" height="48" alt=""> Kit Fisto | Open the rescue pod on Endor |
 | <img src="media/guide/operatives/anakin-skywalker.webp" width="48" height="48" alt=""> Anakin Skywalker | Open the rescue pod on Mustafar |
@@ -136,7 +136,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | Find a seismic charge (gunship on Geonosis), tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
 | Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
 | Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 horned sentries | Force Lightning / Kyle’s FC-1 / Bossk’s Dioxis Canister |
-| Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Mind Trick |
+| Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Force Surge |
 | Reach operative level 5 / 10 | Repulsor Boots / Jedi Archives |
 | Hold six different weapons | Energy Cell |
 | Reach rank IV with Incendiary Grenade / Vader’s orbit | Wide-aperture Emitter / Galven Accelerator |

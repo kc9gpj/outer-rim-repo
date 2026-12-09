@@ -822,7 +822,7 @@ function useSector(w){
   if(typeof Image!=="function")return;
   sectorSheet=new Image();
   sectorSheet.onload=()=>{if(cachedSector===w){bodyFrames.clear();troopSheets.clear()}};
-  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v=motion2";
+  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v="+(w===7?"sith1":"motion2");
 }
 function sectorSprite(w,role,boss,mini,variant){
   if(boss)return w<7?15:6;

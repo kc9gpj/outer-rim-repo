@@ -295,7 +295,7 @@ const CombatAudio=(()=>{
     {clip:"hurt-kit"}, {clip:"hurt-sidious"},
     {clips:["enemy-droid-1","enemy-droid-2","enemy-droid-3"],rate:.86},
     {clip:"hurt-anakin"}, {clip:"hurt-maul"}, {clip:"hurt-han"},
-    {clip:"hurt-obi"}, {clip:["kyle-pain25","kyle-pain50","kyle-pain75"]}, {clip:"bossk-hurt"}, {clips:["boba-pain25","boba-pain50","boba-pain75"],rate:1}, {clip:"mara-hurt"}, {clip:"hurt-maul",rate:.96}
+    {clip:"jka-impact",level:-35}, {clip:["kyle-pain25","kyle-pain50","kyle-pain75"]}, {clip:"bossk-hurt"}, {clips:["boba-pain25","boba-pain50","boba-pain75"],rate:1}, {clip:"mara-hurt"}, {clip:"hurt-maul",rate:.96}
   ];
   const enemyTakes={jawa:2,galak:1,seeker:1,womprat:2,beast:3,raider:2,droid:4,trooper:4,wampa:4,acolyte:4},lastEnemyTake={};
   const variants={saber:["saber-eaw","saber-swing2","saber-swing5"],bolt:["bolt-eaw","bolt-jka"],caster:["caster-eaw","caster-jka"]},lastVariant={};
@@ -340,14 +340,14 @@ const CombatAudio=(()=>{
     const pool=bossQuotes.filter(name=>name!==lastBossQuote);
     return pool[Math.floor(Math.random()*pool.length)];
   }
-  const characterClips={nabooPodracing:"quote-podracing",chewieRoar:"chewie-victory",grievousCough:"grievous-cough",anakinReckoning:"quote-fun",yodaYell:"yoda-pulse",areaSecure:"tk421-post",leiaRescue:"leia-rescue"};
+  const characterClips={nabooPodracing:"quote-podracing",chewieRoar:"chewie-victory",grievousCough:"grievous-cough",anakinReckoning:"quote-fun",yodaYell:"yoda-pulse",areaSecure:"tk421-post",leiaRescue:"leia-rescue",obiHarmony:"quote-ground"};
   const operativeReady=[
     "menu-mace","menu-luke","menu-yoda","menu-trooper","fulcrum-cut",
     "leia-rescue","chewie-victory","menu-boba","menu-vader","jka-force-push",
     "menu-sidious","grievous-cough","quote-fun","menu-maul","han-ready",
-    "obi-ready",["kyle-ready1","kyle-ready2"],"bossk-ready","menu-jango","mara-ignite","saber-orbit"
+    "quote-hello",["kyle-ready1","kyle-ready2"],"bossk-ready","menu-jango","mara-ignite","saber-orbit"
   ];
-  const readyClips={hanReady:"han-ready",obiReady:"obi-ready",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",bosskReady:"bossk-ready",...Object.fromEntries(operativeReady.map((clip,id)=>["operativeReady"+id,clip]))};
+  const readyClips={hanReady:"han-ready",obiReady:"quote-hello",kyleReady:["kyle-ready1","kyle-ready2"],maraReady:"mara-ignite",bosskReady:"bossk-ready",...Object.fromEntries(operativeReady.map((clip,id)=>["operativeReady"+id,clip]))};
   const battleSounds={
     atatStep:[["atat-step-1","atat-step-2","atat-step-3"],-33,1.4],
     atstStep:[["atst-step-1","atst-step-2","atst-step-3"],-34,1.05],
@@ -487,12 +487,13 @@ const CombatAudio=(()=>{
     last[id]=now;
     const pilot=id.startsWith("hurt:")?Number(id.slice(5)):run?.pilot??0;
     if(id.startsWith("hurt:"))id="hurt";
-    const personalHurt=hurtClips[pilot]?.clip;
+    const voice=hurtClips[pilot];
+    const personalHurt=voice?.clip;
     if(id==="hurt"&&personalHurt){
       const key="voice:"+pilot;
       if(now-(last[key]??-20)>=8){
         last[key]=now;
-        if(fire(Array.isArray(personalHurt)?personalHurt[(battleTake[key]=(battleTake[key]??-1)+1)%personalHurt.length]:personalHurt,-22,1,()=>fire("jka-impact",-35)))return;
+        if(fire(Array.isArray(personalHurt)?personalHurt[(battleTake[key]=(battleTake[key]??-1)+1)%personalHurt.length]:personalHurt,voice.level??-22,1,()=>fire("jka-impact",-35)))return;
       }
       fire("jka-impact",-35);return;
     }

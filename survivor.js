@@ -445,7 +445,7 @@ function createSurvivorRules(Galaxy,data){
     chest(miniboss,elite){
       const id=(elite===true||elite==="EVOLUTION"||this.pilot===18)&&Object.keys(this.gear).find(k=>weaponIDs[k]&&sheet(k)[0].evoInto&&this.gear[k]===sheet(k).length&&!this.banned.has(k)&&recipe(k).every(p=>k==="stasisBeam"?this.gear[p]===sheet(p).length:p==="saber"?this.gear.saber===9:weaponIDs[p]?this.gear[p]===sheet(p).length:this.gear[p]));
       if(id){
-        const signature=this.pilot===12&&id==="sundering"?"anakinReckoning":this.pilot===10&&id==="lightning"?"quote:unlimited":null;
+        const signature=this.pilot===12&&id==="sundering"?"anakinReckoning":this.pilot===10&&id==="lightning"?"quote:unlimited":this.pilot===15&&id==="mind"?"obiHarmony":null;
         this.pendingEvolutionVoice=signature||this.pendingEvolutionVoice||"quote:power";
       }
       if(id==="darts"||id==="flechettes"){
@@ -763,6 +763,9 @@ function createSurvivorRules(Galaxy,data){
       if(collider){e.bodyX=collider.offsetX*pixel;e.bodyY=-collider.offsetY*pixel}
     }
     setEnemyForm(e,form){
+      if(this.world===7&&e.refID==="MOON_FISHMAN"){
+        e.form=7;e.species="Felucian scout";e.voice="beast";return;
+      }
       if(this.world===2&&form===3&&data.enemies[e.refID]?.bulletType)form=0;
       if(this.world===14){
         form=({BRIDGE_TRAINEE:0,SKULLINO:2,IMP:0,SKULL2_EASY:2,GHOST2:2,HARPY:2,MEDUSA2_AGGRO:2,BRIDGE_MINION:1,KALI1:1,BRIDGE_TETRA:1,SKELEWING_INO:2,BAT3:2,XLBAT:4,BRIDGE_ARMOR:4,SKELEWING:2,XLCOCKATRICE_GOLD:4,XLSWORDIAN_AGGRO:1,XLSWORDIAN_V:2,BOSS_XLSWORDIAN:5,BOSS_XLSWORDIAN_2:5,BOSS_XLDEATH:5})[e.refID]??form;
@@ -1058,6 +1061,14 @@ function createSurvivorRules(Galaxy,data){
           if(pursuer){pursuer.reaper=true;pursuer.knockback=0;pursuer.gemXP=0}
         }
         return;
+      }
+      if(this.world===7&&this.stageTime>=(this.nextFelucianScouts??0)){
+        this.nextFelucianScouts=this.stageTime+15;
+        const active=this.enemies.filter(e=>e.refID==="MOON_FISHMAN"&&e.hp>0).length;
+        let remaining=Math.min(3,8-active);
+        for(let attempt=0;attempt<12&&remaining>0;attempt++){
+          if(this.spawnRegular("MOON_FISHMAN"))remaining--;
+        }
       }
       const minute=Math.min(29,Math.floor(this.stageTime/60));
       if(this.world===8&&minute!==this.stageMinute)this.acresStage=["FOREST","LIBRARY","WAREHOUSE","TOWER","CHAPEL"][Math.floor(this.random()*5)];
