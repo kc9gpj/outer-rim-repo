@@ -1,6 +1,6 @@
 const SectorMusic=(()=>{
-  const tracks=["tatooine-ep1","hoth-full","endor-full","geonosis-full","mustafar-full","death-star-detention","naboo-invasion","theed-duel-of-the-fates"];
-  const loudness=[-17.4,-16.3,-16.4,-16.7,-15.8,-16.2,-18.7,-16.6];
+  const tracks=["tatooine-ep1","hoth-full","endor-full","geonosis-full","mustafar-full","death-star-detention","naboo-invasion","felucia-swamp","ord-mantell-zann","dathomir-korriban","kamino-jangos-escape","petranaki-conveyor","ilum-jedi-trial","mortis-throne-room","star-forge-battle","theed-duel-of-the-fates"];
+  const loudness=[-17.4,-16.3,-16.4,-16.7,-15.8,-16.2,-18.7,-18.45,-18.43,-18.43,-18.38,-18.13,-18.45,-18.44,-18.43,-16.6];
   const players=[];
   const level=index=>10**((-25-loudness[index])/20);
   let current=-1,lastTry=0;
@@ -31,7 +31,7 @@ const SectorMusic=(()=>{
     lastTry=0;
   }
   function update(audio,world,dueling=false){
-    if(world===6&&dueling)world=7;else if(world!=null)world=Galaxy.sectorTheme(world);
+    if(world===6&&dueling)world=15;
     if(typeof Audio==="undefined")return;
     if(world==null){if(current>=0)pause();return}
     if(current!==world){

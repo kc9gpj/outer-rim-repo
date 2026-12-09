@@ -1,0 +1,69 @@
+{
+  "felucia-swamp": {
+    "game": "Jedi Academy",
+    "archive": "assets0.pk3",
+    "entry": "music/yavin1/swamp_action.mp3",
+    "title": "Yavin Swamp Action",
+    "planet": "Felucia",
+    "integrated_lufs": -18.45,
+    "duration_seconds": 131.500408
+  },
+  "dathomir-korriban": {
+    "game": "Jedi Academy",
+    "archive": "assets0.pk3",
+    "entry": "music/kor_dark/korrib_dark_explore.mp3",
+    "title": "Korriban Dark Side Explore",
+    "planet": "Dathomir",
+    "integrated_lufs": -18.43,
+    "duration_seconds": 107.911837
+  },
+  "ilum-jedi-trial": {
+    "game": "Jedi Outcast",
+    "archive": "assets0.pk3",
+    "entry": "music/yavin_trial/yavtrial_explore.mp3",
+    "title": "Yavin Trial Explore",
+    "planet": "Ilum",
+    "integrated_lufs": -18.45,
+    "duration_seconds": 182.93551
+  },
+  "ord-mantell-zann": {
+    "game": "Empire at War: Forces of Corruption",
+    "archive": "music.meg",
+    "entry": "DATA\\AUDIO\\MUSIC\\UND_ZANN_CONSORTIUM_THEME.MP3",
+    "title": "Zann Consortium Theme",
+    "planet": "Ord Mantell",
+    "integrated_lufs": -18.43,
+    "duration_seconds": 95.817143
+  },
+  "mortis-throne-room": {
+    "game": "Empire at War",
+    "archive": "music.meg",
+    "entry": "DATA\\AUDIO\\MUSIC\\ROTJ_EMPERORS_THRONE_ROOM.MP3",
+    "title": "Emperor's Throne Room",
+    "planet": "Mortis",
+    "integrated_lufs": -18.44,
+    "duration_seconds": 205.583673
+  },
+  "kamino-jangos-escape": {
+    "url": "https://archive.org/download/star.wars.attack.of.the.clones/John%20Williams%20-%20Star%20Wars_%20Attack%20of%20the%20Clones%20%28Original%20Motion%20Picture%20Soundtrack%29/07%20-%20Jango%27s%20Escape.mp3",
+    "title": "Jango's Escape",
+    "planet": "Kamino",
+    "integrated_lufs": -18.38,
+    "duration_seconds": 227.918367
+  },
+  "petranaki-conveyor": {
+    "url": "https://archive.org/download/2_20260403_20260403_1828/04%20On%20The%20Conveyor%20Belt.mp3",
+    "title": "On the Conveyor Belt",
+    "planet": "Petranaki Arena",
+    "integrated_lufs": -18.13,
+    "duration_seconds": 186.618776
+  },
+  "star-forge-battle": {
+    "url": "https://www.youtube.com/watch?v=lQGuf0LVSsg",
+    "title": "Star Forge Battle",
+    "game": "Knights of the Old Republic",
+    "planet": "Star Forge",
+    "integrated_lufs": -18.43,
+    "duration_seconds": 84.897959
+  }
+}
