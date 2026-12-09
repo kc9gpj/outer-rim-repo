@@ -69,7 +69,7 @@ const CombatAudio=(()=>{
     "revive":-14.5, "rotor-sweep":-18.4, "saber-eaw":-16.9, "saber-flight":-18.4,
     "saber-swing2":-20.4, "saber-swing5":-20.4, "saber":-15.4, "scrap-eaw":-26.9,
     "scrap":-15.7, "seismic":-15.2, "shatter-jka":-16.8, "shatter":-15.4,
-    "sidious-cackle-1":-25.8, "sidious-cackle-2":-32.5, "siphon-jka":-16.8, "siphon":-15.4,
+    "sidious-cackle-clean":-31.5, "sidious-cackle-2":-32.5, "siphon-jka":-16.8, "siphon":-15.4,
     "splat":-12.3, "stationCannon":-12.2, "superlaser":-20.4, "tavion-arrival":-14.9,
     "thermal":-15.4, "throw":-15.5, "tiebomber":-18.9, "tk421-post":-19.9,
     "tractor-power-down":-20.8, "vader-breath":-17.2, "well-jka":-13.2, "well":-15.4,
@@ -444,7 +444,7 @@ const CombatAudio=(()=>{
     if(id==="tractorBeacon"){fire("tractor-power-down",-22);return}
     if(id==="vaderBreath"){fire("vader-breath",-23);return}
     if(id==="sidiousCackle"){
-      if(!run.events.has("quote:unlimited"))fire("sidious-cackle-"+(Math.random()<.5?1:2),-21);
+      if(!run.events.has("quote:unlimited"))fire(Math.random()<.5?"sidious-cackle-clean":"sidious-cackle-2",-21);
       return;
     }
     const quoteOnly=id.startsWith("quote:");

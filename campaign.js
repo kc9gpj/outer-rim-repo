@@ -273,6 +273,16 @@ const Campaign=(()=>{
     return entries;
   }
   function sectorProgress(id,journal){return id===12&&journal.relics.includes(7)?"Completed · Kyber Signet recovered":journal.maps.includes(id)?"Unlocked":sectorHints[id]}
+  function sectorCardCompletion(id,p){
+    const j=p.journal,mark=done=>done?"✓":"○",lines=[];
+    if(campaignStages[id]!==undefined){
+      const normal=j.bossClears?.includes(id+"/normal"),hurry=j.bossClears?.includes(id+"/hurry");
+      lines.push(!normal&&!hurry&&j.hypers.includes(campaignStages[id])?"Boss ✓ · shared campaign record":"Boss · Normal "+mark(normal)+" · Hurry "+mark(hurry));
+    }
+    const normal=j.stageClears?.includes(id+"/normal"),hurry=j.stageClears?.includes(id+"/hurry");
+    lines.push(!normal&&!hurry&&p.wins.includes(id)?"Clear ✓ · mode not recorded":"Clear · Normal "+mark(normal)+" · Hurry "+mark(hurry));
+    return lines.join("\n");
+  }
   function sectorType(id){
     if(id===6)return "Campaign 1B · Optional";
     if(id===5)return "Campaign 2B · Optional";
@@ -461,5 +471,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorCardCompletion,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();

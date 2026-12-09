@@ -239,7 +239,7 @@ function select(){
       button.title=Campaign.sectorProgress(id,journal);
     }else{
       if(rewards.length)progress.textContent+=" · "+earned+"/"+rewards.length+" rewards";
-      clears.textContent="Normal "+(journal.stageClears?.includes(id+"/normal")?"✓":"○")+" · Hurry "+(journal.stageClears?.includes(id+"/hurry")?"✓":"○");
+      clears.textContent=Campaign.sectorCardCompletion(id,profile);
       button.title=completed?"Kyber Signet recovered":worlds[id][0];
     }
   }

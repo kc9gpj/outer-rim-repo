@@ -41,6 +41,11 @@ test('old clears are labelled without inventing mode-specific completions',()=>{
   assert.equal(labels.filter(e=>e.done).length,2);
   assert.ok(labels.filter(e=>e.done).every(e=>/^(Earlier|Shared)/.test(e.name)));
   assert.ok(!c.sectorCompletion(5,p).find(e=>e.name.startsWith('Normal 25-min')).done);
+  assert.equal(c.sectorCardCompletion(1,p),'Boss ✓ · shared campaign record\nClear ✓ · mode not recorded');
+  assert.equal(c.sectorCardCompletion(5,p),'Boss ✓ · shared campaign record\nClear · Normal ○ · Hurry ○');
+  p.journal.bossClears=['1/hurry'];p.journal.stageClears=['1/normal'];
+  assert.equal(c.sectorCardCompletion(1,p),'Boss · Normal ○ · Hurry ✓\nClear · Normal ✓ · Hurry ○');
+  assert.equal(c.sectorCardCompletion(7,p),'Clear · Normal ○ · Hurry ○');
 });
 
 test('co-op completion evidence awards the same planet and mode to guests',()=>{

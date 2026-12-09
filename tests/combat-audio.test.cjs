@@ -3,6 +3,21 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
 const {Survivor}=require("../engine.js");
 
+test("Sidious uses the cleaned laugh and retains his second take",()=>{
+  const heard=[],math=Object.create(Math);
+  class Audio{
+    constructor(src){this.src=src;this.paused=true}
+    pause(){this.paused=true}
+    play(){heard.push(this.src);return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio,Math:math});
+  const run={events:new Set()},audio={currentTime:1};
+  for(const value of [0,.99]){math.random=()=>value;api.play(audio,"sidiousCackle",run)}
+  assert.deepEqual(heard,["audio/sfx/sidious-cackle-clean.mp3","audio/sfx/sidious-cackle-2.mp3"]);
+  run.events.add("quote:unlimited");api.play(audio,"sidiousCackle",run);
+  assert.equal(heard.length,2);
+});
+
 test("battle calls and Gungan hurt reactions share a cooldown without silencing Bossk's canister",()=>{
   const heard=[];
   const audio={currentTime:1};

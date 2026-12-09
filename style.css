@@ -1048,3 +1048,5 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
 #sectors .sector-group h3{margin:0 0 3px;font-size:11px;line-height:1.2;color:#a6d9e6}
 #sectors .sector-group-grid{display:grid;grid-template-columns:repeat(var(--sector-count),minmax(0,1fr));gap:3px}
 #sectors .sector-group .sector{width:100%;height:100%}
+
+#sectors .sector-clears{white-space:pre-line}
