@@ -30,7 +30,7 @@ const H=[
 H.push({...H[1],cl:["#513e34","#302520"],rb:["#302621","#211b19"],ar:["#49372e","#281f1a"],two:0,sk1:1,sl:10,shoto:1,hx:7,hy:-2});
 H.push({...H[1],sk:["#c54136","#611e25"],sk1:1,sl:9,ang:-.53,len:15,hx:7,hy:-3});
 H.push({...H[1],gun:2,two:0,cl:["#e9dbad","#a59975"],ar:["#e9dbad","#a59975"],lg:["#374659","#202632"]});
-H.push({...H[0],sk:H[1].sk,cl:["#d3b185","#997551"],ar:["#d3b185","#997551"]});
+H.push({...H[0],sk:H[1].sk,cl:["#d3b185","#997551"],ar:["#d3b185","#997551"],ang:-.79,len:19});
 H.push({...H[14],cl:["#b49b71","#73553d"],ar:["#a38562","#695340"],gun:1});
 H.push({...H[14],sk:["#9e9759","#69633d"],cl:["#d5a23f","#88612b"],ar:["#c49b44","#7c5b33"],lg:["#b38b42","#705733"],bt:["#8b8051","#554f38"],hd:"#8f8954",sw:6.4,h:1.04,gun:1});
 H.push({...H[7]},{...H[1],cl:["#414852","#212833"],ar:["#dbab8c","#a06d57"],lg:["#393d49","#202631"],hd:"#282a33",sw:5.3,two:0,ang:-.94,hx:7.5,hy:-1.8,sk1:0});
@@ -519,12 +519,12 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=anakin-forward2";
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=kenobi-guard1";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105,1.051];
 const operativeMotion=typeof Image==="function"?new Image():null;
 const operativeWalk=typeof Image==="function"?new Image():null;
-if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=held-sabers1";
-const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6};
+if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=duelist-walk1";
+const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6,12:7,15:8};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=held-sabers1";
 if(enemyMotion)enemyMotion.src="media/field-sprites/enemy-motion.webp";

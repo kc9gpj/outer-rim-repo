@@ -39,7 +39,7 @@ const Galaxy = (() => {
     ["Ilum","Crystal Passage","Kyber Guardian","a1caff","34455e",["crystal moth","seeker droid","temple sentinel"]],
     ["Mortis","Altar of the Ones","The Son","d4afff","3e3650",["shade","altar guardian","the Son"]],
     ["Star Forge","Sith Foundry Catwalk","Sith Overseer","e6a474","161b24",["Sith trooper","Sith elite","security drone"]]);
-  const strideLength=id=>({20:1162/11,0:105,6:1494/13,7:980/11,8:1162/11,14:1120/11,16:1120/11}[id]??(id===2?48:70));
+  const strideLength=id=>({20:1162/11,0:105,6:1494/13,7:980/11,8:1162/11,12:98,14:1120/11,15:102,16:1120/11}[id]??(id===2?48:70));
   function advanceGait(actor,dt,distance,stride){
     const weight=actor.walkWeight||0;
     actor.walkWeight=actor.walking?Math.min(1,weight+dt*12):Math.max(0,weight-dt*9);
