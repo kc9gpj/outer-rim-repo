@@ -341,11 +341,11 @@ function hud(){
   if(vitalsKey!==lastVitals){
     lastVitals=vitalsKey;
     $("hud").classList.toggle("level-choice",choosing);
-    $("condition").textContent=run.kills+" KILLS";
-    $("run-credits").textContent=Math.floor(run.credits).toLocaleString()+" CR";
-    $("hp-count").textContent=health+" / "+run.maxHp;$("hp-state").textContent=critical?"LOW HP":"HEALTH";$("vitals").classList.toggle("critical",critical);
-    $("lvl").textContent="LEVEL "+run.level;$("xp-count").textContent=practiceXP?Number(xp.toFixed(2))+" XP collected":Number(xp.toFixed(2))+" / "+goal+" XP";
-    $("xp-gain").textContent=levelGlow?"LEVEL UP":recent?"+"+Number(run.pickupXP.toFixed(2))+" XP":"";
+    hudLabel("condition",run.kills+" KILLS");
+    hudLabel("run-credits",Math.floor(run.credits).toLocaleString()+" CR");
+    hudLabel("hp-count",health+" / "+run.maxHp);hudLabel("hp-state",critical?"LOW HP":"HEALTH");$("vitals").classList.toggle("critical",critical);
+    hudLabel("lvl","LEVEL "+run.level);hudLabel("xp-count",practiceXP?Number(xp.toFixed(2))+" XP collected":Number(xp.toFixed(2))+" / "+goal+" XP");
+    hudLabel("xp-gain",levelGlow?"LEVEL UP":recent?"+"+Number(run.pickupXP.toFixed(2))+" XP":"");
     $("xp-track").classList.toggle("charging",recent);$("xp-track").classList.toggle("full",choosing);
     $("health").style.width=100*run.hp/run.maxHp+"%";$("xp").style.width=Math.min(100,100*xp/(goal||1))+"%";
     for(const [id,value,max] of [["hp-track",health,run.maxHp],["xp-track",Math.min(goal,Math.floor(xp)),goal]]){
