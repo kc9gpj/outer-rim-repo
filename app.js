@@ -1049,6 +1049,28 @@ function hasItemAtlas(){
 }
 const guidePaths=new Map();
 let frozenDraft=null,draftWidth=0,draftHeight=0;
+function worldBoundsVisible(x0,y0,x1,y1,padding,ox,oy,width,height){
+  const pad=Math.max(0,padding||0),left=Math.min(x0,x1)-pad,right=Math.max(x0,x1)+pad,top=Math.min(y0,y1)-pad,bottom=Math.max(y0,y1)+pad;
+  return right>=ox&&left<=ox+width&&bottom>=oy&&top<=oy+height;
+}
+function effectVisible(f,ox,oy,width,height){
+  if(!Number.isFinite(f.x)||!Number.isFinite(f.y))return true;
+  const tx=Number.isFinite(f.tx)?f.tx:f.x,ty=Number.isFinite(f.ty)?f.ty:f.y;
+  return worldBoundsVisible(f.x,f.y,tx,ty,Math.max(40,f.r||0,f.rMax||0,f.h||0,f.width||0),ox,oy,width,height);
+}
+function shotVisible(b,ox,oy,width,height){
+  if(!Number.isFinite(b.x)||!Number.isFinite(b.y))return true;
+  const tx=Number.isFinite(b.tx)?b.tx:b.x,ty=Number.isFinite(b.ty)?b.ty:b.y;
+  const radius=(b.radius||8)*Math.abs(b.size||1);
+  return worldBoundsVisible(b.x,b.y,tx,ty,Math.max(52,radius+Math.abs(b.orbit||0)),ox,oy,width,height);
+}
+function hazardVisible(h,ox,oy,width,height){
+  if(!Number.isFinite(h.x)||!Number.isFinite(h.y))return true;
+  const x0=Number.isFinite(h.fromX)?h.fromX:h.x,y0=Number.isFinite(h.fromY)?h.fromY:h.y;
+  const x1=Number.isFinite(h.tx)?h.tx:h.x,y1=Number.isFinite(h.ty)?h.ty:h.y;
+  const warning=h.k==="bolt"&&h.wait>0?Math.hypot(h.vx||0,h.vy||0)*1.4:0;
+  return worldBoundsVisible(x0,y0,x1,y1,Math.max(52,h.r||0)+warning,ox,oy,width,height);
+}
 function draw(){
   if(document.hidden||$("game").hidden)return;
   const drafting=run.mode==="choice"||run.mode==="paused"&&!Coop.other()||Coop.blocked();
@@ -1057,7 +1079,7 @@ function draw(){
   TerrainArt.prepare(run);
   const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,ox=run.x-W/2,oy=run.y-H/2;
   g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);
-  for(const f of run.fx)if(f.k==="forceDominion")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  for(const f of run.fx)if(f.k==="forceDominion"&&effectVisible(f,ox,oy,W,H))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   TerrainArt.draw(g,run,ox,oy,W,H);
   const drowner=world===9&&run.enemies.find(e=>e.drowner&&e.hp>0);
   if(drowner&&drowner.y<oy+H){
@@ -1248,9 +1270,10 @@ function draw(){
     Art.poly(g,"#14202b",[d.x-6,y-5,d.x+6,y-5,d.x,y+3]);
     Art.poly(g,tint,[d.x-4,y-4,d.x+4,y-4,d.x,y+1]);
   }
-  for(const b of run.shots)CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color,reducedMotion);
-  for(const f of run.fx)if(f.k!=="damage"&&f.k!=="forceDominion"&&(f.k!=="gripMark"||f.victim===undefined))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  for(const b of run.shots)if(shotVisible(b,ox,oy,W,H))CombatArt.shot(g,b,run.t,pilots[b.allyPilot??pilot].color,reducedMotion);
+  for(const f of run.fx)if(f.k!=="damage"&&f.k!=="forceDominion"&&(f.k!=="gripMark"||f.victim===undefined)&&effectVisible(f,ox,oy,W,H))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   for(const h of run.hazards){
+    if(!hazardVisible(h,ox,oy,W,H))continue;
     if(h.k==="aatShell"){
       const flight=Math.min(1,Math.max(0,h.forgeStar?(h.age-1.5)/.5:(h.age-.40)/(h.limit-.40)));
       g.save();g.strokeStyle="#ffac79";g.fillStyle="#ef62422e";g.lineWidth=1.5;g.setLineDash([6,4]);
@@ -1331,7 +1354,7 @@ function draw(){
     if(f.k==="incendiary")CombatArt.airborneCanisters(g,f,reducedMotion);
     if(f.k==="seismic")CombatArt.seismicDrop(g,f,reducedMotion);
   }
-  for(const f of run.fx)if(f.k==="damage")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
+  for(const f of run.fx)if(f.k==="damage"&&effectVisible(f,ox,oy,W,H))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   const pickupAge=run.t-run.lastPickup,healAge=run.t-run.lastHeal;
   if(pickupAge<.25||healAge<1){
     g.save();g.textAlign="center";g.font="bold 14px monospace";g.lineWidth=3;g.strokeStyle="#0c1b27";

@@ -1467,7 +1467,7 @@ const CombatArt=(()=>{
     }else if(f.k==="damage"){
       const life=f.life/.46,y=-11*(1-life);
       g.globalAlpha=Math.min(1,life*3);g.textAlign="center";g.font="bold "+(f.heavy?14:11)+"px monospace";
-      const label=(f.chain?"Chain ":"")+Math.round(f.amount);
+      const label=(f.chain?"Chain ":"")+Math.round(f.amount*10);
       g.lineWidth=3;g.strokeStyle="#19202c";g.strokeText(label,0,y);
       g.fillStyle=f.chain?"#e3cbff":f.heavy?"#ffcf71":"#fff0d0";g.fillText(label,0,y);
     }else if(f.k==="elite"){

@@ -13,6 +13,13 @@ function createSurvivorRules(Galaxy,data){
     12:{halfCols:Infinity,halfRows:2},
     13:{halfCols:9,halfRows:6}
   };
+  const wallTables={};
+  for(const world of [7,8,9]){
+    const table=new Uint8Array(256);
+    for(let v=0;v<16;v++)for(let u=0;u<16;u++)
+      table[u+(v<<4)]=world===9?u>=6&&u<=7&&v>=4&&v<=6?1:0:world===7?u>=6&&u<=8&&v>=8&&v<=9?1:0:u>=5&&u<=7&&v>=9&&v<=12?1:0;
+    wallTables[world]=table;
+  }
   const referencePixelsHigh=684*.666875;
   function visibleHeight(aspect){
     const pixels=2*Math.round(referencePixelsHigh*Math.max(1,1.6/aspect)/2);
@@ -164,6 +171,10 @@ function createSurvivorRules(Galaxy,data){
   class Survivor extends Galaxy.Run{
     constructor(pilot=0,world=0,random=Math.random){
       super(pilot,world,random);
+      if(wallTables[world]){
+        const start=this.terrainMap.start;
+        this.wallOriginX=Math.floor(start[0]);this.wallOriginY=Math.floor(start[1]);this.wallTable=wallTables[world];
+      }
       this.survivor=true;this.need=5;this.gear={[starter(pilot)]:1};
       this.lightSources=[];this.crates=this.lightSources;this.stageMinute=-1;this.stageEvents=[];
       for(const key of this.character[0].exWeapons||[])this.gear[byWeapon[key]]=1;
@@ -184,6 +195,8 @@ function createSurvivorRules(Galaxy,data){
     tileX(col){return (col-this.terrainMap.start[0])*this.tileSize}
     tileY(row){return (row-this.terrainMap.start[1])*this.tileSize}
     wallAt(col,row){
+      const table=this.wallTable;
+      if(table)return table[((col-this.wallOriginX)&15)+(((row-this.wallOriginY)&15)<<4)];
       if(this.world>=7&&this.world!==14){
         const x=col-Math.floor(this.terrainMap.start[0]),y=row-Math.floor(this.terrainMap.start[1]);
         const u=((x%16)+16)%16,v=((y%16)+16)%16;
