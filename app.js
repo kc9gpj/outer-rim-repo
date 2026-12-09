@@ -275,10 +275,16 @@ function select(){
     const completed=sectorPreview===12&&profile.journal.relics.includes(7);
     const plan=completed?{progress:"",steps:[]}:Campaign.sectorUnlockPlan(sectorPreview,profile.journal);
     $("objective").textContent=worlds[sectorPreview][0]+" · "+(completed?"Completed":"How to unlock")+(plan.progress?" · "+plan.progress:"");
-    $("brief").textContent=Campaign.sectorProgress(sectorPreview,profile.journal);
+    $("brief").textContent=plan.summary||Campaign.sectorProgress(sectorPreview,profile.journal);
     $("sector-completion").replaceChildren(...plan.steps.map(step=>{
       const label=document.createElement("span");label.textContent=step;return label;
     }));
+    for(const entry of plan.checklist||[]){
+      const label=document.createElement("span");
+      label.className="sector-boss-status "+(entry.done?"earned":"pending");
+      label.textContent=(entry.done?"✓ Counted · ":"○ Missing boss · ")+entry.name;
+      $("sector-completion").append(label);
+    }
     $("sector-rewards").replaceChildren();
   }
   $("launch").className=savedMission&&!Coop.guest?"secondary":"primary";

@@ -1037,6 +1037,7 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
 .sector-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
 .sector-heading small{font-size:11px;color:#b8c8d4}
 #sector-rewards,#sector-completion{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12px;line-height:1.25}
+#sector-completion .sector-boss-status{flex-basis:100%}
 :is(#sector-rewards,#sector-completion) .earned{color:#9edbc2}
 :is(#sector-rewards,#sector-completion) .pending{color:#bbc4ce}
 #sector-rewards .sector-reward-steps{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 8px}

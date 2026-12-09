@@ -124,7 +124,14 @@ test('locked sectors identify the missing boss groups and launch relics',()=>{
   for(const world of [0,6,1,5,2,3])c.record(p,'boss-'+world,world,{hyper:true});
   const arena=c.sectorUnlockPlan(11,j);
   assert.equal(arena.progress,'4/5 campaign bosses');
-  assert.equal(arena.steps[1],'Groups still available: Mustafar');
+  assert.equal(arena.summary,'Still needed: Mustafar');
+  assert.deepEqual(Array.from(arena.checklist,e=>e.done),[true,true,true,true,false]);
+  j.hypers=[1,2,3,4];
+  const missingFirst=c.sectorUnlockPlan(11,j);
+  assert.equal(missingFirst.summary,'Still needed: Tatooine or Naboo');
+  assert.equal(missingFirst.checklist[0].name,'Campaign 1 · Tatooine or Naboo');
+  assert.equal(missingFirst.checklist[0].done,false);
+  j.hypers=[0,1,2,3];
   assert.equal(c.sectorType(0),'Campaign 1');
   assert.equal(c.sectorType(6),'Campaign 1B · Optional');
   assert.equal(c.sectorType(1),'Campaign 2');

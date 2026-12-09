@@ -283,7 +283,7 @@ const Campaign=(()=>{
     if(id>=7&&id<=11){
       const stages=["Tatooine or Naboo","Hoth or Death Star","Endor","Geonosis","Mustafar"];
       const goal=id-6,remaining=stages.filter((_,stage)=>!j.hypers.includes(stage));
-      return {progress:(stages.length-remaining.length)+"/"+goal+" campaign bosses",steps:["Defeat the boss that spawns at 25:00 in Normal or 12:30 in Hurry. Planets with the same Campaign number count once.","Groups still available: "+remaining.join(" · ")]};
+      return {progress:(stages.length-remaining.length)+"/"+goal+" campaign bosses",summary:"Still needed: "+remaining.join(" · "),steps:["Defeat the boss that spawns at 25:00 in Normal or 12:30 in Hurry. Either planet in a pair counts; you do not need both."],checklist:stages.map((name,stage)=>({name:"Campaign "+(stage+1)+" · "+name,done:j.hypers.includes(stage)}))};
     }
     if(id===13){
       const sources=["Find on Hoth or Death Star","Find on Endor","Find on Endor","Find on Geonosis","Find on Geonosis","Find on Ord Mantell","Buy on Kamino for 10,000 CR","Follow Ilum’s passage","Defeat Dathomir’s ossuary guardian","Defeat Mustafar’s testament keeper with the Kyber Signet","Discover 50 weapons, evolutions or passives"];
