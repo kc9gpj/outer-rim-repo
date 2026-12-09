@@ -125,8 +125,10 @@ test('locked sectors identify the missing boss groups and launch relics',()=>{
   const arena=c.sectorUnlockPlan(11,j);
   assert.equal(arena.progress,'4/5 campaign bosses');
   assert.equal(arena.steps[1],'Groups still available: Mustafar');
-  assert.equal(c.sectorType(0),c.sectorType(6));
-  assert.equal(c.sectorType(1),c.sectorType(5));
+  assert.equal(c.sectorType(0),'Campaign 1');
+  assert.equal(c.sectorType(6),'Campaign 1B · Optional');
+  assert.equal(c.sectorType(1),'Campaign 2');
+  assert.equal(c.sectorType(5),'Campaign 2B · Optional');
   assert.equal(c.sectorType(4),'Campaign 5');
   assert.equal(c.sectorType(7),'Bonus');
   assert.equal(c.sectorType(11),'Challenge');

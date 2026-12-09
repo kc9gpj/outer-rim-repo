@@ -292,7 +292,7 @@ sectorGroups.forEach(([name,ids])=>{
   const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
   section.className="sector-group";
   section.style.setProperty("--sector-count",ids.length);
-  heading.id="sector-group-"+name.toLowerCase();heading.textContent=name;
+  heading.id="sector-group-"+name.toLowerCase();heading.textContent=name==="Campaign"?"Campaign · B planets are optional alternate routes":name;
   section.setAttribute("aria-labelledby",heading.id);
   grid.className="sector-group-grid";
   section.append(heading,grid);$("sectors").append(section);

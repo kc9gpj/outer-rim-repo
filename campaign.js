@@ -274,6 +274,8 @@ const Campaign=(()=>{
   }
   function sectorProgress(id,journal){return id===12&&journal.relics.includes(7)?"Completed · Kyber Signet recovered":journal.maps.includes(id)?"Unlocked":sectorHints[id]}
   function sectorType(id){
+    if(id===6)return "Campaign 1B · Optional";
+    if(id===5)return "Campaign 2B · Optional";
     const group=campaignStages[id];
     return group===undefined?extraStageTypes[id-campaignStages.length]:"Campaign "+(group+1);
   }
