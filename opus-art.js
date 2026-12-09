@@ -1009,18 +1009,16 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   const key=((Number.isInteger(e.form)?8+e.form:e.specialist?3:role)*3+flash)*5+accent+1;
   const poses=accent<0?16:row===3?8:4;
   let sheet=troopSheets.get(key);
-  if(!sheet){
-    const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=poses*32;
-    sheet={canvas,ctx:canvas.getContext("2d"),ready:new Set()};troopSheets.set(key,sheet);
-  }
+  if(!sheet){sheet=[];troopSheets.set(key,sheet)}
   const pose=Math.floor(((p%TAU+TAU)%TAU)*poses/TAU)+(f<0?poses:0);
-  const x=pose%8*160,y=Math.floor(pose/8)*128;
-  if(!sheet.ready.has(pose)){
-    const c=sheet.ctx;c.save();c.imageSmoothingEnabled=false;c.translate(x+80,y+80);c.scale(f*2,2);
+  let cell=sheet[pose];
+  if(!cell){
+    cell=document.createElement("canvas");cell.width=160;cell.height=128;
+    const c=cell.getContext("2d");c.imageSmoothingEnabled=false;c.translate(80,80);c.scale(f*2,2);
     c.fillStyle="#06090e77";c.beginPath();c.ellipse(0,8,11,3.6,0,0,TAU);c.fill();
-    c.drawImage(enemyBody(w,role,false,p,flash,undefined,variant,row,accent),-40,-40,80,64);c.restore();sheet.ready.add(pose);
+    c.drawImage(enemyBody(w,role,false,p,flash,undefined,variant,row,accent),-40,-40,80,64);sheet[pose]=cell;
   }
-  g.drawImage(sheet.canvas,x,y,160,128,e.x-40*sc,groundY-40*sc,80*sc,64*sc);return;
+  g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);return;
 }
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
