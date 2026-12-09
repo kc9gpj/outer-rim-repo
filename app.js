@@ -820,7 +820,7 @@ function ground(g,W,H,ox,oy,s){
 }
 const motionPreference=window.matchMedia("(prefers-reduced-motion: reduce)");
 let reducedMotion=motionPreference.matches;
-motionPreference.addEventListener("change",event=>{reducedMotion=event.matches});
+motionPreference.addEventListener("change",event=>{reducedMotion=event.matches;frozenDraft=null});
 const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
 const sidePanel=document.createElement("canvas");
@@ -901,7 +901,8 @@ function hasItemAtlas(){
 const guidePaths=new Map();
 let frozenDraft=null,draftWidth=0,draftHeight=0;
 function draw(){
-  const drafting=run.mode==="choice"||Coop.blocked();
+  if(document.hidden||$("game").hidden)return;
+  const drafting=run.mode==="choice"||run.mode==="paused"&&!Coop.other()||Coop.blocked();
   if(drafting&&frozenDraft===run&&draftWidth===arena.width&&draftHeight===arena.height)return;
   frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
   TerrainArt.prepare(run);
@@ -1450,6 +1451,14 @@ function updateMissionAudio(){
   CombatAudio.syncSabers(audio,[run,run.wingmate,Coop.guest?run.partner:null,run.ally,run.secondAlly],playing&&!seismicQuiet);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
+const soloRenderFrames=new WeakMap();
+function drawSoloFrame(){
+  let rendered=soloRenderFrames.get(run);
+  if(!rendered){rendered={};soloRenderFrames.set(run,rendered)}
+  if(run.mode==="play"&&!Coop.other()&&rendered.mode===run.mode&&rendered.t===run.t&&rendered.width===viewWidth&&rendered.height===viewHeight&&rendered.ratio===renderRatio&&rendered.motion===reducedMotion)return;
+  draw();
+  Object.assign(rendered,{mode:run.mode,t:run.t,width:viewWidth,height:viewHeight,ratio:renderRatio,motion:reducedMotion});
+}
 let lastDraftAt=-Infinity;
 function frame(now){
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.12,elapsed);previous=now;
@@ -1530,7 +1539,7 @@ function frame(now){
       const {shots,fx,fields}=run;
       try{run.shots=shots.concat(run.wingmate.shots);run.fx=fx.concat(run.wingmate.fx);run.fields=fields.concat(run.wingmate.fields);draw()}
       finally{Object.assign(run,{shots,fx,fields})}
-    }else draw();
+    }else drawSoloFrame();
     hud();dialog();
 
   }

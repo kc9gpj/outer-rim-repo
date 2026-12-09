@@ -683,7 +683,7 @@ function gungan(g,p){
   bone(g,skin,shade,-2,-9,1,-5,6,-6,1.4,1,.8);
 }
 const FOES=[rat,tusken,scav,snow,wampa,probe,scout,seeker,speeder,geo,b1,droideka,flea,acolyte,sentry,boardingTrooper,royalGuard,cannonTrooper,gungan,b1,droideka],BOSSES=[crawler,atst,commander,acklay,inquisitor,fyyar,(g,p)=>hero(g,13,0,-5,.93,true,{walking:true,walkCycle:p/TAU})];
-const bodyFrames=new Map(),troopSheets=new Map();
+const bodyFrames=new Map(),troopSheets=new Map(),frameBounds=new WeakMap();
 let cachedSector=-1;
 function darkDuelist(g,p,desann){
   const stride=Math.sin(p)*2;
@@ -939,18 +939,21 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   if(bodyFrames.has(key))return bodyFrames.get(key);
   const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
   const ctx=canvas.getContext("2d");
+  const drawCell=(name,image,columns,column,line)=>{
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(image,column*160,line*128,160,128,-40,-40,80,64);
+    const bounds=image.complete&&image.naturalWidth===columns*160&&globalThis.SpriteBounds?.[name]?.[line*columns+column];
+    if(bounds)frameBounds.set(canvas,bounds);
+  };
   ctx.setTransform(2,0,0,2,80,80);ctx.lineJoin="round";
   if(variant==="vader"||variant==="mara"){
     operative(ctx,variant==="vader"?8:19,0,8,variant==="vader"?.9:.73,true);
   }else if(accent>=0){
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(enemyMotion,(row>=0?Math.floor(frame/2):Math.floor(frame/4))*160,accent*128,160,128,-40,-40,80,64);
+    drawCell("enemy-motion",enemyMotion,8,row>=0?Math.floor(frame/2):Math.floor(frame/4),accent);
   }else if(row>=0&&vehicleAtlas?.naturalWidth){
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(vehicleAtlas,Math.floor(frame/2)*160,row*128,160,128,-40,-40,80,64);
+    drawCell("vehicles",vehicleAtlas,8,Math.floor(frame/2),row);
   }else if(pixelBody){
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(sectorSheet,pose*160,slot*128,160,128,-40,-40,80,64);
+    drawCell("sector-"+w,sectorSheet,4,pose,slot);
   }else if(field)fieldTroop(ctx,w,variant,frame*TAU/poses);
   else if(variant==="patrol")sectorPatrol(ctx,w,frame*TAU/poses);
   else if(variant==="atat")atat(ctx,frame*TAU/poses);
@@ -1036,5 +1039,8 @@ g.restore();
 if(r){const top=r===2?-31:-22;g.strokeStyle=r===2?"#ff7c73":"#f8cd7c";g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.ellipse(0,3,r===2?16:15,10,0,0,TAU);g.stroke();g.setLineDash([]);g.fillStyle="#351c29";g.fillRect(-13,top,26,2);g.fillStyle="#ff937b";g.fillRect(-13,top,26*e.hp/e.maxHp,2)}
 g.restore();
 }
-Art.enemyArtScale=enemyArtScale;Art.enemyBody=enemyBody;Art.enemyScale=enemyScale;Art.hero=hero;Art.operative=operative;Art.enemy=enemy;Art.portrait=portrait;
+Art.enemyArtScale=enemyArtScale;Art.enemyBody=enemyBody;Art.bodyBounds=body=>{
+  const bounds=frameBounds.get(body);
+  if(bounds){const [left,right,top,bottom]=bounds;return {left,right,top,bottom}}
+};Art.enemyScale=enemyScale;Art.hero=hero;Art.operative=operative;Art.enemy=enemy;Art.portrait=portrait;
 })();

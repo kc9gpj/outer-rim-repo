@@ -67,3 +67,26 @@ test("saber deaths vary five cuts, preserve both sprite pieces, and synchronize 
   assert.ok(clears.every(rect=>rect.every(Number.isFinite)&&rect[2]>0&&rect[3]>0));
   assert.ok(draws.length>=10);
 });
+
+test("five dismemberment variants share one alpha-bounds readback per sprite",()=>{
+  const assert=require("node:assert/strict"),body={},data=new Uint8ClampedArray(160*128*4);
+  let reads=0;
+  for(let y=22;y<105;y++)for(let x=48;x<111;x++)data[(y*160+x)*4+3]=255;
+  const g=new Proxy({getImageData(){reads++;return {data}}},{get:(target,key)=>target[key]||(()=>{})});
+  const Art={hash:()=>.5,enemyBody:()=>body,enemyScale:()=>1,enemyArtScale:1,poly(){}};
+  const effects=vm.runInNewContext(fs.readFileSync(require.resolve("../splatter.js"),"utf8")+";Splatter",{Art,Galaxy,document:{createElement:()=>({getContext:()=>g})}});
+  const run=new Galaxy.Survivor();
+  for(let id=0;id<5;id++)effects.hit(run,{id,role:0,hp:0,species:"stormtrooper",x:0,y:0,phase:0},0,"saber");
+  effects.draw(g,run,-500,-500,1000,1000,true);
+  effects.draw(g,run,-500,-500,1000,1000,true);
+  assert.equal(reads,1);
+});
+
+test("known sprite bounds avoid readbacks for every cut variant",()=>{
+  const assert=require("node:assert/strict"),body={};let boundsCalls=0;
+  const g=new Proxy({getImageData(){throw Error('known sprite performed a pixel readback')}},{get:(target,key)=>target[key]||(()=>{})});
+  const Art={hash:()=>.5,enemyBody:()=>body,bodyBounds(){boundsCalls++;return {left:48,right:111,top:22,bottom:105}},enemyScale:()=>1,enemyArtScale:1,poly(){}};
+  const effects=vm.runInNewContext(fs.readFileSync(require.resolve("../splatter.js"),"utf8")+";Splatter",{Art,Galaxy,document:{createElement:()=>({getContext:()=>g})}});
+  const run=new Galaxy.Survivor();for(let id=0;id<5;id++)effects.hit(run,{id,role:0,hp:0,species:'trooper',x:0,y:0,phase:0},0,'saber');
+  effects.draw(g,run,-500,-500,1000,1000,true);assert.equal(boundsCalls,1);
+});

@@ -42,7 +42,7 @@ const Splatter=(()=>{
   const electricWeapons=new Set(["lightning","arc","choke"]);
   const electricSprites=new WeakMap();
   const saberWeapons=new Set(["saber","staff","rotors","sundering","twins","throw","handBlades","cleave"]);
-  const cutSprites=new WeakMap();
+  const cutSprites=new WeakMap(),bodyBounds=new WeakMap();
   function humanEnemy(e){
     if(e.vader||e.mara)return true;
     const name=(e.species||"").toLowerCase();
@@ -115,11 +115,17 @@ const Splatter=(()=>{
     if(cache.has(cut))return cache.get(cut);
     const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
     const g=canvas.getContext("2d");g.drawImage(body,0,0);
-    const pixels=g.getImageData(0,0,160,128).data;
-    let left=160,right=0,top=128,bottom=0;
-    for(let y=0;y<128;y++)for(let x=0;x<160;x++)if(pixels[(y*160+x)*4+3]>80){
-      left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);
+    let bounds=bodyBounds.get(body)||Art.bodyBounds?.(body);
+    if(!bounds){
+      const pixels=g.getImageData(0,0,160,128).data;
+      let left=160,right=0,top=128,bottom=0;
+      for(let y=0;y<128;y++)for(let x=0;x<160;x++)if(pixels[(y*160+x)*4+3]>80){
+        left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);
+      }
+      bounds={left,right,top,bottom};
     }
+    bodyBounds.set(body,bounds);
+    const {left,right,top,bottom}=bounds;
     const width=right-left,height=bottom-top,middle=(left+right)/2;
     const legs=cut<2,head=cut===4,side=cut%2?-1:1;
     const x=head?left:side<0?left:middle;
