@@ -126,6 +126,17 @@
     for(const point of points)counts[point.category]=(counts[point.category]||0)+1;
     return CATEGORY_ORDER.filter(key=>counts[key]).map(key=>({key,count:counts[key],...LEGEND[key]}));
   }
+  function pickupKey(points){
+    const groups=new Map();
+    for(const point of points){
+      if(point.category!=="item"&&point.category!=="upgrade")continue;
+      const key=point.category+"/"+point.kind;
+      const entry=groups.get(key);
+      if(entry)entry.count++;
+      else groups.set(key,{category:point.category,kind:point.kind,label:point.label,count:1});
+    }
+    return [...groups.values()].sort((a,b)=>a.category===b.category?a.label.localeCompare(b.label):a.category==="upgrade"?-1:1);
+  }
   function diamond(g,x,y,r,fill,stroke){
     g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r,y);g.lineTo(x,y+r);g.lineTo(x-r,y);g.closePath();
     if(fill){g.fillStyle=fill;g.fill()}
@@ -229,5 +240,5 @@
     g.font="700 9px ui-monospace,monospace";g.textAlign="left";g.textBaseline="bottom";g.fillText(compact(unit)+" units",barX,barY-5);g.restore();
     return {layout:map,unit,barWidth};
   }
-  return {CATEGORY_ORDER,LEGEND,collect,bounds,layout,summary,legend,draw};
+  return {CATEGORY_ORDER,LEGEND,collect,bounds,layout,summary,legend,pickupKey,draw};
 });

@@ -174,7 +174,8 @@ function closeShop(){
 $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
 $("refund").onclick=()=>{Campaign.refund();shop()};
-const sectorOrder=[0,1,6,2,3,4,5,7,8,9,10,11,12,13,14];
+const sectorGroups=[["Campaign",[0,6,1,5,2,3,4]],["Bonus",[7,10]],["Challenge",[8,9,11,14]],["Hidden",[12]],["Special",[13]]];
+const sectorOrder=sectorGroups.flatMap(([,ids])=>ids);
 const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19,20];
 function operativeDescription(id){
   const {weapons,hp,move,traits,growth}=Galaxy.operativeIntel(id);
@@ -199,12 +200,13 @@ function showOperativeIntel(id){
 }
 function select(){
   showPlayTime();shop();
+  if(Coop.guest||sectorPreview!==null&&Campaign.sectorUnlocked(sectorPreview,profile))sectorPreview=null;
   $("fast-mode").checked=profile.fast;
   $("recall-option").hidden=!(profile.journal.shopHonors?.includes("forceRecall")&&profile.journal.relics.includes(4));
   $("force-recall").checked=profile.recall;
-  const p=pilots[pilot],w=worlds[world];$("target").textContent=w[0].toUpperCase();Art.banner($("space"),world);
+  const p=pilots[pilot],viewedSector=sectorPreview??world;
+  $("target").textContent=worlds[viewedSector][0].toUpperCase();Art.banner($("space"),viewedSector);
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index];b.tabIndex=i===pilot?0:-1;b.classList.toggle("on",i===pilot);b.setAttribute("aria-pressed",i===pilot)});
-  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.classList.toggle("on",i===world);b.setAttribute("aria-pressed",i===world)});
   Art.portrait($("title-portrait"),pilot);$("title-pilot").textContent=p.name;
   $("new-mission").className=savedMission?"secondary":"primary";
   for(const panel of $("trait").children){
@@ -218,7 +220,29 @@ function select(){
     button.classList.toggle("unrecruited",!!hint);
     button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
-  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorProgress(i,profile.journal):"";const rewards=Campaign.sectorRewards(i,profile),earned=rewards.filter(r=>r.done).length,status=Campaign.sectorProgress(i,profile.journal);b.querySelector(".sector-progress").textContent=(profile.journal.maps.includes(i)?(i===12&&profile.journal.relics.includes(7)?"Completed":"Unlocked"):"Locked")+(rewards.length?" · "+earned+"/"+rewards.length:"");const completion=Campaign.sectorCompletion(i,profile);b.querySelector(".sector-clears").textContent="Normal "+(profile.journal.stageClears?.includes(i+"/normal")?"✓":"○")+" · Hurry "+(profile.journal.stageClears?.includes(i+"/hurry")?"✓":"○");b.title=worlds[i][0]+" · "+status+"\n"+completion.map(e=>(e.done?"✓ ":"○ ")+e.name).join("\n")+(rewards.length?"\n"+rewards.map(r=>(r.done?"Unlocked: ":"Locked: ")+r.name+(r.done?"":" · "+r.hint)).join("\n"):"")});
+  for(const button of $("sectors").querySelectorAll(".sector")){
+    const id=Number(button.dataset.id),journal=profile.journal;
+    const recorded=journal.maps.includes(id),playable=Campaign.sectorUnlocked(id,profile);
+    const completed=id===12&&journal.relics.includes(7),locked=!recorded&&!playable;
+    const viewed=id===viewedSector;
+    button.disabled=Coop.guest&&!playable;
+    button.classList.toggle("locked",!playable);
+    button.classList.toggle("on",viewed);
+    button.setAttribute("aria-pressed",String(viewed));
+    button.firstChild.getContext("2d").drawImage(Art.orb(id,playable),0,0,48,48);
+    const rewards=Campaign.sectorRewards(id,profile),earned=rewards.filter(r=>r.done).length;
+    const progress=button.querySelector(".sector-progress"),clears=button.querySelector(".sector-clears");
+    progress.textContent=completed?"Completed":locked?"Locked":"Unlocked";
+    if(locked){
+      const plan=Campaign.sectorUnlockPlan(id,journal);
+      clears.textContent=plan.progress||"View requirements";
+      button.title=Campaign.sectorProgress(id,journal);
+    }else{
+      if(rewards.length)progress.textContent+=" · "+earned+"/"+rewards.length+" rewards";
+      clears.textContent="Normal "+(journal.stageClears?.includes(id+"/normal")?"✓":"○")+" · Hurry "+(journal.stageClears?.includes(id+"/hurry")?"✓":"○");
+      button.title=completed?"Kyber Signet recovered":worlds[id][0];
+    }
+  }
   if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
@@ -230,17 +254,62 @@ function select(){
     const label=document.createElement("span");label.className=entry.done?"earned":"pending";label.textContent=(entry.done?"✓ ":"○ ")+entry.name;label.setAttribute("aria-label",entry.name+" · "+(entry.done?"Completed":"Not recorded"));return label;
   }));
   $("sector-rewards").replaceChildren(...Campaign.sectorRewards(world,profile).map(reward=>{
-    const label=document.createElement("span");label.className=reward.done?"earned":"pending";label.textContent=(reward.done?"Unlocked · ":"Locked · ")+reward.name;label.title=reward.done?"Unlocked":reward.hint;label.setAttribute("aria-label",reward.name+" · "+(reward.done?"Unlocked":reward.hint));return label;
+    const label=document.createElement("span");
+    label.className=reward.done?"earned":"pending";label.textContent=(reward.done?"Unlocked · ":"Locked · ")+reward.name;
+    if(reward.steps&&!reward.done){
+      label.classList.add("sector-reward-steps");
+      for(const step of reward.steps){
+        const detail=document.createElement("span");
+        detail.className=step.done?"earned":"pending";detail.textContent=(step.done?"✓ ":"○ ")+step.text;
+        label.append(detail);
+      }
+    }else{
+      label.title=reward.done?"Unlocked":reward.hint;
+      label.setAttribute("aria-label",reward.name+" · "+(reward.done?"Unlocked":reward.hint));
+    }
+    return label;
   }));
-  if(!Coop.guest)$("launch").textContent=(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0];
+  $("launch").disabled=sectorPreview!==null;
+  if(!Coop.guest)$("launch").textContent=sectorPreview===null?(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0]:"Select an unlocked sector to deploy";
+  if(sectorPreview!==null){
+    const completed=sectorPreview===12&&profile.journal.relics.includes(7);
+    const plan=completed?{progress:"",steps:[]}:Campaign.sectorUnlockPlan(sectorPreview,profile.journal);
+    $("objective").textContent=worlds[sectorPreview][0]+" · "+(completed?"Completed":"How to unlock")+(plan.progress?" · "+plan.progress:"");
+    $("brief").textContent=Campaign.sectorProgress(sectorPreview,profile.journal);
+    $("sector-completion").replaceChildren(...plan.steps.map(step=>{
+      const label=document.createElement("span");label.textContent=step;return label;
+    }));
+    $("sector-rewards").replaceChildren();
+  }
   $("launch").className=savedMission&&!Coop.guest?"secondary":"primary";
   $("continue").hidden=!savedMission;
   if(Coop.guest){$("objective").textContent="Join the host with your selected operative.";$("continue").hidden=true}
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+missionTime(savedMission.stageTime,savedMission.fast)+(savedMission.fast?" · HURRY":"");
 }
 rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{if(Campaign.unlockHint(i,profile)&&!Campaign.recruit(profile,i)){showOperativeIntel(i);return}profile.pilot=pilot=i;Campaign.saveProfile(profile);select();pilotCue(i)};$("pilots").append(b)});
-sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="sector-progress"></small><small class="sector-clears"></small><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();menuCue()};$("sectors").append(b)});
-$("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
+let sectorPreview=null;
+sectorGroups.forEach(([name,ids])=>{
+  const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
+  section.className="sector-group";
+  section.style.setProperty("--sector-count",ids.length);
+  heading.id="sector-group-"+name.toLowerCase();heading.textContent=name;
+  section.setAttribute("aria-labelledby",heading.id);
+  grid.className="sector-group-grid";
+  section.append(heading,grid);$("sectors").append(section);
+  ids.forEach(id=>{
+  const button=document.createElement("button");
+  button.className="sector";button.dataset.id=id;
+  button.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+worlds[id][0]+'</span><small class="sector-type">'+Campaign.sectorType(id)+'</small><small class="sector-progress"></small><small class="sector-clears"></small>';
+  button.onclick=()=>{
+    if(Campaign.sectorUnlocked(id,profile)){
+      sectorPreview=null;profile.world=world=id;Campaign.saveProfile(profile);
+    }else sectorPreview=id;
+    select();menuCue();
+  };
+  grid.append(button);
+  });
+});
+ $("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
 select();
 menuView(!Coop.guest);
@@ -252,6 +321,7 @@ showKeyboardFocus();
 window.addEventListener("focus",showKeyboardFocus);
 window.addEventListener("blur",showKeyboardFocus);
 function phoneSetup(sector){
+  if(!sector&&sectorPreview!==null){sectorPreview=null;select()}
   $("menu").classList.toggle("choose-sector",sector);
   $("phone-operative").setAttribute("aria-pressed",!sector);
   $("phone-sector").setAttribute("aria-pressed",sector);
@@ -260,7 +330,7 @@ $("phone-operative").onclick=()=>phoneSetup(false);
 $("phone-sector").onclick=()=>phoneSetup(true);
 $("next-sector").onclick=()=>{
   phoneSetup(true);
-  (Coop.guest?$("launch"):$("sectors").children[sectorOrder.indexOf(world)]).focus();
+  (Coop.guest?$("launch"):$("sectors").querySelectorAll(".sector")[sectorOrder.indexOf(world)]).focus();
 };
 let phoneFullscreenPending=false;
 async function phoneLandscape(){
@@ -368,7 +438,18 @@ function hud(){
   hudLabel("alert",testing?"":run.t<(run.messageUntil||0)?run.notice:run.t<4?"Collect kyber crystals to level up":!run.survivor&&run.stageTime-run.phaseAt(run.phaseIndex)<4?phase.name:"");
 }
 let choiceReadyAt=0,choiceRun=null,choiceLevel=0,banishMode=false;
-function loadout(){
+function pauseIconLabel(text){
+  return String(text).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+function pauseGearEffect(id,evolved=false){
+  if(!run.survivor)return gear[id][1];
+  const evolution={choke:"Red lightning continuously orbits you and damages enemies it passes through.",stasisBeam:"A rotating ray freezes enemies. Each cycle also sends out a wave that cuts enemy health in half.",goldWing:"Bombards two rotating target zones with Rebel air strikes.",redWing:"Bombards two rotating target zones with Rebel air strikes."};
+  return (evolved&&evolution[id])||Galaxy.equipmentText[id]||Galaxy.describe(Galaxy.sheet(id)?.[0]||{})||gear[id][1];
+}
+function pauseIconAttrs(label,effect){
+  return ' type="button" aria-label="'+pauseIconLabel(label)+'" aria-description="'+pauseIconLabel(effect)+'" data-pause-tip';
+}
+function loadout(paused=false){
   const entries=Object.entries(run.gear);
   return '<div class="loadout" role="group" aria-label="Current loadout">'+[true,false].map(weapon=>{
     const items=entries.filter(([id])=>Boolean(Galaxy.partners[id])===weapon&&run.fieldRank(id)>0);
@@ -377,7 +458,10 @@ function loadout(){
       if(!items[i])return '<span class="loadslot vacant" role="img" aria-label="Empty '+(weapon?'weapon':'upgrade')+' slot">·</span>';
       const [id,rank]=items[i],evolved=weapon&&(run.survivor?Galaxy.evolvedWeapon(id,rank):rank===7),name=gear[id][evolved&&(!run.survivor||rank===9)?3:0];
       const detail=name+' · '+(evolved?'Evolved':'Rank '+rank);
-      return '<span class="loadslot filled '+(run.lastUpgrade===id?"upgraded":"")+'" role="img" aria-label="'+detail+'" title="'+detail+'">'+powerIcon(id,evolved)+'<b class="loadrank">'+(evolved?'★':rank)+'</b><span class="loadname">'+name+'</span></span>';
+      const contents=powerIcon(id,evolved)+'<b class="loadrank">'+(evolved?'★':rank)+'</b><span class="loadname">'+name+'</span>';
+      const classes=' class="loadslot filled '+(run.lastUpgrade===id?"upgraded":"")+'"';
+      if(paused)return '<button'+classes+pauseIconAttrs(detail,pauseGearEffect(id,evolved))+'>'+contents+'</button>';
+      return '<span'+classes+' role="img" aria-label="'+detail+'" title="'+detail+'">'+contents+'</span>';
     }).join("");
     return '<div class="loadrow" style="--slots:'+Math.max(items.length,(run.survivor?6:Galaxy.slotLimit))+'" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+run.slotCount(weapon)+' / '+(run.survivor?6:Galaxy.slotLimit)+(!weapon&&run.landmark.partner?' + bonus':'')+'</small></span>'+slots+'</div>';
   }).join("")+'</div>';
@@ -401,7 +485,7 @@ function pauseStats(){
   return '<section class="pause-stats" aria-labelledby="pause-stats-title"><h3 id="pause-stats-title">Current stats</h3><dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>';
 }
 function pauseLoadout(){
-  return '<section class="pause-loadout" aria-label="Equipped weapons and passives">'+loadout()+'</section>';
+  return '<section class="pause-loadout" aria-label="Equipped weapons and passives">'+loadout(true)+'</section>';
 }
 function recipe(k){
   if(run.survivor){
@@ -610,7 +694,7 @@ function dialog(){
       }).join("")+'</section>';
     }
     details+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section>';
-    const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul></section>';
+    const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul><div class="pause-pickup-key" id="pause-pickup-key" role="group" aria-label="Pickup key" hidden></div></section>';
     buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
       '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button><div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+extras+
       '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
@@ -618,6 +702,7 @@ function dialog(){
       body="The host paused the mission.";
       buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<div class="pause-controls"><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
     }
+    buttons+='<div class="pause-icon-tooltip" id="pause-icon-tooltip" aria-hidden="true" hidden></div>';
   }else{
     syncCampaign(true);
     title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
@@ -643,11 +728,12 @@ function dialog(){
     return;
   }
   if(mode==="choice")checkpointMission();
-  const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button"));
+  const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button:not([data-pause-tip])"));
   focus?.focus({preventScroll:true});
 }
 $("modal").onclick=e=>{
   const b=e.target.closest("button");if(b?.dataset.act==="close-chest"){closeChest();return}
+  if(b?.hasAttribute("data-pause-tip")){b.focus({preventScroll:true});showPauseIconTip(b);return}
   if(!b||b.disabled||!run||choiceLocked()||(run.mode==="choice"&&e.detail>1))return;
   if(b.dataset.next){
     const key=b.dataset.next,id=Number(b.dataset.id);
@@ -677,6 +763,20 @@ $("modal").onclick=e=>{
   else if(action==="shop")openShop();
   else home();
 };
+function showPauseIconTip(button){
+  const tooltip=$("pause-icon-tooltip");
+  if(!tooltip)return;
+  tooltip.hidden=!button;
+  if(button)tooltip.textContent=button.getAttribute("aria-label")+" · "+button.getAttribute("aria-description");
+}
+for(const event of ["pointerover","focusin","pointerout","focusout"]){
+  $("modal").addEventListener(event,e=>{
+    const button=e.target.closest("[data-pause-tip]");
+    if(!button||button.contains(e.relatedTarget))return;
+    const leaving=event==="pointerout"||event==="focusout";
+    showPauseIconTip(leaving?e.relatedTarget?.closest?.("[data-pause-tip]"):button);
+  });
+}
 function draftKey(e,k){
   if(run.mode!=="choice")return false;
   if(!["arrowup","arrowdown","arrowleft","arrowright","tab","enter","1","2","3","escape"].includes(k))return false;
@@ -702,7 +802,7 @@ function operativeKey(e,k){
   }
   if(k==="escape"&&!Coop.guest&&!$("menu").classList.contains("choose-sector")){e.preventDefault();menuView(true);return}
   const cards=[...$("pilots").children],active=document.activeElement;
-  const sectors=[...$("sectors").children],inSector=sectors.includes(active);
+  const sectors=[...$("sectors").querySelectorAll(".sector")],inSector=sectors.includes(active);
   const inRoster=cards.includes(active)||!active||active===document.body;
   const current=cards.includes(active)?active:cards[rosterOrder.indexOf(pilot)];
   if(k==="enter"||k===" "){
@@ -710,7 +810,7 @@ function operativeKey(e,k){
     e.preventDefault();
     if(e.repeat)return;
     if(inRoster){current.click();if(current.classList.contains("unrecruited"))return;phoneSetup(true);(Coop.guest?$("launch"):sectors[sectorOrder.indexOf(world)]).focus()}
-    else if(inSector){active.click();$("launch").focus()}
+    else if(inSector){active.click();if(!$("launch").disabled)$("launch").focus()}
     else active.click();
     return;
   }
@@ -869,6 +969,14 @@ function pauseMapPoints(){
   return PauseMap.collect(run,{gear,pilots,wingmate:Coop.other(),rareSupplies:Galaxy.rareSupplies,landmark:Galaxy.landmarks[Galaxy.sectorTheme(run.world)]});
 }
 const pausePickupIcons=new Map();
+const pausePickupImages=new WeakMap();
+const pausePickupEffects={
+  bacta:"Restores up to 22% of your maximum health.",magnet:"Pulls dropped XP crystals toward you.",stun:"Briefly freezes nearby enemies.",
+  flame:"Temporarily lets you fire a flamethrower.",clover:"Increases luck for the rest of this mission.",creditRush:"Starts a credit rush and draws in dropped credits.",
+  relic:"Collect to unlock a permanent campaign feature.",codeCylinder:"Advances Mara Jade’s trail.",
+  seismic:"Drops a charge that sends out a damaging shockwave.",ywing:"Calls in four Y-wings to bomb the area.",superlaser:"Fires the Death Star’s laser through the center of the battlefield.",
+  tiebomber:"Calls in a pass of four TIE bombers.",orbital:"Calls in a sustained orbital bombardment.",gunship:"Calls in Republic gunships to sweep the area with green laser fire."
+};
 function pausePickupIcon(point){
   const kind=point.kind,key=point.category+"/"+kind;
   if(!["item","credits","upgrade"].includes(point.category))return null;
@@ -895,7 +1003,18 @@ function renderPauseOverview(){
   canvas.setAttribute("aria-label",description);
   const desc=$("pause-map-desc");if(desc)desc.textContent=description;
   const legend=$("pause-map-legend");
-  if(legend)legend.innerHTML=PauseMap.legend(visible).map(entry=>'<li><i aria-hidden="true" style="color:'+entry.color+'">'+entry.glyph+'</i><span>'+entry[entry.count===1?"label":"plural"]+(entry.count>1?" · "+entry.count:"")+'</span></li>').join("");
+  if(legend)legend.innerHTML=PauseMap.legend(visible).filter(entry=>entry.key!=="upgrade"&&entry.key!=="item").map(entry=>'<li><i aria-hidden="true" style="color:'+entry.color+'">'+entry.glyph+'</i><span>'+entry[entry.count===1?"label":"plural"]+(entry.count>1?" · "+entry.count:"")+'</span></li>').join("");
+  const key=$("pause-pickup-key"),entries=PauseMap.pickupKey(visible),signature=JSON.stringify(entries);
+  if(key.dataset.signature===signature)return;
+  if(key.contains(document.activeElement))showPauseIconTip(null);
+  key.dataset.signature=signature;key.hidden=!entries.length;
+  key.innerHTML=entries.length?'<strong>Pickup key</strong>'+entries.map(entry=>{
+    const image=pausePickupIcon(entry);
+    if(!pausePickupImages.has(image))pausePickupImages.set(image,image.toDataURL());
+    const label=entry.label+(entry.count>1?" ×"+entry.count:"");
+    const effect=entry.category==="upgrade"&&gear[entry.kind]?pauseGearEffect(entry.kind):pausePickupEffects[entry.kind]||"Collect this pickup during the mission.";
+    return '<button'+pauseIconAttrs(label,effect)+'><img src="'+pausePickupImages.get(image)+'" alt=""><span>'+pauseIconLabel(label)+'</span></button>';
+  }).join(""):'';
 }
 function schedulePauseOverview(){
   if(pauseMapFrame)return;

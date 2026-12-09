@@ -111,5 +111,33 @@ test('relic labels match field placements and Force Recall requires both unlock 
   }
   p.journal.shopHonors=['forceRecall'];
   assert.equal(c.sectorRewards(0,p).find(e=>e.name==='Force Recall').done,false);
+  const recall=c.sectorRewards(6,p).find(e=>e.name==='Force Recall');
+  assert.match(recall.hint,/Geonosis/);
+  assert.equal(recall.steps[0].done,false);
+  assert.equal(recall.steps[1].done,true);
+  assert.match(recall.steps[1].text,/31:00 Normal or 15:30 Hurry/);
   p.journal.relics=[4];assert.equal(c.sectorRewards(0,p).find(e=>e.name==='Force Recall').done,true);
+});
+
+test('locked sectors identify the missing boss groups and launch relics',()=>{
+  const c=campaign(),p=c.profile(),j=p.journal;
+  for(const world of [0,6,1,5,2,3])c.record(p,'boss-'+world,world,{hyper:true});
+  const arena=c.sectorUnlockPlan(11,j);
+  assert.equal(arena.progress,'4/5 campaign bosses');
+  assert.equal(arena.steps[1],'Groups still available: Mustafar');
+  assert.equal(c.sectorType(0),c.sectorType(6));
+  assert.equal(c.sectorType(1),c.sectorType(5));
+  assert.equal(c.sectorType(4),'Campaign 5');
+  assert.equal(c.sectorType(7),'Bonus');
+  assert.equal(c.sectorType(11),'Challenge');
+  assert.equal(c.sectorType(12),'Hidden');
+  assert.equal(c.sectorType(13),'Special');
+  assert.ok(!j.maps.includes(11));
+  c.record(p,'boss-4',4,{hyper:true});
+  assert.ok(j.maps.includes(11));
+  j.relics=[0,1,2,3,4,5,6,7,8];
+  const mortis=c.sectorUnlockPlan(13,j);
+  assert.equal(mortis.progress,'9/11 relics');
+  assert.match(mortis.steps[0],/Imperial testament.*Mustafar/i);
+  assert.match(mortis.steps[1],/Memory prism.*50/i);
 });

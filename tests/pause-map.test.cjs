@@ -80,6 +80,16 @@ test("accessible summary counts objectives without describing XP crystals",()=>{
   assert.ok(!legend.some(entry=>entry.key==="xp"));
 });
 
+test("pickup key groups duplicate icons and identifies each visible upgrade",()=>{
+  const run=sampleRun();
+  run.drops.push({x:61,y:0,kind:"bacta"},{x:50000,y:0,kind:"fieldUpgrade",id:"boots"});
+  const points=PauseMap.collect(run,{gear:Galaxy.gear});
+  const full=PauseMap.pickupKey(PauseMap.layout(points,320,180).points);
+  assert.deepEqual(full.map(({kind,count})=>[kind,count]),[["boots",1],["core",1],["bacta",2],["relic",1]]);
+  const nearby=PauseMap.pickupKey(PauseMap.layout(points,320,180,16,true).points);
+  assert.ok(!nearby.some(entry=>entry.kind==="boots"));
+});
+
 test("all sectors render pickups on an aspect-correct overview and support a closer look",()=>{
   const gradient={addColorStop(){}};
   const context=new Proxy({createLinearGradient:()=>gradient},{get:(target,key)=>target[key]||(()=>{})});

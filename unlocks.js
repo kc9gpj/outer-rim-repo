@@ -11,16 +11,19 @@
       const metric=counts[id];
       return [pilots[id].name,!hint,!hint?"Recruited":metric&&!j.eligible.includes(id)?counter(j.totals[metric[0]],metric[1],metric[2]):hint];
     });
-    if(group==="Sectors")return sectorOrder.map(id=>[worlds[id][0],j.maps.includes(id),!j.maps.includes(id)&&id>=7&&id<=11?counter(j.hypers.length,id-6,"distinct 25-minute bosses defeated"):Campaign.sectorProgress(id,j)]);
+    if(group==="Sectors")return sectorOrder.map(id=>{
+      const done=j.maps.includes(id),progress=done?"":Campaign.sectorUnlockPlan(id,j).progress;
+      return [worlds[id][0],done,[Campaign.sectorType(id),Campaign.sectorProgress(id,j),progress].filter(Boolean).join(" · ")];
+    });
     if(group==="Relics"){
       const hints=["Find on Hoth or Death Star","Find on Endor","Find on Endor","Find on Geonosis","Find on Geonosis","Find on Ord Mantell","Buy from the merchant for 10,000 credits","Follow the passage on Ilum","Defeat the Dathomir guardian","Defeat the Mustafar testament keeper with the Kyber Signet",counter(j.collection.filter(k=>!k.startsWith("supply/")).length,50,"equipment entries")];
       return Campaign.relicNames.map((name,id)=>[name,j.relics.includes(id),j.relics.includes(id)?"Recovered":hints[id]]);
     }
     if(group==="Shop"){
-      const honors=j.shopHonors||[];
+      const recall=Campaign.forceRecallSteps(j);
       const rows=[
         ...["redraw","skip","prism"].map(id=>[Campaign.upgrades[id].name,Campaign.shopCap(id,j)>0,Campaign.shopRequirement(id,0)]),
-        ["Force Recall",honors.includes("forceRecall")&&j.relics.includes(4),"Recover the Jedi Star Chart and reach minute 31 on Tatooine or Naboo"],
+        ["Force Recall",recall.every(step=>step.done),recall.map(step=>(step.done?"✓ ":"○ ")+step.text).join(" · ")],
         ...Campaign.banishMilestones.map((goal,i)=>[Campaign.upgrades.banish.name+" rank "+(i+1),Campaign.shopCap("banish",j)>i,counter(j.collection.length+j.relics.length,goal,"collection entries")])
       ];
       return rows.map(([name,earned,hint])=>[name,earned,earned?"Unlocked":hint]);

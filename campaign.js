@@ -123,7 +123,9 @@ const Campaign=(()=>{
   const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666,2000];
   const lukeKillGoal=100000;
   const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Force Surge rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 15 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade","Evolve Force Stasis into Force Dominion"];
-  const sectorHints=["","Reach level 20 on Tatooine or Naboo","Reach level 40 on Hoth or Death Star","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine or Naboo","Starting sector","Defeat a 25-minute boss on one normal stage","Defeat 25-minute bosses on two normal stages","Defeat 25-minute bosses on three normal stages","Defeat 25-minute bosses on four normal stages","Defeat 25-minute bosses on all five normal stages","Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics","Reach level 80 on Geonosis"];
+  const campaignStages=[0,1,2,3,4,1,0];
+  const extraStageTypes=["Bonus","Challenge","Challenge","Bonus","Challenge","Hidden","Special","Challenge"];
+  const sectorHints=["Starting sector","Reach level 20 on Tatooine or Naboo","Reach level 40 on Hoth or Death Star","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine or Naboo","Starting sector",...["one","two","three","four","all five"].map((count,i)=>"Defeat the 25-minute boss in "+count+" campaign stage group"+(i===0?"":"s")),"Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics","Reach level 80 on Geonosis"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
     return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
@@ -210,7 +212,7 @@ const Campaign=(()=>{
     for(const kind of Object.keys(finds))if(finds[kind]>0)add(j.collection,"supply/"+kind);
     if(world===5&&v.mara)add(j.eligible,19);
     if(world===11&&v.time>=900&&v.singleWeapon===true)add(j.eligible,18);
-    const stage=[0,1,2,3,4,1,0][world];
+    const stage=campaignStages[world];
     if(stage<4&&v.level>=[20,40,60,80][stage]){add(j.maps,stage+1);if(stage===0)add(j.maps,5)}
     if(world===3&&v.level>=80)add(j.maps,14);
     if(v.hyper&&stage!==undefined)add(j.hypers,stage);
@@ -235,22 +237,31 @@ const Campaign=(()=>{
     if(v.maul&&world===6)add(j.owned,13);
     return changed;
   }
+  function forceRecallSteps(j){
+    return [
+      {done:j.relics.includes(4),text:"Recover the Jedi Star Chart north of spawn on Geonosis"},
+      {done:j.shopHonors?.includes("forceRecall")===true,text:"Reach 31:00 Normal or 15:30 Hurry on Tatooine or Naboo. On Naboo, stay out of Maul’s duel"}
+    ];
+  }
   function sectorRewards(id,p){
     const j=p.journal,account=bank(),entries=[];
     const add=(name,done,hint)=>entries.push({name,done:!!done,hint});
     const recruit={0:14,2:9,4:12,5:19,6:13,11:18}[id];
     if(recruit!==undefined)add(Galaxy.pilots[recruit].name,j.owned.includes(recruit)||account.crew.includes(recruit)||j.eligible.includes(recruit),pilotHints[recruit]);
     for(const relic of ({1:[0],5:[0],2:[1,2],3:[3,4],8:[5],9:[8],12:[7],4:[9]}[id]||[]))add(relicNames[relic],j.relics.includes(relic),relic===8?"Defeat the ossuary guardian":relic===9?"Defeat the testament keeper with the Kyber Signet":"Recover the marked relic");
-    const stage=[0,1,2,3,4,1,0][id];
+    const stage=campaignStages[id];
     if(stage<4)for(const next of stage===0?[1,5]:[stage+1])add(Galaxy.worlds[next][0],j.maps.includes(next),sectorHints[next]);
     if(id===3)add(Galaxy.worlds[14][0],j.maps.includes(14),sectorHints[14]);
     if(id===10){add("Merchant transponder",j.relics.includes(6),"Buy from the merchant for 10,000 credits");add(Galaxy.worlds[12][0],j.maps.includes(12),sectorHints[12])}
-    if(id===0||id===6)add("Force Recall",j.shopHonors?.includes("forceRecall")&&j.relics.includes(4),"Reach minute 31; the Jedi Star Chart is also required to use Force Recall");
+    if(id===0||id===6){
+      const steps=forceRecallSteps(j);
+      entries.push({name:"Force Recall",done:steps.every(step=>step.done),hint:steps.filter(step=>!step.done).map(step=>step.text).join(" · "),steps});
+    }
     if(id===1||id===5)add(Galaxy.gear.ration[0],j.draftUnlocks?.includes("ration"),"Find a Salvage Contract");
     return entries;
   }
   function sectorCompletion(id,p){
-    const j=p.journal,stage=[0,1,2,3,4,1,0][id],entries=[];
+    const j=p.journal,stage=campaignStages[id],entries=[];
     for(const fast of [false,true]){
       const mode=fast?"Hurry":"Normal",key=id+"/"+mode.toLowerCase();
       const minutes=Galaxy.data.stages[Galaxy.data.stageIDs[id]].mods.TimeLimit/60/(fast?2:1);
@@ -262,6 +273,23 @@ const Campaign=(()=>{
     return entries;
   }
   function sectorProgress(id,journal){return id===12&&journal.relics.includes(7)?"Completed · Kyber Signet recovered":journal.maps.includes(id)?"Unlocked":sectorHints[id]}
+  function sectorType(id){
+    const group=campaignStages[id];
+    return group===undefined?extraStageTypes[id-campaignStages.length]:"Campaign "+(group+1);
+  }
+  function sectorUnlockPlan(id,j){
+    if(id>=7&&id<=11){
+      const stages=["Tatooine or Naboo","Hoth or Death Star","Endor","Geonosis","Mustafar"];
+      const goal=id-6,remaining=stages.filter((_,stage)=>!j.hypers.includes(stage));
+      return {progress:(stages.length-remaining.length)+"/"+goal+" campaign bosses",steps:["Defeat the boss that spawns at 25:00 in Normal or 12:30 in Hurry. Planets with the same Campaign number count once.","Groups still available: "+remaining.join(" · ")]};
+    }
+    if(id===13){
+      const sources=["Find on Hoth or Death Star","Find on Endor","Find on Endor","Find on Geonosis","Find on Geonosis","Find on Ord Mantell","Buy on Kamino for 10,000 CR","Follow Ilum’s passage","Defeat Dathomir’s ossuary guardian","Defeat Mustafar’s testament keeper with the Kyber Signet","Discover 50 weapons, evolutions or passives"];
+      const missing=relicNames.flatMap((name,i)=>j.relics.includes(i)?[]:[name+" · "+sources[i]]);
+      return {progress:(relicNames.length-missing.length)+"/"+relicNames.length+" relics",steps:missing};
+    }
+    return {progress:"",steps:[]};
+  }
   function sectorUnlocked(id,{sector,wins,routes=[],journal}){
     if(journal)return !!Galaxy.worlds[id]&&(localBuild||journal.maps.includes(id))&&(id!==12||!journal.relics.includes(7));
     return !!Galaxy.worlds[id]&&(localBuild||(id===6?wins.includes(0):id<=sector||routes.includes(id)));
@@ -431,5 +459,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorRewards,sectorProgress,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();
