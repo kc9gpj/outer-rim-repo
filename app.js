@@ -410,6 +410,12 @@ function syncCampaign(force=false){
     if(world===10&&run.eclipseCleared&&run.mode==="won"){Coop.selectNext("planet",12);Coop.redeploy()}
   }
 }
+function restartPausedMission(){
+  if(!run||run.mode!=="paused"||testing||Coop.guest)return;
+  syncCampaign(true);
+  if(!Campaign.clear())return;
+  savedMission=null;window.dispatchEvent(new Event("missionchange"));Coop.redeploy();
+}
 function checkpointMission(){
   if(testing||Coop.guest||!["choice","paused"].includes(run.mode)||!run.missionId)return;
   const draft=JSON.stringify([run.cards,run.redrawsLeft,run.levelRerolls,run.redraws,run.banishes,run.skips,[...run.banned]]);
@@ -721,7 +727,7 @@ function dialog(){
     const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul><div class="pause-pickup-key" id="pause-pickup-key" role="group" aria-label="Pickup key" hidden></div></section>';
     buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
       '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button><div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+extras+
-      '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details><div class="pause-exit"><button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
+      '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details><div class="pause-exit">'+(testing?'':'<button class="secondary" data-act="restart-pause">Restart mission</button>')+'<button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
     if(Coop.guest){
       body="The host paused the mission.";
       buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<div class="pause-controls"><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
@@ -783,6 +789,7 @@ $("modal").onclick=e=>{
   else if(action==="merchant"&&Campaign.merchantWeapon(run,b.dataset.weapon)){run.merchantVisited=true;syncCampaign(true);screen="";dialog()}
   else if(action==="transponder"&&world===10&&Math.hypot(run.x,run.y)<150){if(Campaign.buyTransponder(profile))run.merchantVisited=true;screen="";dialog()}
   else if(action==="resume")pause();
+  else if(action==="restart-pause")restartPausedMission();
   else if(action==="restart")Coop.redeploy();
   else if(action==="shop")openShop();
   else home();
