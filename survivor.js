@@ -1529,7 +1529,7 @@ function createSurvivorRules(Galaxy,data){
       if(!i)this.events.add(["saber","saberFlight","rotorSweep","staff","sundering","handBladeCast","fulcrumCut"].includes(sound)?sound+"@"+this.pilot:sound);
       if(id==="staff"){
         if(!this.walking)return;
-        this.shots.push({id,reference:true,k:"throw",radius:.08*worldUnits,index:i,x:this.x-Math.cos(this.facing)*18,y:this.y-Math.sin(this.facing)*18,vx:0,vy:0,angle:this.facing,planted:true,life:(w.duration||1000)*Math.min(5,this.stats.duration)/1000,max:(w.duration||1000)*Math.min(5,this.stats.duration)/1000,size:area,damage:power,pierce:999,hit:new Set(),push:1,rehit:w.hitBoxDelay/1000,refresh:this.t+w.hitBoxDelay/1000,evolved});
+        this.shots.push({id,ownerPilot:this.pilot,reference:true,k:"throw",radius:.08*worldUnits,index:i,x:this.x-Math.cos(this.facing)*18,y:this.y-Math.sin(this.facing)*18,vx:0,vy:0,angle:this.facing,planted:true,life:(w.duration||1000)*Math.min(5,this.stats.duration)/1000,max:(w.duration||1000)*Math.min(5,this.stats.duration)/1000,size:area,damage:power,pierce:999,hit:new Set(),push:1,rehit:w.hitBoxDelay/1000,refresh:this.t+w.hitBoxDelay/1000,evolved});
         return;
       }
       if(["saber","sundering"].includes(id)){

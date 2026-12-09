@@ -1523,7 +1523,7 @@ const Galaxy = (() => {
         const heavyBossHit=(e.mini!==undefined||e.rank===2)&&n>=e.maxHp*.08;
         if(!e.ewok&&(heavyBossHit||(e.hp<=0&&(this.kills+1)%5===0)))this.events.add("enemy-"+(e.walker?"droid":e.boar?"beast":(e.voice||enemyVoices[sectorTheme(this.world)][e.rank===2?3:e.role])));
       }
-      if(this.fx.length<90)this.fx.push({k:"spark",weapon:visualWeapon,evolved:this.gear[weapon]===(this.survivor?9:7),x:e.x,y:e.y,a:e.hitAngle||0,r:6+e.r*.5,heavy:n>=e.maxHp*.45,life:.18});
+      if(this.fx.length<90)this.fx.push({k:"spark",weapon:visualWeapon,ownerPilot:owner?.endsWith("/2")?2:undefined,evolved:this.gear[weapon]===(this.survivor?9:7),x:e.x,y:e.y,a:e.hitAngle||0,r:6+e.r*.5,heavy:n>=e.maxHp*.45,life:.18});
       if(e.hp<=0){
         this.walkerSound(e,"Destroy");
         if(e.frozen>this.t&&this.fx.length<110){this.fx.push({k:"shatter",x:e.x,y:e.y,a:e.phase,r:e.r*2,life:.32});this.events.add("shatter")}
@@ -1870,12 +1870,12 @@ const Galaxy = (() => {
         this.damage(e,damage*(rupture?2:1),Math.atan2(dy,dx),0,"staff");
         if(rupture){
           e.brandUntil=0;
-          if(rank===7&&this.fx.length<80)this.fx.push({k:"staffRupture",x:e.x,y:e.y,a:Math.atan2(dy,dx),r:Math.min(24,e.r+8),life:.23});
+          if(rank===7&&this.fx.length<80)this.fx.push({k:"staffRupture",ownerPilot:this.pilot,x:e.x,y:e.y,a:Math.atan2(dy,dx),r:Math.min(24,e.r+8),life:.23});
         }
         else if(!pivot&&along>=0)e.brandUntil=this.t+3+lv*.35;
         hit=true;
       }
-      if(hit||pivot){this.fx.push({k:"staff",x:this.x,y:this.y,r:reach,a,pivot,evolved:rank===7,life:pivot?.43:.32});this.events.add(pivot?"staffPivot":"staff")}
+      if(hit||pivot){this.fx.push({k:"staff",ownerPilot:this.pilot,x:this.x,y:this.y,r:reach,a,pivot,evolved:rank===7,life:pivot?.43:.32});this.events.add(pivot?"staffPivot":"staff")}
       if(!pivot)this.timer.staff=hit?.80*(1-lv*.045)*(1-(this.gear.cell||0)*.08):.12;
     }
     throwIncendiary(rank){
@@ -1993,7 +1993,7 @@ const Galaxy = (() => {
           }
         }
         if(!hits){this.timer[k]=.10;return}
-        this.fx.push({k,x:this.x,y:this.y,a:this.facing,r:reach,width,evolved,life:.32});
+        this.fx.push({k,ownerPilot:this.pilot,x:this.x,y:this.y,a:this.facing,r:reach,width,evolved,life:.32});
         if(evolved)this.randomLightningBolt(this.x+Math.cos(this.facing)*reach*.65,this.y+Math.sin(this.facing)*reach*.65,dividedBladeDamage(rank)*this.might,k,lastHit);
       }else if(k==="rotors"){
         const reach=this.areaRadius(83+lv*12);

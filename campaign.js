@@ -245,20 +245,26 @@ const Campaign=(()=>{
   }
   function sectorRewards(id,p){
     const j=p.journal,account=bank(),entries=[];
-    const add=(name,done,hint)=>entries.push({name,done:!!done,hint});
+    const add=(name,done,hint,kind)=>entries.push({name,done:!!done,hint,kind});
     const recruit={0:14,2:9,4:12,5:19,6:13,11:18}[id];
     if(recruit!==undefined)add(Galaxy.pilots[recruit].name,j.owned.includes(recruit)||account.crew.includes(recruit)||j.eligible.includes(recruit),pilotHints[recruit]);
-    for(const relic of ({1:[0],5:[0],2:[1,2],3:[3,4],8:[5],9:[8],12:[7],4:[9]}[id]||[]))add(relicNames[relic],j.relics.includes(relic),relic===8?"Defeat the ossuary guardian":relic===9?"Defeat the testament keeper with the Kyber Signet":"Recover the marked relic");
+    for(const relic of ({1:[0],5:[0],2:[1,2],3:[3,4],8:[5],9:[8],12:[7],4:[9]}[id]||[]))add(relicNames[relic],j.relics.includes(relic),relic===8?"Defeat the ossuary guardian":relic===9?"Defeat the testament keeper with the Kyber Signet":"Recover the marked relic","relic");
     const stage=campaignStages[id];
     if(stage<4)for(const next of stage===0?[1,5]:[stage+1])add(Galaxy.worlds[next][0],j.maps.includes(next),sectorHints[next]);
     if(id===3)add(Galaxy.worlds[14][0],j.maps.includes(14),sectorHints[14]);
-    if(id===10){add("Merchant transponder",j.relics.includes(6),"Buy from the merchant for 10,000 credits");add(Galaxy.worlds[12][0],j.maps.includes(12),sectorHints[12])}
+    if(id===10){add("Merchant transponder",j.relics.includes(6),"Buy from the merchant for 10,000 credits","relic");add(Galaxy.worlds[12][0],j.maps.includes(12),sectorHints[12])}
     if(id===0||id===6){
       const steps=forceRecallSteps(j);
       entries.push({name:"Force Recall",done:steps.every(step=>step.done),hint:steps.filter(step=>!step.done).map(step=>step.text).join(" · "),steps});
     }
     if(id===1||id===5)add(Galaxy.gear.ration[0],j.draftUnlocks?.includes("ration"),"Find a Salvage Contract");
     return entries;
+  }
+  function sectorObjectives(id,p){
+    const entries=[...sectorRewards(id,p),...sectorCompletion(id,p)];
+    const pending=id===12&&p.journal.relics.includes(7)?[]:entries.filter(entry=>!entry.done)
+      .sort((a,b)=>Number(b.kind==="relic")-Number(a.kind==="relic"));
+    return {pending,completed:entries.filter(entry=>entry.done),relics:pending.filter(entry=>entry.kind==="relic").length};
   }
   function sectorCompletion(id,p){
     const j=p.journal,stage=campaignStages[id],entries=[];
@@ -273,16 +279,6 @@ const Campaign=(()=>{
     return entries;
   }
   function sectorProgress(id,journal){return id===12&&journal.relics.includes(7)?"Completed · Kyber Signet recovered":journal.maps.includes(id)?"Unlocked":sectorHints[id]}
-  function sectorCardCompletion(id,p){
-    const j=p.journal,mark=done=>done?"✓":"○",lines=[];
-    if(campaignStages[id]!==undefined){
-      const normal=j.bossClears?.includes(id+"/normal"),hurry=j.bossClears?.includes(id+"/hurry");
-      lines.push(!normal&&!hurry&&j.hypers.includes(campaignStages[id])?"Boss ✓ · shared campaign record":"Boss · Normal "+mark(normal)+" · Hurry "+mark(hurry));
-    }
-    const normal=j.stageClears?.includes(id+"/normal"),hurry=j.stageClears?.includes(id+"/hurry");
-    lines.push(!normal&&!hurry&&p.wins.includes(id)?"Clear ✓ · mode not recorded":"Clear · Normal "+mark(normal)+" · Hurry "+mark(hurry));
-    return lines.join("\n");
-  }
   function sectorType(id){
     if(id===6)return "Campaign 1B · Optional";
     if(id===5)return "Campaign 2B · Optional";
@@ -471,5 +467,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorCardCompletion,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorObjectives,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();

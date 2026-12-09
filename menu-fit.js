@@ -14,6 +14,7 @@
       const available=container.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
       if(available<1)return;
       content.style.zoom=1;
+      if(id==="menu"&&content.classList.contains("operation"))return;
       if(content.offsetHeight<=available)return;
       let low=0,high=1;
       for(let attempt=0;attempt<9;attempt++){

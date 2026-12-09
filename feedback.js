@@ -572,8 +572,10 @@ const CombatAudio=(()=>{
 })();
 const CombatArt=(()=>{
  const tints={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",throw:"#5dff98",twins:"#b8f4ff",handBlades:"#a65cff",rotors:"#6dff9c",staff:"#ff2e4c",rockets:"#ff8a2a",disc:"#8fdcff",booma:"#b7d94f",darts:"#4fd2ff",flechettes:"#ffbb52",plasmaDarts:"#9c86ff",echo:"#6cc2ff",choke:"#ff1f3d"};
- const saberPalettes={0:["#d99aff"],1:["#80efae"],2:["#bcec81"],4:["#ffffff"],8:["#ff3d48"],9:["#9cff98"],10:["#ff3d48"],11:["#82ff73","#62bdff"],12:["#78bfff","#ff566f"],13:["#ff3d48"],15:["#86ccff"],16:["#79abeb"],19:["#d99aff"],20:["#ff3d48","#ae79ed"]};
+ const saberPalettes={0:["#d99aff"],1:["#80efae"],2:["#5aec50"],4:["#ffffff"],8:["#ff3d48"],9:["#9cff98"],10:["#ff3d48"],11:["#82ff73","#62bdff"],12:["#78bfff","#ff566f"],13:["#ff3d48"],15:["#86ccff"],16:["#79abeb"],19:["#d99aff"],20:["#ff3d48","#ae79ed"]};
+ const saberWeapons=["saber","throw","rotors","twins","handBlades","sundering","staff"];
  function saberColors(pilot,id){
+  if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2];
   if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return ["#ff3d48"];
   if(id==="staff")return ["#ff3d48"];
   if(id==="sundering")return ["#78bfff","#ff566f"];
@@ -583,9 +585,11 @@ const CombatArt=(()=>{
  }
  function saberTint(id,owner,fallback,index=0){
   if(fallback===undefined)return fallback;
-  if((owner.ownerPilot??owner.allyPilot)===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
+  const pilot=owner.ownerPilot??owner.allyPilot;
+  if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2][0];
+  if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
   if(!["saber","throw","rotors"].includes(id))return fallback;
-  const palette=saberPalettes[owner.ownerPilot??owner.allyPilot];
+  const palette=saberPalettes[pilot];
   return palette?.[((owner.saberIndex||0)+index)%palette.length]||fallback;
  }
  const sparks={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",choke:"#ff1f3d",staff:"#ff2e4c",cleave:"#ff2e55",arc:"#b98aff",remote:"#5fe4ff",rotors:"#6dff9c",twins:"#b8f4ff",sundering:"#c89cff",echo:"#6cc2ff"};
@@ -670,7 +674,7 @@ const CombatArt=(()=>{
    for(const sign of [-1,1])glow(g,f.x,f.y+sign*y,Math.min(22,f.r),f.evolved?"#97ffe2":"#8cdfe5",.55);
   }
   else if(f.k==="crossfire")glow(g,f.x+Math.cos(f.a)*24,f.y+Math.sin(f.a)*24,22,"#ff3d6e",Math.min(1,f.life/.17)*.6);
-  else if(f.k==="spark"&&sparks[f.weapon])glow(g,f.x,f.y,Math.max(10,(f.r||8)*(f.evolved?2.6:2)),sparks[f.weapon],Math.min(1,f.life/.18)*.7);
+  else if(f.k==="spark"&&sparks[f.weapon])glow(g,f.x,f.y,Math.max(10,(f.r||8)*(f.evolved?2.6:2)),f.ownerPilot===2?saberTint(f.weapon,f,sparks[f.weapon]):sparks[f.weapon],Math.min(1,f.life/.18)*.7);
   else if(f.k==="gripMark")glow(g,f.x,f.y,Math.max(12,f.r*1.4),"#ff1f3d",Math.min(1,f.life/.28)*.55);
  }
   function line(g,x,y,endX,endY,color,width){
@@ -1132,8 +1136,8 @@ const CombatArt=(()=>{
       g.rotate(reduce?.6:t*14);g.scale(b.size,b.size);
       const count=b.id==="rotors"&&b.evolved?4:2;
       for(let i=0;i<count;i++){
-        const tint=b.id==="staff"?"#ff3d48":saberTint("rotors",b,i%2?"#62bdff":"#82ff73",i);
-        g.strokeStyle=b.id==="staff"?"#ff435a75":saberTint("rotors",b,"#81e4a8",i)+"85";
+        const tint=saberTint(b.id,b,b.id==="staff"?"#ff3d48":i%2?"#62bdff":"#82ff73",i);
+        g.strokeStyle=b.id==="staff"?saberTint("staff",b,"#ff435a")+"75":saberTint("rotors",b,"#81e4a8",i)+"85";
         g.lineWidth=b.evolved?4:2;g.beginPath();g.arc(0,0,b.evolved?19:16,-1.28,-.07);g.stroke();
         blade(g,16,tint);
         g.rotate(Math.PI*2/count);
@@ -1269,7 +1273,7 @@ const CombatArt=(()=>{
     choke:["inward","#ff586b"],well:["inward","#c19aff"],siphon:["inward","#88ffc3"]
   };
   function weaponImpact(g,f,color,reduce){
-    const [shape,tint=color]=impacts[f.weapon],fade=Math.min(1,f.life/.18);
+    const [shape,base=color]=impacts[f.weapon],tint=f.ownerPilot===2?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
     const spread=reduce?.45:1-fade,r=f.r*(f.evolved?1.6:1.15);
     const core=r*(.45+spread);
     g.save();g.rotate(f.a||0);g.globalAlpha=fade*.9;
@@ -1416,22 +1420,22 @@ const CombatArt=(()=>{
       for(let end=0;end<2;end++){
         g.rotate(Math.PI);
         const tail=reduce?.85:1.12+turn*.85;
-        for(const [inset,tint] of [[0,"#bb193b94"],[.06,"#ff4b4cd9"],[.12,"#ffe6d7"]]){
+        for(const [inset,tint] of [[0,saberTint("staff",f,"#bb193b")+"94"],[.06,saberTint("staff",f,"#ff4b4c")+"d9"],[.12,"#ffe6d7"]]){
           const radius=f.r*(1-inset);
           g.fillStyle=tint;g.beginPath();g.arc(0,0,radius,-tail*(1-inset*4),0);
           g.quadraticCurveTo(radius*.68,-radius*.47,radius*Math.cos(-tail*(1-inset*4)),radius*Math.sin(-tail*(1-inset*4)));g.fill();
         }
-        g.strokeStyle="#ff5353";g.lineWidth=5;g.beginPath();g.moveTo(10,0);g.lineTo(f.r*.89,0);g.stroke();
+        g.strokeStyle=saberTint("staff",f,"#ff5353");g.lineWidth=5;g.beginPath();g.moveTo(10,0);g.lineTo(f.r*.89,0);g.stroke();
         g.strokeStyle="#fff0db";g.lineWidth=1.6;g.stroke();
       }
     }else if(f.k==="staffRupture"){
       const fade=Math.min(1,f.life/.23);g.rotate(f.a);g.globalAlpha=fade;
       const r=f.r*(reduce?.8:1.2-fade*.45);
-      Art.poly(g,"#ff6451",[-r,0,-3,-2,-1,-r*.58,2,-2,r,0,3,2,1,r*.58,-2,2]);
+      Art.poly(g,saberTint("staff",f,"#ff6451"),[-r,0,-3,-2,-1,-r*.58,2,-2,r,0,3,2,1,r*.58,-2,2]);
       g.fillStyle="#fff0ba";g.fillRect(-2,-2,4,4);
     }else if(f.k==="booma"||f.k==="staff"){
       g.globalAlpha=p;g.rotate(f.a||0);const burst=f.k==="booma";
-      for(const [line,tint] of [[f.evolved?9:6,burst?(f.tank?"#ff753e":"#5c80fd"):"#ef3d3b"],[2,burst?(f.tank?"#ffe2a8":"#c5edff"):"#ffd4be"]]){
+      for(const [line,tint] of [[f.evolved?9:6,burst?(f.tank?"#ff753e":"#5c80fd"):saberTint("staff",f,"#ef3d3b")],[2,burst?(f.tank?"#ffe2a8":"#c5edff"):"#ffd4be"]]){
         g.strokeStyle=tint;g.lineWidth=line;g.beginPath();
         if(burst)g.arc(0,0,f.r*(.35+age*.65),0,Math.PI*2);
         else for(const dir of [-1,1]){g.moveTo(dir*10,dir*5);g.quadraticCurveTo(dir*f.r*.6,-dir*12,dir*f.r,-dir*4)}
@@ -1765,7 +1769,7 @@ const CombatArt=(()=>{
         if(!reduce)line(g,r*.45,1,r*.8,0,"#a1deee",1.2);
       }
     }else if(f.k==="spark"&&["saber","throw","bolt","caster","arc"].includes(f.weapon)){
-      const slash=f.weapon==="saber"||f.weapon==="throw",tint=slash?color:f.weapon==="arc"?"#cba8ff":f.weapon==="caster"?"#abfc7b":"#ffb389";
+      const slash=f.weapon==="saber"||f.weapon==="throw",tint=slash?(f.ownerPilot===2?saberTint(f.weapon,f,color):color):f.weapon==="arc"?"#cba8ff":f.weapon==="caster"?"#abfc7b":"#ffb389";
       const hit=Math.max(0,f.life/.18),r=f.r*(1.6-hit*.5);g.globalAlpha=hit;g.rotate(f.a+(slash?-.7:0));
       Art.poly(g,tint,[-r*.8,0,0,-3,r*1.7,-1,3,3]);
       line(g,-r*.45,0,r*1.3,0,"#fffde9",1.8);

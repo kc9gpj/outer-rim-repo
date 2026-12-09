@@ -1030,23 +1030,52 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
 
 #modal .mode-choice .choices.fallback-rewards { grid-template-columns:minmax(0,1fr); }
 
-#sectors :is(.sector-type,.sector-progress,.sector-clears){font-size:10px;line-height:1.15;color:#b8c8d4;flex-basis:100%;text-align:center}
-#sectors .sector-type{color:#a6d9e6;font-weight:700}
+#menu.choose-sector .briefing{overflow-y:auto}
+.sector-board{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(240px,1fr);gap:12px;align-items:start}
+.sector-heading{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.sector-heading h2{display:block;margin:0;font-size:clamp(16px,2.5vmin,21px)}
+.sector-heading small{font-size:12px;color:#b8c8d4}
+.sector-relic-key,.sector-relic-flag{color:#1f1707;background:#ebc476;border-radius:50%;font-weight:700;text-align:center;width:16px;height:16px;line-height:16px}
+.sector-relic-key{display:inline-block}
+#sectors .sector{position:relative}
+#sectors .sector-relic-flag{position:absolute;top:4px;right:4px;font-size:11px}
+#sectors .sector-progress{font-size:11px;line-height:1.2;color:#f2c78d;flex-basis:100%;text-align:center}
 #sectors .sector.locked canvas{filter:grayscale(1);opacity:.55}
-#sectors .sector.locked .sector-progress{color:#efc689}
-.sector-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
-.sector-heading small{font-size:11px;color:#b8c8d4}
-#sector-rewards,#sector-completion{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12px;line-height:1.25}
-#sector-completion .sector-boss-status{flex-basis:100%}
-:is(#sector-rewards,#sector-completion) .earned{color:#9edbc2}
-:is(#sector-rewards,#sector-completion) .pending{color:#bbc4ce}
-#sector-rewards .sector-reward-steps{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 8px}
+#sectors .sector.locked .sector-progress{color:#aebbc5}
+#sectors .sector.all-done .sector-progress{color:#9edbc2}
 
 #menu .operation #sectors{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:start}
-#sectors .sector-group{flex:var(--sector-count) 1 0;min-width:0;margin:0}
+#sectors .sector-group{flex:var(--sector-count) 1 max(80px,calc(var(--sector-count)*65px));min-width:0;margin:0}
 #sectors .sector-group:first-child{flex-basis:100%}
 #sectors .sector-group h3{margin:0 0 3px;font-size:11px;line-height:1.2;color:#a6d9e6}
 #sectors .sector-group-grid{display:grid;grid-template-columns:repeat(var(--sector-count),minmax(0,1fr));gap:3px}
 #sectors .sector-group .sector{width:100%;height:100%}
 
-#sectors .sector-clears{white-space:pre-line}
+#sector-detail{min-width:0;padding:10px 12px}
+#sector-kind{font-size:11px;color:#a6d9e6}
+#sector-title,#sector-task-title{margin:0}
+#sector-detail #objective{font-size:13px;color:#bac8d4;font-weight:400}
+.sector-task-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:9px}
+#sector-task-count{font-size:12px;color:#f2c78d}
+#sector-rewards,#sector-completion,.sector-task-steps{margin:4px 0;padding:0;list-style:none}
+#sector-rewards li,#sector-completion li{padding:3px 0;border-top:1px solid #8ca1b02e;font-size:13px;line-height:1.3}
+#sector-rewards summary{list-style:none;padding:0}
+#sector-rewards summary::-webkit-details-marker{display:none}
+#sector-rewards summary::after{content:"+";float:right;color:#9db4c5}
+#sector-rewards details[open]>summary::after{content:"−"}
+#sector-rewards summary>span:nth-child(2){display:inline-block;max-width:calc(100% - 37px);vertical-align:top}
+.sector-task-icon{display:inline-block;width:22px;font-weight:700;color:#a1b4c5}
+.relic-task>.sector-task-icon,.relic-task>details>summary .sector-task-icon{color:#f2c78d}
+.earned>.sector-task-icon{color:#9edbc2}
+#sector-rewards details p,.sector-task-steps{margin:3px 0 0 22px;color:#b8c8d4;font-size:12px}
+#sector-rewards .sector-task-steps li{border:0;padding:2px 0;font-size:12px}
+#sector-task-empty,#sector-detail #brief{margin:4px 0;color:#b8c8d4;font-size:12px}
+#sector-records>summary,#sector-briefing>summary{padding:4px 0;font-size:12px}
+@media (max-width:760px){
+  .sector-board{grid-template-columns:minmax(0,1fr);gap:6px}
+}
+@media (max-width:480px){
+  #sectors .sector-group:first-child .sector-group-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #sectors .sector-group{flex-basis:max(58px,calc(var(--sector-count)*50px))}
+  #sectors .sector-group:first-child{flex-basis:100%}
+}

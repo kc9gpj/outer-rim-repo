@@ -41,11 +41,28 @@ test('old clears are labelled without inventing mode-specific completions',()=>{
   assert.equal(labels.filter(e=>e.done).length,2);
   assert.ok(labels.filter(e=>e.done).every(e=>/^(Earlier|Shared)/.test(e.name)));
   assert.ok(!c.sectorCompletion(5,p).find(e=>e.name.startsWith('Normal 25-min')).done);
-  assert.equal(c.sectorCardCompletion(1,p),'Boss ✓ · shared campaign record\nClear ✓ · mode not recorded');
-  assert.equal(c.sectorCardCompletion(5,p),'Boss ✓ · shared campaign record\nClear · Normal ○ · Hurry ○');
+  assert.deepEqual(Array.from(c.sectorObjectives(1,p).completed,e=>e.name),Array.from(labels.filter(e=>e.done),e=>e.name));
+  assert.ok(c.sectorObjectives(5,p).completed.some(e=>e.name.startsWith('Shared')));
+  assert.equal(c.sectorObjectives(1,p).pending.filter(e=>/^(Normal|Hurry)/.test(e.name)).length,4);
   p.journal.bossClears=['1/hurry'];p.journal.stageClears=['1/normal'];
-  assert.equal(c.sectorCardCompletion(1,p),'Boss · Normal ○ · Hurry ✓\nClear · Normal ✓ · Hurry ○');
-  assert.equal(c.sectorCardCompletion(7,p),'Clear · Normal ○ · Hurry ○');
+  assert.deepEqual(Array.from(c.sectorObjectives(1,p).completed,e=>e.name),['Normal clear · 30 min','Hurry 25-min boss (12:30)']);
+  assert.equal(c.sectorObjectives(7,p).pending.length,2);
+});
+
+test('sector objectives put missing relics first and suppress impossible Ilum replays',()=>{
+  const c=campaign(),p=c.profile();
+  const endor=()=>c.sectorObjectives(2,p);
+  assert.equal(endor().relics,2);
+  assert.equal(endor().pending[0].kind,'relic');
+  p.journal.relics.push(1,2);
+  assert.equal(endor().relics,0);
+  assert.equal(endor().completed.filter(e=>e.kind==='relic').length,2);
+  assert.equal(c.sectorObjectives(12,p).relics,1);
+  p.journal.relics.push(7);
+  const ilum=c.sectorObjectives(12,p);
+  assert.equal(ilum.pending.length,0);
+  assert.equal(ilum.relics,0);
+  assert.ok(ilum.completed.some(e=>e.name===Galaxy.relicNames[7]));
 });
 
 test('co-op completion evidence awards the same planet and mode to guests',()=>{

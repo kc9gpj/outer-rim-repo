@@ -16,13 +16,13 @@ function bowcaster(g,x,y){F(g,"#5a432e",[x-6,y-1,x+7,y-1.6,x+8,y,x+1.4,y+.6,x+.6
 const H=[
 {sk:["#7a4b36","#4a2b20"],cl:["#c8a275","#8a6646"],rb:["#5e4231","#3a281d"],lg:["#a98760","#6f553b"],bt:["#3b2c24","#1d1612"],ar:["#c8a275","#8a6646"],sw:6.5,w:1,h:1.04,sk1:1,sl:9.5,ang:-1.05,len:17,two:1},
 {sk:["#e9b68c","#b47f5c"],cl:["#2e3238","#16191d"],rb:["#2e3238","#16191d"],lg:["#2a2e34","#131518"],bt:["#202328","#0c0e10"],ar:["#2e3238","#16191d"],hd:"#1a1d21",sw:6,w:1,h:1,ang:-1.4,len:17,two:1},
-{sk:["#a3ba72","#677d45"],cl:["#cdb88f","#93805d"],rb:["#8a7452","#594832"],lg:["#a3ba72","#677d45"],bt:["#a3ba72","#677d45"],ar:["#cdb88f","#93805d"],sw:5.5,w:.95,h:.6,sk1:3,sl:14.6,ang:-.9,len:12,hx:5.6,hy:-2},
+{sk:["#a3ba72","#677d45"],cl:["#cdb88f","#93805d"],rb:["#8a7452","#594832"],lg:["#a3ba72","#677d45"],bt:["#a3ba72","#677d45"],ar:["#cdb88f","#93805d"],sw:5.5,w:.95,h:.6,sk1:3,sl:14.6,ang:-.9,len:14,hx:5.6,hy:-2},
 {sk:["#eef1f0","#9aa7ad"],cl:["#1c2126","#0e1114"],lg:["#eef1f0","#9aa7ad"],bt:["#eef1f0","#9aa7ad"],ar:["#eef1f0","#9aa7ad"],hd:"#1c2126",sw:6.8,w:1.14,h:1,gun:1,two:1,lw:1.18},
 {sk:["#dc7a42","#a04e28"],cl:["#a8433a","#6b2522"],rb:["#a8433a","#6b2522"],lg:["#4d525c","#2a2e35"],bt:["#6a4535","#3c271e"],ar:["#dc7a42","#a04e28"],sw:5,w:.95,h:1,sk1:1,sl:6,ang:2,len:13,hx:7,hy:1,shoto:1,bw:1.7},
 {sk:["#f1c29d","#c08e6b"],cl:["#f4f2ea","#bdb9ad"],rb:["#f4f2ea","#bdb9ad"],lg:["#f4f2ea","#bdb9ad"],bt:["#d9d5c8","#9e9a8e"],ar:["#f4f2ea","#bdb9ad"],sw:4.8,w:.95,h:.98,sk1:2,gun:2},
 {sk:["#8d5f3c","#5a3a24"],cl:["#8d5f3c","#5a3a24"],lg:["#8d5f3c","#5a3a24"],bt:["#6d472c","#3e2817"],ar:["#8d5f3c","#5a3a24"],sw:7.6,w:1.12,h:1.14,gun:3,two:1,lw:1.5},
 {sk:["#d27c4c","#934a2b"],cl:["#7b5a3e","#4f3920"],rb:["#3b2e27","#211914"],lg:["#5d4531","#3a2a1d"],bt:["#2c221c","#15100c"],ar:["#7b5a3e","#4f3920"],sw:7,w:1.05,h:1.04,sk1:1,sl:10,cape:1,ang:-.75,len:17,hx:6.4,hy:-1},
-{sk:["#2b3038","#12151a"],cl:["#2b3038","#12151a"],rb:["#1c2026","#0b0d10"],lg:["#262a31","#101216"],bt:["#2f343c","#121418"],ar:["#2b3038","#12151a"],hd:"#1a1d22",sw:7.6,w:1.1,h:1.1,sk1:3,sl:11,cape:1,ang:.5,len:16,two:1,lw:1.2},
+{sk:["#2b3038","#12151a"],cl:["#2b3038","#12151a"],rb:["#1c2026","#0b0d10"],lg:["#262a31","#101216"],bt:["#2f343c","#121418"],ar:["#2b3038","#12151a"],hd:"#1a1d22",sw:7.6,w:1.1,h:1.1,sk1:3,sl:11,cape:1,ang:.5,len:22,two:1,lw:1.2},
 {sk:["#77bd78","#396e50"],cl:["#ad8c60","#66513c"],rb:["#845c3c","#523a29"],lg:["#7d654c","#483a30"],bt:["#4b372b","#2b211a"],ar:["#ad8c60","#66513c"],sw:6,w:1,h:1.02,sk1:1,sl:9,ang:-1.13,len:17,two:1},
 {sk:["#c8b9a8","#82766e"],cl:["#37323d","#201e26"],rb:["#302d37","#18171e"],lg:["#353039","#201d24"],bt:["#28252f","#141218"],ar:["#423b47","#25222b"],sw:6,w:1,h:.97,sk1:3,sl:12,cape:1,hx:9,hy:-5},
 {sk:["#ded7b9","#979783"],cl:["#c0c1ae","#676d64"],rb:["#453e40","#28272a"],lg:["#b1b7ab","#5b655e"],bt:["#9b9e8f","#4e5954"],ar:["#cccbb6","#737a6d"],sw:7.5,w:1.06,h:1.1,cape:1,hx:8,hy:-4,ang:-1,len:14,bw:1.7,shoto:1}
@@ -553,7 +553,11 @@ function accentPose(id,actor,time,identity){
     default:return false;
   }
 }
-const heldSaberTips={"8":[[[17,-56],[17,-56],[16,-57],[17,-56],[19,-56]],[[17,-55],[16,-56],[16,-56],[16,-56],[17,-55],[18,-55],[19,-55],[18,-55]]],"19":[[[17,-48],[18,-48],[17,-50],[18,-48],[20,-48]],[[17,-48],[18,-48],[17,-50],[18,-48],[20,-48]]]};
+const heldSaberTips={
+  2:[[[15,-29],[16,-29],[15,-31],[16,-29],[17,-29]]],
+  8:[[[17,-56],[17,-56],[16,-57],[17,-56],[19,-56]],[[17,-55],[16,-56],[16,-56],[16,-56],[17,-55],[18,-55],[19,-55],[18,-55]]],
+  19:[[[17,-48],[18,-48],[17,-50],[18,-48],[20,-48]],[[17,-48],[18,-48],[17,-50],[18,-48],[20,-48]]]
+};
 function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false,time=motion?.t,identity=motion){
   if(operativeAtlas?.naturalWidth===720){
     const cycle=motion?.walkCycle||0;
@@ -569,8 +573,20 @@ function operative(g,id,x,y,s=1,armed=true,motion=null,reduce=false,time=motion?
     g.drawImage(atlas,column*72,(walk?walkRows[id]:row)*72,72,72,-31,-68,72,72);
     if(armed&&heldSaberTips[id]){
       const [tx,ty]=heldSaberTips[id][Number(walk)][walk?frame-1:frame];
-      g.fillStyle=id===8?"#ff5965":"#d986ff";g.fillRect(tx,ty-1,2,1);g.fillRect(tx+1,ty-2,1,1);
-      g.fillStyle="#fff0ff";g.fillRect(tx+1,ty-1,1,1);
+      if(id===8){
+        for(let rise=0;rise<8;rise++){
+          const x=tx+Math.round(rise*.35),y=ty-rise;
+          g.fillStyle="#ff2828";g.fillRect(x-1,y,3,1);
+          g.fillStyle="#ffcabb";g.fillRect(x,y,1,1);
+        }
+        g.fillStyle="#ff2828";g.fillRect(tx+3,ty-8,1,1);
+      }else if(id===2){
+        g.fillStyle="#5aec50";g.fillRect(tx,ty,2,1);g.fillRect(tx+1,ty-1,2,1);g.fillRect(tx+3,ty-2,1,1);
+        g.fillStyle="#dbf5c3";g.fillRect(tx,ty,1,1);g.fillRect(tx+1,ty-1,1,1);
+      }else{
+        g.fillStyle="#d986ff";g.fillRect(tx,ty-1,2,1);g.fillRect(tx+1,ty-2,1,1);
+        g.fillStyle="#fff0ff";g.fillRect(tx+1,ty-1,1,1);
+      }
     }
     g.restore();return;
   }
@@ -825,7 +841,7 @@ function useSector(w){
   if(typeof Image!=="function")return;
   sectorSheet=new Image();
   sectorSheet.onload=()=>{if(cachedSector===w){bodyFrames.clear();troopSheets.clear()}};
-  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v="+([0,2,4,7,12].includes(w)?"enemy-roster1":"motion2");
+  sectorSheet.src="media/field-sprites/sector-"+w+".webp?v="+(w===6?"veermok1":[0,2,4,7,12].includes(w)?"enemy-roster1":"motion2");
 }
 function sectorSprite(w,role,boss,mini,variant){
   if(boss)return w<7?15:6;
@@ -882,12 +898,18 @@ function cloneTrooper(g,p){
   rifle(g,5,-4);limb(g,"#d7dfe0","#7c8991",-3,-9,2,-4,1.8,1.3);
 }
 function veermok(g,p){
-  const roll=Math.sin(p)*2;
-  for(const sign of [-1,1])bone(g,"#765347","#483a36",-4,0,-8+roll*sign,4,-6+roll*sign,8,3,2,1.8);
-  F(g,"#936855",[-14,-2,-15,-8,-10,-13,-4,-15,4,-13,11,-10,14,-6,9,-3,4,2,-6,3]);
-  bone(g,"#805949","#50392f",4,-10,13,-4+roll,17,6+roll,4,3.3,2.5);
-  F(g,"#a57967",[4,-13,6,-17,13,-16,16,-13,15,-10,18,-8,13,-6,9,-8,7,-11]);
-  D(g,"#3a2826",[8,-14,15,-13,13,-12,9,-12]);D(g,"#efdfba",[14,-9,16,-8,14,-6]);
+  const reach=Math.sin(p)*4,knee=Math.cos(p)*2;
+  bone(g,"#302c39","#24222c",-6,-7,-11-knee,1,-16-knee,6,3.4,1.9,1.2);
+  bone(g,"#373641","#24222c",7,-12,8-reach,-3,15-reach,7,4,2.6,2.1);
+  bone(g,"#625d68","#3d3944",-5,-8,-5+knee,0,-7+knee,7,3.1,1.9,1.6);
+  F(g,"#30303a",[-17,-10,-13,-17,-10,-18,-10,-22,-7,-20,-3,-24,-2,-22,2,-26,3,-23,7,-25,8,-22,11,-22,13,-17,12,-10,7,-5,4,-7,1,-3,-3,-6,-7,-4,-9,-7,-13,-7]);
+  D(g,"#555763",[-15,-13,-9,-18,0,-21,6,-21,9,-17,7,-14,4,-16,0,-14,1,-18,-5,-15,-7,-16,-12,-12]);
+  bone(g,"#3d3e49","#252530",4,-14,5+reach,-5,10+reach,5,4.1,3,2.2);
+  hand(g,"#686471",11+reach,6);
+  D(g,"#c9c6b3",[9+reach,7,10+reach,9,11+reach,7,12+reach,9,13+reach,7,14+reach,8,15+reach,6]);
+  F(g,"#625d68",[7,-18,9,-22,14,-23,17,-19,15,-17,19,-15,18,-13,22,-13,20,-11,17,-11,17,-9,13,-9,10,-12,8,-13]);
+  D(g,"#ffce64",[14,-19,16,-19,15,-17]);
+  D(g,"#c9c6b3",[17,-12,21,-12,19,-10,18,-11,17,-10]);
 }
 function fieldTroop(g,world,form,p){
   const accent="#"+Galaxy.worlds[world][3];

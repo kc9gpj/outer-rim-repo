@@ -198,6 +198,66 @@ function showOperativeIntel(id){
   for(const panel of $("trait").children)panel.setAttribute("aria-hidden",String(panel.dataset.id!==String(id)));
   $("intel-preview").textContent=id!==pilot?"Preview only · "+pilots[pilot].name+" is selected":"";
 }
+function sectorTask(entry,done=false){
+  const row=document.createElement("li");
+  row.className=done?"earned":entry.kind==="relic"?"relic-task":"pending";
+  const icon=document.createElement("span"),text=document.createElement("span");
+  icon.className="sector-task-icon";icon.textContent=done?"✓":entry.kind==="relic"?"!":"○";
+  icon.setAttribute("aria-hidden","true");text.textContent=entry.name;
+  if(done||!entry.hint){row.append(icon,text);return row}
+  const detail=document.createElement("details"),summary=document.createElement("summary");
+  summary.append(icon,text);detail.append(summary);
+  if(entry.steps){
+    const steps=document.createElement("ul");
+    steps.className="sector-task-steps";
+    steps.append(...entry.steps.map(step=>sectorTask({name:step.text},step.done)));
+    detail.append(steps);
+  }else{
+    const hint=document.createElement("p");hint.textContent=entry.hint;detail.append(hint);
+  }
+  row.append(detail);return row;
+}
+function renderSectorIntel(id,objectives,preview){
+  const intel=$("sector-detail"),records=$("sector-records"),briefing=$("sector-briefing");
+  if(intel.dataset.sector!==String(id)){records.open=false;briefing.open=false;intel.dataset.sector=id}
+  const journal=profile.journal,retired=id===12&&journal.relics.includes(7);
+  const locked=preview&&!retired;
+  let {pending,completed}=objectives,objective="",progress="";
+  $("sector-title").textContent=worlds[id][0];
+  $("sector-kind").textContent=Campaign.sectorType(id);
+  $("sector-task-title").textContent=locked?"How to unlock":"To do";
+  briefing.hidden=preview||retired;
+  if(retired){
+    objective="Kyber Signet recovered.";
+  }else if(locked){
+    const plan=Campaign.sectorUnlockPlan(id,journal);
+    progress=plan.progress;
+    objective=plan.checklist?plan.steps[0]:plan.steps.length?"Recover the remaining relics.":Campaign.sectorProgress(id,journal);
+    pending=plan.checklist?plan.checklist.filter(entry=>!entry.done):plan.steps.map(step=>{
+      const [name,hint]=step.split(" · ");return {name,hint,kind:"relic"};
+    });
+    completed=plan.checklist?.filter(entry=>entry.done)||[];
+  }else{
+    const special={6:"Defeat Darth Maul in the eastern generator.",12:"Follow the passage east and recover the Kyber Signet.",13:"Defeat the Son at the altar."};
+    objective=special[id]||"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[id]].mods.TimeLimit,profile.fast)+".";
+    const brief={
+      6:"Enter the generator whenever you’re ready. Stay outside it to keep surviving without starting the duel.",
+      7:"Clear a path through stationary spore colonies.",
+      8:"Patrols from a different normal sector arrive each minute.",
+      9:"Hunt the ossuary guardian south of spawn.",
+      10:"Pause at spawn to visit the merchant."+(journal.relics.includes(7)?"":" Watch for the eclipse at "+missionTime(840,profile.fast)+"."),
+      11:"Face waves of arena bosses. Force Recall draws field upgrades inside the arena."
+    }[id];
+    $("brief").textContent=brief||"Break supply containers for bacta and Galactic Credits."+([0,2,4].includes(id)?" Follow the signal to the guarded rescue pod.":"");
+  }
+  $("objective").textContent=objective;
+  $("sector-task-count").textContent=progress||(!locked&&pending.length?pending.length+" left":"");
+  $("sector-rewards").replaceChildren(...pending.map(entry=>sectorTask(entry)));
+  $("sector-task-empty").hidden=locked||pending.length>0;
+  $("sector-completion").replaceChildren(...completed.map(entry=>sectorTask(entry,true)));
+  records.hidden=completed.length===0;
+  $("sector-records-title").textContent="Completed ("+completed.length+")";
+}
 function select(){
   showPlayTime();shop();
   if(Coop.guest||sectorPreview!==null&&Campaign.sectorUnlocked(sectorPreview,profile))sectorPreview=null;
@@ -220,76 +280,33 @@ function select(){
     button.classList.toggle("unrecruited",!!hint);
     button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
+  let viewedObjectives;
   for(const button of $("sectors").querySelectorAll(".sector")){
     const id=Number(button.dataset.id),journal=profile.journal;
-    const recorded=journal.maps.includes(id),playable=Campaign.sectorUnlocked(id,profile);
-    const completed=id===12&&journal.relics.includes(7),locked=!recorded&&!playable;
+    const playable=Campaign.sectorUnlocked(id,profile),retired=id===12&&journal.relics.includes(7);
     const viewed=id===viewedSector;
     button.disabled=Coop.guest&&!playable;
-    button.classList.toggle("locked",!playable);
+    button.classList.toggle("locked",!playable&&!retired);
     button.classList.toggle("on",viewed);
     button.setAttribute("aria-pressed",String(viewed));
-    button.firstChild.getContext("2d").drawImage(Art.orb(id,playable),0,0,48,48);
-    const rewards=Campaign.sectorRewards(id,profile),earned=rewards.filter(r=>r.done).length;
-    const progress=button.querySelector(".sector-progress"),clears=button.querySelector(".sector-clears");
-    progress.textContent=completed?"Completed":locked?"Locked":"Unlocked";
-    if(locked){
-      const plan=Campaign.sectorUnlockPlan(id,journal);
-      clears.textContent=plan.progress||"View requirements";
-      button.title=Campaign.sectorProgress(id,journal);
-    }else{
-      if(rewards.length)progress.textContent+=" · "+earned+"/"+rewards.length+" rewards";
-      clears.textContent=Campaign.sectorCardCompletion(id,profile);
-      button.title=completed?"Kyber Signet recovered":worlds[id][0];
-    }
+    button.firstChild.getContext("2d").drawImage(Art.orb(id,playable||retired),0,0,48,48);
+    const objectives=playable||viewed?Campaign.sectorObjectives(id,profile):null;
+    if(viewed)viewedObjectives=objectives;
+    const left=objectives?.pending.length||0,relics=playable?objectives.relics:0;
+    const done=retired||playable&&left===0;
+    const status=done?"✓ Complete":!playable?"Locked":left+" left";
+    button.classList.toggle("all-done",done);
+    button.querySelector(".sector-progress").textContent=status;
+    button.querySelector(".sector-relic-flag").hidden=!relics;
+    button.setAttribute("aria-label",worlds[id][0]+", "+(done?"complete":status)+(relics?", "+relics+" missing "+(relics===1?"relic":"relics"):""));
   }
-  if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
-  if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
-  $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
-  if(world>=7){
-    const briefing=["Clear a path through stationary spore colonies.","Patrols from a different normal sector arrive each minute.","Hunt the ossuary guardian south of spawn.","Collect field upgrades around the platforms. Pause at spawn to visit the merchant."+(profile.journal.relics.includes(7)?"":" Watch for the eclipse at "+missionTime(840,profile.fast)+"."),"Face successive waves of arena bosses. Force Recall draws field upgrades inside the arena.","Follow the passage east and recover the kyber signet.","Defeat the Son at the altar."];
-    $("brief").textContent=briefing[world-7];if(world>=12)$("objective").textContent=briefing[world-7];
-  }
-  $("sector-completion").replaceChildren(...Campaign.sectorCompletion(world,profile).map(entry=>{
-    const label=document.createElement("span");label.className=entry.done?"earned":"pending";label.textContent=(entry.done?"✓ ":"○ ")+entry.name;label.setAttribute("aria-label",entry.name+" · "+(entry.done?"Completed":"Not recorded"));return label;
-  }));
-  $("sector-rewards").replaceChildren(...Campaign.sectorRewards(world,profile).map(reward=>{
-    const label=document.createElement("span");
-    label.className=reward.done?"earned":"pending";label.textContent=(reward.done?"Unlocked · ":"Locked · ")+reward.name;
-    if(reward.steps&&!reward.done){
-      label.classList.add("sector-reward-steps");
-      for(const step of reward.steps){
-        const detail=document.createElement("span");
-        detail.className=step.done?"earned":"pending";detail.textContent=(step.done?"✓ ":"○ ")+step.text;
-        label.append(detail);
-      }
-    }else{
-      label.title=reward.done?"Unlocked":reward.hint;
-      label.setAttribute("aria-label",reward.name+" · "+(reward.done?"Unlocked":reward.hint));
-    }
-    return label;
-  }));
-  $("launch").disabled=sectorPreview!==null;
-  if(!Coop.guest)$("launch").textContent=sectorPreview===null?(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0]:"Select an unlocked sector to deploy";
-  if(sectorPreview!==null){
-    const completed=sectorPreview===12&&profile.journal.relics.includes(7);
-    const plan=completed?{progress:"",steps:[]}:Campaign.sectorUnlockPlan(sectorPreview,profile.journal);
-    $("objective").textContent=worlds[sectorPreview][0]+" · "+(completed?"Completed":"How to unlock")+(plan.progress?" · "+plan.progress:"");
-    $("brief").textContent=plan.summary||Campaign.sectorProgress(sectorPreview,profile.journal);
-    $("sector-completion").replaceChildren(...plan.steps.map(step=>{
-      const label=document.createElement("span");label.textContent=step;return label;
-    }));
-    for(const entry of plan.checklist||[]){
-      const label=document.createElement("span");
-      label.className="sector-boss-status "+(entry.done?"earned":"pending");
-      label.textContent=(entry.done?"✓ Counted · ":"○ Missing boss · ")+entry.name;
-      $("sector-completion").append(label);
-    }
-    $("sector-rewards").replaceChildren();
-  }
+  renderSectorIntel(viewedSector,viewedObjectives,sectorPreview!==null);
+  const deployable=sectorPreview===null&&Campaign.sectorUnlocked(viewedSector,profile);
+  $("launch").disabled=!deployable;
+  if(!Coop.guest)$("launch").textContent=deployable?(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0]:"Select an unlocked sector to deploy";
   $("launch").className=savedMission&&!Coop.guest?"secondary":"primary";
   $("continue").hidden=!savedMission;
-  if(Coop.guest){$("objective").textContent="Join the host with your selected operative.";$("continue").hidden=true}
+  if(Coop.guest)$("continue").hidden=true;
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+missionTime(savedMission.stageTime,savedMission.fast)+(savedMission.fast?" · HURRY":"");
 }
 rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{if(Campaign.unlockHint(i,profile)&&!Campaign.recruit(profile,i)){showOperativeIntel(i);return}profile.pilot=pilot=i;Campaign.saveProfile(profile);select();pilotCue(i)};$("pilots").append(b)});
@@ -298,19 +315,20 @@ sectorGroups.forEach(([name,ids])=>{
   const section=document.createElement("section"),heading=document.createElement("h3"),grid=document.createElement("div");
   section.className="sector-group";
   section.style.setProperty("--sector-count",ids.length);
-  heading.id="sector-group-"+name.toLowerCase();heading.textContent=name==="Campaign"?"Campaign · B planets are optional alternate routes":name;
+  heading.id="sector-group-"+name.toLowerCase();heading.textContent=name;
   section.setAttribute("aria-labelledby",heading.id);
   grid.className="sector-group-grid";
   section.append(heading,grid);$("sectors").append(section);
   ids.forEach(id=>{
   const button=document.createElement("button");
   button.className="sector";button.dataset.id=id;
-  button.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+worlds[id][0]+'</span><small class="sector-type">'+Campaign.sectorType(id)+'</small><small class="sector-progress"></small><small class="sector-clears"></small>';
+  button.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sector-relic-flag" aria-hidden="true" hidden>!</span><span class="sectorname">'+worlds[id][0]+'</span><small class="sector-progress"></small>';
   button.onclick=()=>{
     if(Campaign.sectorUnlocked(id,profile)){
       sectorPreview=null;profile.world=world=id;Campaign.saveProfile(profile);
     }else sectorPreview=id;
     select();menuCue();
+    if(window.matchMedia("(max-width:760px)").matches)$("sector-detail").scrollIntoView({block:"nearest"});
   };
   grid.append(button);
   });
@@ -1694,9 +1712,10 @@ if(Coop.guest){
   $("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission");
   $("launch").textContent="Join host’s mission";$("launch").onclick=()=>{phoneLandscape();unlockAudio();Coop.join()};
   document.querySelector(".mission-settings").hidden=true;
-  document.querySelector(".sector-intel").hidden=true;
+  $("sector-heading").textContent="Join the host";
+  $("sector-legend").hidden=true;
+  $("sector-board").hidden=true;
+  $("sector-invitation").hidden=false;
   $("next-sector").textContent="Continue to invitation ▸";
-  $("objective").textContent="Join the host with your selected operative.";
-  for(const id of ["continue","test-launch","sectors","pace-option","shop-launch","browse-games"])$(id).hidden=true;
-  $("brief").textContent="Choose your operative and deploy into the host’s mission.";
+  for(const id of ["continue","test-launch","pace-option","shop-launch","browse-games"])$(id).hidden=true;
 }
