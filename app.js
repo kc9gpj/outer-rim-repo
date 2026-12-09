@@ -912,7 +912,7 @@ function draw(){
   if(drafting&&frozenDraft===run&&draftWidth===arena.width&&draftHeight===arena.height)return;
   frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
   TerrainArt.prepare(run);
-  const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,shake=reducedMotion?0:run.shake * 0.5,ox=run.x-W/2+Math.sin(run.t*73)*shake,oy=run.y-H/2+Math.cos(run.t*91)*shake;
+  const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,ox=run.x-W/2,oy=run.y-H/2;
   g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);
   for(const f of run.fx)if(f.k==="forceDominion")CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   TerrainArt.draw(g,run,ox,oy,W,H);
@@ -1214,7 +1214,7 @@ function draw(){
   if(!reducedMotion&&run.mode==="play")CombatArt.seismicFlash(g,run.fields,cw,ch);
   if(run.hurtGlow>0){
     const rim=g.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
-    rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgba(220,57,53,"+(run.hurtGlow*1.6)+")");g.fillStyle=rim;g.fillRect(0,0,cw,ch);
+    rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgba(220,57,53,"+Math.min(.3,run.hurtGlow*1.1)+")");g.fillStyle=rim;g.fillRect(0,0,cw,ch);
   }
   let lastMarkerLabel;
   function marker(target,label,color,inset){

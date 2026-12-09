@@ -965,7 +965,7 @@ function enemyBody(w,role,boss,phase,flash,mini,variant,row=vehicleRow(w,role,bo
   else if(duelist)darkDuelist(ctx,frame*TAU/poses,mini===4);
   else (boss?BOSSES[Galaxy.sectorTheme(w)]:FOES[Galaxy.sectorTheme(w)*3+role])(ctx,frame*TAU/poses,"#"+Galaxy.worlds[w][3]);
   if(flash){
-    ctx.globalCompositeOperation="source-atop";ctx.fillStyle=flash===2?"#2544d9cc":softHitFlash?"#fff4db70":"#fff9ed";ctx.fillRect(-40,-40,80,64);
+    ctx.globalCompositeOperation="source-atop";ctx.fillStyle=flash===2?"#2544d9cc":softHitFlash?"#b8d2f538":"#c2d8ff5a";ctx.fillRect(-40,-40,80,64);
   }
   bodyFrames.set(key,canvas);return canvas;
 }
@@ -982,7 +982,7 @@ if(e.refID&&(e.contact??Galaxy.data.enemies[e.refID]?.power)>=40){
 if(e.mara||e.vader){
   const clock=e.frozen>time?e.frozenAt??0:time;
   const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;
-  g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(3)";else if(e.stasisUntil>time)g.filter="sepia(1) saturate(5) hue-rotate(180deg) brightness(.6)";
+  g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(1.9)";else if(e.stasisUntil>time)g.filter="sepia(1) saturate(5) hue-rotate(180deg) brightness(.6)";
   operative(g,e.vader?8:19,e.x,e.y+(e.vader?18:0),e.vader?1.48:1.15,true,{walking:!e.strikeAt,walkCycle:cycle,walkLeft:e.facingLeft},softHitFlash,clock,e);
   g.restore();return;
 }
