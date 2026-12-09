@@ -219,3 +219,18 @@ test("a Library weapon slot upgrades an owned weapon on collection",()=>{
     assert.equal(run.chestReveals[0][0].id,"saber");
   }
 });
+
+test("crowded XP piles conserve their value without merging pickups or losing chest rewards",()=>{
+  for(const count of [399,400,401])for(const offscreen of [false,true]){
+    const run=new Survivor(0,0,()=>.5);run.halfW=300;run.halfH=200;
+    run.drops=Array.from({length:count},(_,i)=>({x:offscreen?500+i:i%20,y:0,v:1+i%3}));
+    const pickups=[{x:10000,y:0,v:10,kind:"xp"},{x:20000,y:0,v:0,kind:"bacta"},{x:30000,y:0,v:0,kind:"credits",coinValue:10}];
+    run.drops.push(...pickups);
+    const total=()=>run.drops.reduce((sum,d)=>sum+(!d.kind&&d.v>0?d.v:0),0),before=total();
+    run.rewardKill({x:0,y:0,gemXP:3,prize:{rewards:1,prizeTypes:["EVOLUTION"]}});
+    assert.equal(total(),before+3);
+    for(const item of pickups)assert.ok(run.drops.includes(item));
+    assert.equal(run.drops.filter(d=>d.v===-1).length,1);
+    assert.ok(run.drops.filter(d=>!d.kind&&d.v>0).length<=Math.max(401,count));
+  }
+});

@@ -1021,3 +1021,8 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
 }
 
 #modal .mode-choice .choices.fallback-rewards { grid-template-columns:minmax(0,1fr); }
+
+#sectors :is(.sector-progress,.sector-clears){font-size:10px;line-height:1.15;color:#b8c8d4;flex-basis:100%;text-align:center}
+#sector-rewards,#sector-completion{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12px;line-height:1.25}
+:is(#sector-rewards,#sector-completion) .earned{color:#9edbc2}
+:is(#sector-rewards,#sector-completion) .pending{color:#bbc4ce}

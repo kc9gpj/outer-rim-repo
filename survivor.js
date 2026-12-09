@@ -677,17 +677,19 @@ function createSurvivorRules(Galaxy,data){
       }
       const v=Math.floor((.5+this.random())*(e.gemXP??(e.rank?30:1)));
       if(v>0){
-        const gems=this.drops.filter(g=>!g.kind&&g.v>0);
-        if(gems.length>=400){
+        let gems=0;
+        for(const g of this.drops)if(!g.kind&&g.v>0)gems++;
+        if(gems>=400){
           let far,second,d1=-1,d2=-1;
-          for(const g of gems){
+          for(const g of this.drops){
+            if(g.kind||!(g.v>0))continue;
             const distance=(g.x-this.x)**2+(g.y-this.y)**2;
             if(distance>d1){second=far;d2=d1;far=g;d1=distance}
             else if(distance>d2){second=g;d2=distance}
           }
           if(second&&(Math.abs(far.x-this.x)>this.halfW||Math.abs(far.y-this.y)>this.halfH)){
             second.v+=far.v;this.drops.splice(this.drops.indexOf(far),1);
-          }else if(gems.length>400){far.v+=v;return this.rewardChest(e)}
+          }else if(gems>400){far.v+=v;return this.rewardChest(e)}
         }
         this.drops.push({x:e.x,y:e.y,v});
       }
@@ -860,21 +862,22 @@ function createSurvivorRules(Galaxy,data){
       let largest=0;
       for(const e of this.enemies){
         if(!e.refID||e.hp<=0||data.enemies[e.refID]?.passThroughWalls)continue;
-        const radius=e.bodyR||e.r,cx=e.x+(e.bodyX||0),cy=e.y+(e.bodyY||0),range=radius+largest;
+        const radius=e.bodyR||e.r,bodyX=e.bodyX||0,bodyY=e.bodyY||0,cx=e.x+bodyX,cy=e.y+bodyY,range=radius+largest;
+        let x0=e.x,y0=e.y;
         const minX=Math.floor((cx-range)/size),maxX=Math.floor((cx+range)/size);
         const minY=Math.floor((cy-range)/size),maxY=Math.floor((cy+range)/size);
         for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
           const near=cells.get(x+y*65536);if(!near)continue;
           for(const other of near){
-            const dx=e.x+(e.bodyX||0)-other.x-(other.bodyX||0),dy=e.y+(e.bodyY||0)-other.y-(other.bodyY||0);
+            const dx=x0+bodyX-other.x-(other.bodyX||0),dy=y0+bodyY-other.y-(other.bodyY||0);
             const gap=radius+(other.bodyR||other.r),d2=dx*dx+dy*dy;
             if(d2>=gap*gap||!d2)continue;
             const d=Math.sqrt(d2),delta=((gap-d)*.5+.00018)/d;
-            e.x+=dx*delta;e.y+=dy*delta;other.x-=dx*delta;other.y-=dy*delta;
+            e.x+=dx*delta;e.y+=dy*delta;other.x-=dx*delta;other.y-=dy*delta;x0=e.x;y0=e.y;
           }
         }
-        const key=Math.floor((e.x+(e.bodyX||0))/size)+65536*Math.floor((e.y+(e.bodyY||0))/size);
-        if(!cells.has(key))cells.set(key,[]);cells.get(key).push(e);largest=Math.max(largest,radius);
+        const key=Math.floor((x0+bodyX)/size)+65536*Math.floor((y0+bodyY)/size);
+        const cell=cells.get(key);if(cell)cell.push(e);else cells.set(key,[e]);largest=Math.max(largest,radius);
       }
     }
     placeArenaFormation(e){
@@ -1149,8 +1152,8 @@ function createSurvivorRules(Galaxy,data){
         radius=Math.max(radius,e.bodyR||e.r);
         if(!cells.has(x))cells.set(x,new Map());
         const column=cells.get(x);
-        if(!column.has(y))column.set(y,[]);
-        column.get(y).push(i);
+        const cell=column.get(y);
+        if(cell)cell.push(i);else column.set(y,[i]);
       }
       return {cells,size,targets,radius};
     }

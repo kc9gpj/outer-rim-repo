@@ -212,7 +212,7 @@ function select(){
     button.classList.toggle("unrecruited",!!hint);
     button.querySelector(".role").textContent=hint?(button.dataset.recruit==="true"?"Recruit · "+Campaign.crewPrice(id)+" CR":"Locked"):pilots[id].role;
   }
-  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorProgress(i,profile.journal):"";b.title=b.disabled?hint.textContent:worlds[i][0]});
+  [...$("sectors").children].forEach((b,index)=>{const i=sectorOrder[index];b.disabled=!Campaign.sectorUnlocked(i,profile);b.firstChild.getContext("2d").drawImage(Art.orb(i,!b.disabled),0,0,48,48);b.querySelector(".sectorname").textContent=worlds[i][0];const hint=b.querySelector(".unlock");hint.hidden=!b.disabled;hint.textContent=b.disabled?Campaign.sectorProgress(i,profile.journal):"";const rewards=Campaign.sectorRewards(i,profile),earned=rewards.filter(r=>r.done).length,status=Campaign.sectorProgress(i,profile.journal);b.querySelector(".sector-progress").textContent=(profile.journal.maps.includes(i)?(i===12&&profile.journal.relics.includes(7)?"Completed":"Unlocked"):"Locked")+(rewards.length?" · "+earned+"/"+rewards.length:"");const completion=Campaign.sectorCompletion(i,profile);b.querySelector(".sector-clears").textContent="Normal "+(profile.journal.stageClears?.includes(i+"/normal")?"✓":"○")+" · Hurry "+(profile.journal.stageClears?.includes(i+"/hurry")?"✓":"○");b.title=worlds[i][0]+" · "+status+"\n"+completion.map(e=>(e.done?"✓ ":"○ ")+e.name).join("\n")+(rewards.length?"\n"+rewards.map(r=>(r.done?"Unlocked: ":"Locked: ")+r.name+(r.done?"":" · "+r.hint)).join("\n"):"")});
   if(world!==6)$("brief").textContent="Reinforcements change every mission minute. Break supply containers for bacta and Galactic Credits. Survive to "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector."+([0,2,4].includes(world)?" Follow the signal to the guarded rescue pod.":"");
   if(world===6)$("brief").textContent="Skirmishers, patrols, and encirclements arrive in timed waves. Enter the generator at any time. Defeating Maul unlocks his Saberstaff.";
   $("objective").textContent=world===6?"Defeat Darth Maul in the eastern generator.":"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit,profile.fast)+" to secure the sector.";
@@ -220,6 +220,12 @@ function select(){
     const briefing=["Clear a path through stationary spore colonies.","Patrols from a different normal sector arrive each minute.","Hunt the ossuary guardian south of spawn.","Collect field upgrades around the platforms. Pause at spawn to visit the merchant."+(profile.journal.relics.includes(7)?"":" Watch for the eclipse at "+missionTime(840,profile.fast)+"."),"Face successive waves of arena bosses. Force Recall draws field upgrades inside the arena.","Follow the passage east and recover the kyber signet.","Defeat the Son at the altar."];
     $("brief").textContent=briefing[world-7];if(world>=12)$("objective").textContent=briefing[world-7];
   }
+  $("sector-completion").replaceChildren(...Campaign.sectorCompletion(world,profile).map(entry=>{
+    const label=document.createElement("span");label.className=entry.done?"earned":"pending";label.textContent=(entry.done?"✓ ":"○ ")+entry.name;label.setAttribute("aria-label",entry.name+" · "+(entry.done?"Completed":"Not recorded"));return label;
+  }));
+  $("sector-rewards").replaceChildren(...Campaign.sectorRewards(world,profile).map(reward=>{
+    const label=document.createElement("span");label.className=reward.done?"earned":"pending";label.textContent=(reward.done?"Unlocked · ":"Locked · ")+reward.name;label.title=reward.done?"Unlocked":reward.hint;label.setAttribute("aria-label",reward.name+" · "+(reward.done?"Unlocked":reward.hint));return label;
+  }));
   if(!Coop.guest)$("launch").textContent=(savedMission?"Start new mission":"Deploy")+" · "+worlds[world][0];
   $("launch").className=savedMission&&!Coop.guest?"secondary":"primary";
   $("continue").hidden=!savedMission;
@@ -227,7 +233,7 @@ function select(){
   if(savedMission)$("continue").textContent="Resume "+pilots[savedMission.pilot].name+" · "+worlds[savedMission.world][0]+" · "+missionTime(savedMission.stageTime,savedMission.fast)+(savedMission.fast?" · HURRY":"");
 }
 rosterOrder.forEach(i=>{const p=pilots[i],b=document.createElement("button");b.className="pilot";b.innerHTML='<canvas aria-hidden="true"></canvas><strong>'+p.name+'</strong><span class="role">'+p.role+'</span>';Art.portrait(b.firstChild,i);b.onclick=()=>{if(Campaign.unlockHint(i,profile)&&!Campaign.recruit(profile,i)){showOperativeIntel(i);return}profile.pilot=pilot=i;Campaign.saveProfile(profile);select();pilotCue(i)};$("pilots").append(b)});
-sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();menuCue()};$("sectors").append(b)});
+sectorOrder.forEach(i=>{const w=worlds[i],b=document.createElement("button");b.className="sector";b.innerHTML='<canvas width="48" height="48" aria-hidden="true"></canvas><span class="sectorname">'+w[0]+'</span><small class="sector-progress"></small><small class="sector-clears"></small><small class="unlock"></small>';b.onclick=()=>{profile.world=world=i;Campaign.saveProfile(profile);select();menuCue()};$("sectors").append(b)});
 $("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
 select();

@@ -1,0 +1,115 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const Galaxy=require('../engine.js');
+function campaign(){
+  const store=new Map();
+  return vm.runInNewContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';Campaign',{Galaxy,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}});
+}
+
+test('sector rewards reflect real recruitment, relic and route progression',()=>{
+  const c=campaign(),p=c.profile();
+  for(let id=0;id<Galaxy.worlds.length;id++)assert.ok(c.sectorRewards(id,p).every(e=>typeof e.done==='boolean'));
+  const rewards=()=>c.sectorRewards(2,p);
+  assert.equal(rewards().find(e=>e.name===Galaxy.pilots[9].name).done,false);
+  p.journal.eligible.push(9);p.journal.relics.push(1);p.journal.maps.push(3);
+  assert.equal(rewards().find(e=>e.name===Galaxy.pilots[9].name).done,true);
+  assert.equal(rewards().find(e=>e.name===Galaxy.relicNames[1]).done,true);
+  assert.equal(rewards().find(e=>e.name===Galaxy.relicNames[2]).done,false);
+  assert.equal(rewards().find(e=>e.name===Galaxy.worlds[3][0]).done,true);
+});
+
+test('boss and finale records distinguish planet and mode and survive save round trips',()=>{
+  const c=campaign(),p=c.profile();
+  const run=new Galaxy.Survivor(0,0);run.missionId='normal-clear';run.t=1800;run.director();run.hyperEarned=true;
+  c.record(p,run.missionId,0,c.evidence(run));
+  const hurry=new Galaxy.Survivor(0,6);hurry.fast=true;hurry.hyperEarned=true;hurry.t=750;
+  c.record(p,'hurry-boss',6,c.evidence(hurry));
+  let labels=c.sectorCompletion(0,p);
+  assert.equal(labels.find(e=>e.name.startsWith('Normal clear')).done,true);
+  assert.equal(labels.find(e=>e.name.startsWith('Hurry clear')).done,false);
+  assert.equal(c.sectorCompletion(6,p).find(e=>e.name.startsWith('Normal 25-min')).done,false);
+  assert.equal(c.sectorCompletion(6,p).find(e=>e.name.startsWith('Hurry 25-min')).done,true);
+  c.saveProfile(p);const saved=c.progress();c.restoreProgress(saved);
+  assert.equal(c.sectorCompletion(0,c.profile()).find(e=>e.name.startsWith('Normal clear')).done,true);
+});
+
+test('old clears are labelled without inventing mode-specific completions',()=>{
+  const c=campaign(),p=c.profile();p.wins.push(1);p.journal.hypers.push(1);
+  const labels=c.sectorCompletion(1,p);
+  assert.equal(labels.filter(e=>e.done).length,2);
+  assert.ok(labels.filter(e=>e.done).every(e=>/^(Earlier|Shared)/.test(e.name)));
+  assert.ok(!c.sectorCompletion(5,p).find(e=>e.name.startsWith('Normal 25-min')).done);
+});
+
+test('co-op completion evidence awards the same planet and mode to guests',()=>{
+  const c=campaign(),p=c.profile(),run=new Galaxy.Survivor(0,1);run.fast=true;run.hyperEarned=true;run.t=900;run.director();
+  c.guestRewards(p,{world:1,id:'wing-'+'a'.repeat(32),credits:0,recruits:[],won:false,evidence:c.evidence(run)});
+  assert.equal(c.sectorCompletion(1,p).find(e=>e.name.startsWith('Hurry clear')).done,true);
+  assert.equal(c.sectorCompletion(1,p).find(e=>e.name.startsWith('Normal clear')).done,false);
+});
+
+test('special encounters require victory and ordinary stages require the full timer',()=>{
+  const c=campaign(),p=c.profile();
+  for(const world of [0,6,12,13]){
+    const run=new Galaxy.Survivor(0,world);run.t=Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit-1;
+    assert.equal(c.evidence(run).cleared,false);
+    run.t++;assert.equal(c.evidence(run).cleared,false);
+    if(world===0){run.director();assert.equal(c.evidence(run).cleared,true)}
+    run.mode='won';assert.equal(c.evidence(run).cleared,true);
+  }
+  const first=c.profile(),second=c.profile();
+  c.record(first,'normal',0,{fast:false,cleared:true,gear:{}});c.saveProfile(first);
+  c.record(second,'hurry',0,{fast:true,cleared:true,gear:{}});c.saveProfile(second);
+  assert.ok(c.sectorCompletion(0,c.profile()).filter(e=>e.name.includes('clear')).every(e=>e.done));
+});
+
+test('all normal-stage boss labels require the actual 25-minute boss kill in each mode',()=>{
+  const c=campaign(),p=c.profile();
+  for(let world=0;world<=6;world++)for(const fast of [false,true]){
+    const run=new Galaxy.Survivor(0,world,()=>.5);run.fast=fast;run.setViewport(720,400);
+    run.t=1500/(fast?2:1);run.director();
+    const boss=run.enemies.find(e=>e.unlockHyper);assert.ok(boss,'boss exists on '+world+'/'+fast);
+    const id='boss-'+world+'/'+fast;
+    c.record(p,id,world,c.evidence(run));
+    const label=()=>c.sectorCompletion(world,p).find(e=>e.name.startsWith((fast?'Hurry':'Normal')+' 25-min'));
+    assert.equal(label().done,false);
+    run.damage(boss,1e12,0,0,'saber');assert.equal(run.hyperEarned,true);
+    c.record(p,id,world,c.evidence(run));assert.equal(label().done,true);
+    assert.equal(c.sectorCompletion(world,p).find(e=>e.name.startsWith((fast?'Hurry':'Normal')+' clear')).done,false);
+  }
+});
+
+test('all 15 planets distinguish stage endings from simply reaching a clock value',()=>{
+  const c=campaign();
+  for(let world=0;world<15;world++)for(const fast of [false,true]){
+    const run=new Galaxy.Survivor(0,world,()=>.5);run.fast=fast;run.setViewport(720,400);
+    const end=run.stage.mods.TimeLimit;run.t=(end-1)/(fast?2:1);run.director();
+    assert.equal(c.evidence(run).cleared,false,world+'/'+fast+' before end');
+    run.t=end/(fast?2:1);run.director();
+    const encounter=[6,10,12,13].includes(world);
+    assert.equal(c.evidence(run).cleared,!encounter,world+'/'+fast+' at end');
+    if(world===10){
+      const boss=run.enemies.find(e=>e.eclipse);assert.ok(boss);
+      run.damage(boss,1e12,0,0,'saber');assert.equal(c.evidence(run).cleared,true);
+    }
+  }
+});
+
+test('relic labels match field placements and Force Recall requires both unlock conditions',()=>{
+  const c=campaign(),p=c.profile();
+  for(let world=0;world<15;world++){
+    const run=new Galaxy.Survivor(0,world,()=>.5);run.seedFieldUpgrades();
+    for(const drop of run.drops.filter(d=>d.kind==='relic')){
+      const name=Galaxy.relicNames[drop.relic];
+      assert.equal(c.sectorRewards(world,p).find(e=>e.name===name).done,false);
+      run.takeRelic(drop.relic);c.record(p,'relic-'+world,world,c.evidence(run));
+      assert.equal(c.sectorRewards(world,p).find(e=>e.name===name).done,true);
+    }
+    p.journal.relics=[];
+  }
+  p.journal.shopHonors=['forceRecall'];
+  assert.equal(c.sectorRewards(0,p).find(e=>e.name==='Force Recall').done,false);
+  p.journal.relics=[4];assert.equal(c.sectorRewards(0,p).find(e=>e.name==='Force Recall').done,true);
+});

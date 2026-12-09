@@ -169,13 +169,18 @@ const Campaign=(()=>{
   }
   function evidence(run){
     const pod=[run.rescue,run.secondRescue].find(c=>c?.state==="rescued"&&c.pilot===[14,null,9,null,12][run.world]);
-    return {singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,consumedGear:run.consumedGear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
+    return {fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(run.world)&&run.reaperTime===true,singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,consumedGear:run.consumedGear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
   }
   function record(p,id,world,v){
     if(!id||!v||!p.journal)return false;
     const j=p.journal;
     let changed=false;
     const add=(list,n)=>{if(grant(list,n))changed=true};
+    const mode=world+"/"+(v.fast===true?"hurry":"normal");
+    if(typeof v.fast==="boolean"){
+      if(v.hyper)add(j.bossClears??=[],mode);
+      if(v.cleared)add(j.stageClears??=[],mode);
+    }
     const counts=v.counts,previous=j.missions[id]||[0,0,0,0];
     if(!Object.hasOwn(j.missions,id)&&Object.keys(j.missions).length>=48)delete j.missions[Object.keys(j.missions)[0]];
     if(Array.isArray(counts)&&(counts.length===4||counts.length===6)&&counts.every(n=>Number.isSafeInteger(n)&&n>=0)){
@@ -229,6 +234,32 @@ const Campaign=(()=>{
     if(v.pod!==undefined&&v.pod===[14,null,9,null,12][world])add(j.eligible,v.pod);
     if(v.maul&&world===6)add(j.owned,13);
     return changed;
+  }
+  function sectorRewards(id,p){
+    const j=p.journal,account=bank(),entries=[];
+    const add=(name,done,hint)=>entries.push({name,done:!!done,hint});
+    const recruit={0:14,2:9,4:12,5:19,6:13,11:18}[id];
+    if(recruit!==undefined)add(Galaxy.pilots[recruit].name,j.owned.includes(recruit)||account.crew.includes(recruit)||j.eligible.includes(recruit),pilotHints[recruit]);
+    for(const relic of ({1:[0],5:[0],2:[1,2],3:[3,4],8:[5],9:[8],12:[7],4:[9]}[id]||[]))add(relicNames[relic],j.relics.includes(relic),relic===8?"Defeat the ossuary guardian":relic===9?"Defeat the testament keeper with the Kyber Signet":"Recover the marked relic");
+    const stage=[0,1,2,3,4,1,0][id];
+    if(stage<4)for(const next of stage===0?[1,5]:[stage+1])add(Galaxy.worlds[next][0],j.maps.includes(next),sectorHints[next]);
+    if(id===3)add(Galaxy.worlds[14][0],j.maps.includes(14),sectorHints[14]);
+    if(id===10){add("Merchant transponder",j.relics.includes(6),"Buy from the merchant for 10,000 credits");add(Galaxy.worlds[12][0],j.maps.includes(12),sectorHints[12])}
+    if(id===0||id===6)add("Force Recall",j.shopHonors?.includes("forceRecall")&&j.relics.includes(4),"Reach minute 31; the Jedi Star Chart is also required to use Force Recall");
+    if(id===1||id===5)add(Galaxy.gear.ration[0],j.draftUnlocks?.includes("ration"),"Find a Salvage Contract");
+    return entries;
+  }
+  function sectorCompletion(id,p){
+    const j=p.journal,stage=[0,1,2,3,4,1,0][id],entries=[];
+    for(const fast of [false,true]){
+      const mode=fast?"Hurry":"Normal",key=id+"/"+mode.toLowerCase();
+      const minutes=Galaxy.data.stages[Galaxy.data.stageIDs[id]].mods.TimeLimit/60/(fast?2:1);
+      if(stage!==undefined)entries.push({name:mode+" 25-min boss"+(fast?" (12:30)":""),done:j.bossClears?.includes(key)===true});
+      entries.push({name:mode+" clear"+([6,12,13].includes(id)?"":" · "+minutes+" min"),done:j.stageClears?.includes(key)===true});
+    }
+    if(p.wins.includes(id)&&!entries.some(e=>e.done&&e.name.includes("clear")))entries.push({name:"Earlier clear · mode not recorded",done:true});
+    if(stage!==undefined&&j.hypers.includes(stage)&&!entries.some(e=>e.done&&e.name.includes("boss")))entries.push({name:"Shared 25-min boss record · planet/mode unknown",done:true});
+    return entries;
   }
   function sectorProgress(id,journal){return id===12&&journal.relics.includes(7)?"Completed · Kyber Signet recovered":journal.maps.includes(id)?"Unlocked":sectorHints[id]}
   function sectorUnlocked(id,{sector,wins,routes=[],journal}){
@@ -400,5 +431,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorProgress,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorRewards,sectorProgress,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
 })();

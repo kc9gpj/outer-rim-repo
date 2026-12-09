@@ -102,3 +102,17 @@ test('cloud replacement waits until an active mission ends',async()=>{
   assert.match(a.$('cloud-status').textContent,/main menu/);
   a.context.run=null;await a.context.cloudTest.sync();assert.equal(a.Campaign.bank().credits,100);
 });
+
+test('sector boss and mode-specific clears survive the cloud sync path on another browser',async()=>{
+  const box={remote:null},a=device(box),b=device(box);
+  await a.context.cloudTest.load();await b.context.cloudTest.load();
+  const p=a.Campaign.profile();
+  a.Campaign.record(p,'normal-sector',0,{fast:false,hyper:true,cleared:true,gear:{}});
+  a.Campaign.record(p,'hurry-sector',5,{fast:true,hyper:true,cleared:true,gear:{}});
+  a.Campaign.saveProfile(p);await a.context.cloudTest.sync();await b.context.cloudTest.sync();
+  const restored=b.Campaign.profile();
+  assert.equal(b.Campaign.sectorCompletion(0,restored).find(e=>e.name.startsWith('Normal clear')).done,true);
+  assert.equal(b.Campaign.sectorCompletion(0,restored).find(e=>e.name.startsWith('Hurry clear')).done,false);
+  assert.equal(b.Campaign.sectorCompletion(5,restored).find(e=>e.name.startsWith('Hurry 25-min')).done,true);
+  assert.equal(b.Campaign.sectorCompletion(1,restored).find(e=>e.name.startsWith('Hurry 25-min')).done,false);
+});
