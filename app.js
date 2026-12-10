@@ -998,9 +998,13 @@ function syncInquisitorOutro(){
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopInquisitorOutro()});
 window.addEventListener("pagehide",stopInquisitorOutro);
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
+const renderPixelBudget={desktop:920000,coarse:450000};
+function internalRenderRatio(width,height,dpr,coarse){
+  const fit=Math.sqrt((coarse?renderPixelBudget.coarse:renderPixelBudget.desktop)/Math.max(1,width*height));
+  return Math.max(.25,Math.min(2,dpr,fit));
+}
 function viewportRenderRatio(width,height,dpr,coarse,quality){
-  const budget=Math.max(1,Math.sqrt((coarse?1200000:2800000)/(width*height)));
-  return Math.max(.6,Math.min(2,dpr,budget)*quality);
+  return Math.max(.15,internalRenderRatio(width,height,dpr,coarse)*quality);
 }
 function resize(){
   const width=Math.round(window.visualViewport?.width||window.innerWidth),height=Math.round(window.visualViewport?.height||window.innerHeight);

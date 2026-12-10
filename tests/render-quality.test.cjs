@@ -7,14 +7,34 @@ function tuner(){
   return {context,resizes:()=>resizes};
 }
 
-test('render ratio applies the quality scale after device and budget clamps',()=>{
+function ratio(){
   const src=fs.readFileSync(require.resolve("../app.js"),"utf8");
-  const context=vm.createContext({});
-  vm.runInContext(src.slice(src.indexOf("function viewportRenderRatio("),src.indexOf("function resize(")),context);
-  assert.equal(context.viewportRenderRatio(1440,900,1,false,1),1);
-  assert.equal(context.viewportRenderRatio(1440,900,1,false,.6),.6);
-  assert.ok(Math.abs(context.viewportRenderRatio(1440,900,2,false,.6)-Math.min(2,Math.sqrt(2800000/(1440*900)))*.6)<1e-9);
-  assert.ok(context.viewportRenderRatio(390,844,3,true,1)>1.8);
+  const body=src.slice(src.indexOf("const renderPixelBudget="),src.indexOf("function resize("));
+  return vm.runInContext(body+";({renderPixelBudget,internalRenderRatio,viewportRenderRatio})",vm.createContext({}));
+}
+const pixels=(context,w,h,dpr,coarse,quality)=>w*h*context.viewportRenderRatio(w,h,dpr,coarse,quality)**2;
+
+test('every display renders into the same fixed internal pixel budget',()=>{
+  const context=ratio(),budget=context.renderPixelBudget.desktop;
+  for(const [w,h,dpr] of [[1280,720,1],[1440,900,1],[1920,1080,1],[2560,1440,2],[3840,2160,1],[3840,2160,2]]){
+    const total=pixels(context,w,h,dpr,false,1);
+    assert.ok(total<=budget*1.002,`${w}x${h}@${dpr} rendered ${Math.round(total)} pixels`);
+    assert.ok(total>budget*.75,`${w}x${h}@${dpr} under-used the budget at ${Math.round(total)} pixels`);
+  }
+});
+
+test('4K and 1080p draw the same internal resolution, and quality scales below it',()=>{
+  const context=ratio();
+  assert.ok(Math.abs(pixels(context,3840,2160,1,false,1)-pixels(context,1920,1080,1,false,1))<2000);
+  const scaled=context.viewportRenderRatio(1920,1080,1,false,.6);
+  assert.ok(Math.abs(scaled-context.internalRenderRatio(1920,1080,1,false)*.6)<1e-9);
+});
+
+test('coarse pointers keep a smaller budget but may exceed one CSS pixel',()=>{
+  const context=ratio();
+  assert.ok(pixels(context,390,844,3,true,1)<=context.renderPixelBudget.coarse*1.002);
+  assert.ok(context.viewportRenderRatio(390,844,3,true,1)>1);
+  assert.ok(context.viewportRenderRatio(320,480,2,true,1)<=2);
 });
 
 test('render scale targets the frame budget and never exceeds full resolution',()=>{
