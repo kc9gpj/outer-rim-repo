@@ -58,6 +58,33 @@ test('signature pairs, red staff and non-saber powers keep their palettes',()=>{
   }
 });
 
+test('Ahsoka divided blades render white across flight, cuts and impacts',()=>{
+  const draw=renderer();
+  const blade=draw('shot',{...shot,id:'twins',ownerPilot:4}).colors;
+  const cut=draw('effect',{k:'twins',ownerPilot:4,x:0,y:0,a:0,r:50,crossing:20,life:.2,evolved:true});
+  const impact=draw('effect',{k:'spark',weapon:'twins',ownerPilot:4,x:0,y:0,a:0,r:50,life:.2,evolved:true});
+  assert.ok(blade.includes('#ffffff'));
+  assert.ok(cut.colors.includes('#ffffff'));
+  assert.ok(impact.colors.includes('#ffffff'));
+  assert.ok(!blade.includes('#c8faff'));
+  assert.ok(!cut.colors.includes('#68d3ff'));
+  assert.ok(!impact.colors.includes('#bfefff'));
+  assert.ok(!impact.colors.includes('#b8f4ff'));
+  const other=draw('effect',{k:'twins',ownerPilot:5,x:0,y:0,a:0,r:50,crossing:20,life:.2,evolved:true});
+  const generic=draw('effect',{k:'twins',x:0,y:0,a:0,r:50,crossing:20,life:.2,evolved:true});
+  assert.deepEqual(other,generic);
+});
+
+test('gameplay damage sparks retain Ahsoka as the twin-blade owner',()=>{
+  const run=new Galaxy.Survivor(4,0,()=>.5),enemy=run.spawnUnit('BAT1',false,0,{x:40,y:0});
+  run.damage(enemy,1,0,0,'twins','twins','P1/4');
+  const spark=run.fx.find(effect=>effect.k==='spark'&&effect.weapon==='twins');
+  assert.equal(spark.ownerPilot,4);
+  const draw=renderer(),impact=draw('effect',spark);
+  assert.ok(impact.colors.includes('#ffffff'));
+  assert.ok(!impact.colors.includes('#b8f4ff'));
+});
+
 test('casts stamp owners and co-op preserves host, guest and rescued saber colors',()=>{
   for(const pilot of [0,1,8,10,15]){
     const run=new Galaxy.Survivor(pilot,0,()=>.5);

@@ -17,6 +17,12 @@ test('saving a stale preference preserves new unlocks and campaign totals',()=>{
   assert.equal(saved.sound,false);assert.equal(saved.journal.totals[0],5000);
   assert.ok(saved.journal.maps.includes(1));assert.ok(saved.journal.draftUnlocks.includes('lightning'));
 });
+test('an Ahsoka Bacta unlock persists in the local profile',()=>{
+  const [c]=tabs(),p=c.profile();
+  const changed=c.record(p,'ahsoka-five-minutes',0,{pilot:4,time:300,level:10,gear:{},counts:[0,0,0,0,0,0]});
+  assert.equal(changed,true);assert.equal(c.saveProfile(p),true);
+  assert.ok(c.profile().journal.draftUnlocks.includes('bacta'));
+});
 test('concurrent missions add new counts while overlapping checkpoints count once',()=>{
   const [a,b]=tabs(),pa=a.profile(),pb=b.profile();
   a.record(pa,'shared',0,evidence(10));b.record(pb,'shared',0,evidence(15));

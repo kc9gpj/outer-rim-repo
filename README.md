@@ -216,7 +216,7 @@ The four Kyber Signet pickups each have an Ancient Sith sentinel. Imperial Inqui
 | --- | :---: | --- | :---: |
 | Ancient Sith sentinel | <img src="media/guide/enemies/7-5.webp" width="64" height="56" alt="Ancient Sith sentinel sprite"> | Imperial Inquisitor | <img src="media/guide/enemies/15-m4.webp" width="64" height="56" alt="Imperial Inquisitor sprite"> |
 
-The occasional Jawa shout is [“Utinni!”](audio/sfx/jawa-utinni.mp3) ([clip source](https://www.myinstants.com/en/instant/jawa-utinni-7636/)). The [rancor roar](audio/sfx/jka-rancor-roar.mp3) is from *Star Wars Jedi Knight: Jedi Academy*. The [ID9 seeker droid](https://www.starwars.com/databank/id9-seeker-droid) appearance follows the Star Wars Databank.
+The occasional Jawa shout is [“Utinni!”](audio/sfx/jawa-utinni.mp3) ([clip source](https://www.myinstants.com/en/instant/jawa-utinni-7636/)). The [rancor roar](audio/sfx/jka-rancor-roar.mp3) is from *Star Wars Jedi Knight: Jedi Academy*. The MISSION COMPLETE outro is a 2.6-second excerpt of “Good Small” from *Star Wars Jedi Knight II: Jedi Outcast*, used with redistribution rights confirmed by the project owner. Track provenance is listed in [`audio/music/sources.json`](audio/music/sources.json). The [ID9 seeker droid](https://www.starwars.com/databank/id9-seeker-droid) appearance follows the Star Wars Databank.
 
 See the [wave tables](survivor-data.js) and [encounter rules](survivor.js) for individual wave variants.
 
@@ -297,7 +297,7 @@ Find the Salvage Contract on the ground to add it to drafts. Hold six evolved we
 
 Reach level 80 with any operative to unlock Tactical Redraw. Survive 30 mission minutes on any map to unlock Reserve Orders. Each milestone opens all five ranks for purchase. Max the Sith Vault for Jedi Mastery. Collection milestones unlock Target Exclusion. Both Equipment Seals, Holonet Lure and Ion Inhibitor are available from the start.
 
-Near spawn on Kamino, pause to buy Kyle’s FC-1 or Bossk’s Dioxis Canister for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
+The Kamino merchant spawns near the briefing point. Walk within range to open its trade panel; it can be visited once per mission. Buy Kyle’s FC-1 or Bossk’s Dioxis Canister for 1,000 credits each. Buy the Merchant Transponder for 10,000 to trade on other planets. For Force Recall, collect the Jedi Star Chart and reach minute 31 on Tatooine or Naboo.
 
 | Outer Rim upgrade | Vampire Survivors counterpart | Mission ranks | Shop ranks | First purchase (CR) |
 | --- | --- | ---: | ---: | ---: |

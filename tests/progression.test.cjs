@@ -1043,6 +1043,15 @@ test("either operative can recover a distant revive chest and a double knockout 
   }
 });
 
+test("a co-op Inquisitor double knockout marks the shared finale for both players",()=>{
+  const host=new Run(0,0),mate=new Run(1,0);
+  host.wingmate=mate;host.coopActive=mate.coopActive=true;host.reaperTime=true;
+  host.downed=mate.downed=true;
+  host.updateCoopRevival();
+  assert.equal(host.mode,"won");
+  assert.equal(host.inquisitorCaught,true);
+});
+
 test("only the timed wave leader carries a chest, regardless of kill order",()=>{
   for(const fast of [false,true])for(const reverse of [false,true]){
     const run=new Run(0,0,()=>.5);

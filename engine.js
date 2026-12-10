@@ -894,7 +894,7 @@ const Galaxy = (() => {
     updateCoopRevival(){
       const mate=this.wingmate;
       if(!mate||this.mode==="won"||this.mode==="lost")return;
-      if(this.downed&&mate.downed){this.mode=this.reaperTime?"won":"lost";this.reviveChest=null;return}
+      if(this.downed&&mate.downed){this.mode=this.reaperTime?"won":"lost";if(this.mode==="won")this.inquisitorCaught=true;this.reviveChest=null;return}
       if(!this.downed&&!mate.downed)return;
       const survivor=this.downed?mate:this, fallen=this.downed?this:mate;
       if(!this.reviveChest){
@@ -1491,6 +1491,7 @@ const Galaxy = (() => {
     damage(e,n,a=0,push=0,weapon="",visualWeapon=weapon,owner=this.scoreOwner){
       if(this.coopActive&&!e.crate)this.scaleEnemy(e,true);
       if(e.hp<=0)return;
+      const ownerPilot=Number(owner?.match(/^(?:P1|P2|ally)\/(\d+)$/)?.[1]);
       if(e.action==="shield"&&["bolt","caster","throw","remote"].includes(weapon)&&Math.cos(a+Math.PI-e.lock)>.35){
         if(this.fx.length<90)this.fx.push({k:"spark",x:e.x+Math.cos(e.lock)*e.r,y:e.y+Math.sin(e.lock)*e.r,r:9,a:e.lock,life:.18});return;
       }
@@ -1523,7 +1524,7 @@ const Galaxy = (() => {
         const heavyBossHit=(e.mini!==undefined||e.rank===2)&&n>=e.maxHp*.08;
         if(!e.ewok&&(heavyBossHit||(e.hp<=0&&(this.kills+1)%5===0)))this.events.add("enemy-"+(e.walker?"droid":e.boar?"beast":(e.voice||enemyVoices[sectorTheme(this.world)][e.rank===2?3:e.role])));
       }
-      if(this.fx.length<90)this.fx.push({k:"spark",weapon:visualWeapon,ownerPilot:owner?.endsWith("/2")?2:undefined,evolved:this.gear[weapon]===(this.survivor?9:7),x:e.x,y:e.y,a:e.hitAngle||0,r:6+e.r*.5,heavy:n>=e.maxHp*.45,life:.18});
+      if(this.fx.length<90)this.fx.push({k:"spark",weapon:visualWeapon,ownerPilot:Number.isInteger(ownerPilot)?ownerPilot:undefined,evolved:this.gear[weapon]===(this.survivor?9:7),x:e.x,y:e.y,a:e.hitAngle||0,r:6+e.r*.5,heavy:n>=e.maxHp*.45,life:.18});
       if(e.hp<=0){
         this.walkerSound(e,"Destroy");
         if(e.frozen>this.t&&this.fx.length<110){this.fx.push({k:"shatter",x:e.x,y:e.y,a:e.phase,r:e.r*2,life:.32});this.events.add("shatter")}

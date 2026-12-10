@@ -293,6 +293,7 @@ const Coop=(()=>{
     if(mate.downed){state.x=run.x;state.y=run.y}
     const near=e=>Math.abs(e.x-state.x)<guestWidth/2+220&&Math.abs(e.y-state.y)<guestHeight/2+220;
     state.mode=["lost","won"].includes(run.mode)?run.mode:run.mode==="paused"?"paused":mate.mode==="choice"?"choice":"play";
+    state.inquisitorCaught=run.inquisitorCaught===true;
     if(["won","lost"].includes(state.mode)){state.nextPlanet=nextCrew().planet;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
     if(mate.mode==="choice")state.level=mate.level;
     state.chestReveals=mate.chestReveals||[];

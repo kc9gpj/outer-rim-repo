@@ -574,10 +574,10 @@ const CombatArt=(()=>{
  const tints={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",throw:"#5dff98",twins:"#b8f4ff",handBlades:"#a65cff",rotors:"#6dff9c",staff:"#ff2e4c",rockets:"#ff8a2a",disc:"#8fdcff",booma:"#b7d94f",darts:"#4fd2ff",flechettes:"#ffbb52",plasmaDarts:"#9c86ff",echo:"#6cc2ff",choke:"#ff1f3d"};
  const saberPalettes={0:["#d99aff"],1:["#80efae"],2:["#5aec50"],4:["#ffffff"],8:["#ff3d48"],9:["#9cff98"],10:["#ff3d48"],11:["#82ff73","#62bdff"],12:["#78bfff","#ff566f"],13:["#ff3d48"],15:["#86ccff"],16:["#79abeb"],19:["#d99aff"],20:["#ff3d48","#ae79ed"]};
  const saberWeapons=["saber","throw","rotors","twins","handBlades","sundering","staff"];
- function saberColors(pilot,id){
-  if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2];
-  if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return ["#ff3d48"];
-  if(id==="staff")return ["#ff3d48"];
+  function saberColors(pilot,id){
+   if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2];
+   if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return ["#ff3d48"];
+   if(id==="staff")return ["#ff3d48"];
   if(id==="sundering")return ["#78bfff","#ff566f"];
   if(id==="twins")return ["#ffffff"];
   if(id==="handBlades")return ["#a65cff"];
@@ -585,10 +585,11 @@ const CombatArt=(()=>{
  }
  function saberTint(id,owner,fallback,index=0){
   if(fallback===undefined)return fallback;
-  const pilot=owner.ownerPilot??owner.allyPilot;
-  if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2][0];
-  if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
-  if(!["saber","throw","rotors"].includes(id))return fallback;
+   const pilot=owner.ownerPilot??owner.allyPilot;
+   if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2][0];
+   if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
+   if(pilot===4&&id==="twins")return "#ffffff";
+   if(!["saber","throw","rotors"].includes(id))return fallback;
   const palette=saberPalettes[pilot];
   return palette?.[((owner.saberIndex||0)+index)%palette.length]||fallback;
  }
@@ -674,7 +675,7 @@ const CombatArt=(()=>{
    for(const sign of [-1,1])glow(g,f.x,f.y+sign*y,Math.min(22,f.r),f.evolved?"#97ffe2":"#8cdfe5",.55);
   }
   else if(f.k==="crossfire")glow(g,f.x+Math.cos(f.a)*24,f.y+Math.sin(f.a)*24,22,"#ff3d6e",Math.min(1,f.life/.17)*.6);
-  else if(f.k==="spark"&&sparks[f.weapon])glow(g,f.x,f.y,Math.max(10,(f.r||8)*(f.evolved?2.6:2)),f.ownerPilot===2?saberTint(f.weapon,f,sparks[f.weapon]):sparks[f.weapon],Math.min(1,f.life/.18)*.7);
+   else if(f.k==="spark"&&sparks[f.weapon])glow(g,f.x,f.y,Math.max(10,(f.r||8)*(f.evolved?2.6:2)),f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"?saberTint(f.weapon,f,sparks[f.weapon]):sparks[f.weapon],Math.min(1,f.life/.18)*.7);
   else if(f.k==="gripMark")glow(g,f.x,f.y,Math.max(12,f.r*1.4),"#ff1f3d",Math.min(1,f.life/.28)*.55);
  }
   function line(g,x,y,endX,endY,color,width){
@@ -1273,7 +1274,7 @@ const CombatArt=(()=>{
     choke:["inward","#ff586b"],well:["inward","#c19aff"],siphon:["inward","#88ffc3"]
   };
   function weaponImpact(g,f,color,reduce){
-    const [shape,base=color]=impacts[f.weapon],tint=f.ownerPilot===2?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
+    const [shape,base=color]=impacts[f.weapon],tint=f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
     const spread=reduce?.45:1-fade,r=f.r*(f.evolved?1.6:1.15);
     const core=r*(.45+spread);
     g.save();g.rotate(f.a||0);g.globalAlpha=fade*.9;

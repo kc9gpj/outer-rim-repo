@@ -65,5 +65,18 @@
     "planet": "Star Forge",
     "integrated_lufs": -18.43,
     "duration_seconds": 84.897959
+  },
+  "jko-mission-complete": {
+    "game": "Jedi Knight II: Jedi Outcast",
+    "steam_app_id": 6030,
+    "archive": "GameData/base/assets0.pk3",
+    "entry": "music/goodsmall.mp3",
+    "title": "Good Small",
+    "purpose": "Mission-complete outro excerpt",
+    "source_sha256": "f91694313886a63d02b9cd0943ba2fe244209a64050929a595b30d31dfc7acfd",
+    "duration_seconds": 2.638,
+    "integrated_lufs": -19.46,
+    "true_peak_dbtp": -8.72,
+    "rights": "Redistribution rights confirmed by project owner"
   }
 }

@@ -1,6 +1,48 @@
 const $=id=>document.getElementById(id),{pilots,worlds,gear,Run}=Galaxy;
 let testing=false,testPower="saber",testRank=1,kitKey="";
 const profile=Campaign.profile();
+function unlockSnapshot(p){
+  const journal=p.journal||{},bank=Campaign.bank(),items=new Map(),list=value=>Array.isArray(value)?value:[],owned=new Set(list(journal.owned)),crew=new Set([...list(p.recruits),...list(bank.crew)]);
+  const add=(type,id,label)=>items.set(type+":"+id,label);
+  for(const id of list(journal.draftUnlocks))if(gear[id])add("draft",id,gear[id][0]);
+  for(const id of list(journal.eligible))if(pilots[id]&&!owned.has(id)&&!crew.has(id))add("eligible",id,pilots[id].name+" available");
+  for(const id of owned)if(id&&pilots[id])add("operative",id,pilots[id].name+" unlocked");
+  for(const id of crew)if(pilots[id])add("crew",id,pilots[id].name+" joined your crew");
+  for(const id of new Set([...list(journal.maps),...list(p.routes)]))if(id&&worlds[id])add("sector",id,worlds[id][0]+" sector");
+  for(const id of list(journal.relics))add("relic",id,(Campaign.relicNames[id]||"Relic")+" recovered");
+  const honorNames={forceRecall:"Force Recall",prism:"Jedi mastery",redraw:"Tactical redraw",skip:"Reserve orders"};
+  for(const id of list(journal.shopHonors))add("shop",id,(honorNames[id]||Campaign.upgrades[id]?.name||id)+" unlocked");
+  const banishRanks=Array.isArray(journal.collection)&&Array.isArray(journal.relics)?Campaign.shopCap("banish",journal):0;
+  for(let rank=1;rank<=banishRanks;rank++)add("shop","banish"+rank,"Target exclusion rank "+rank);
+  if(journal.vaultUnlocked)add("vault","sith","Sith Vault unlocked");
+  return items;
+}
+function newUnlocks(previous,current){return [...current].filter(([key])=>!previous.has(key)).map(([,label])=>label)}
+let knownUnlocks=unlockSnapshot(profile),unlockCheckQueued=false,unlockToastTimer=0,unlockToastHideTimer=0;
+function showUnlockToast(labels){
+  if(!labels.length)return;
+  let node=$("achievement-toast");
+  if(!node){
+    node=document.createElement("div");node.id="achievement-toast";node.className="achievement-toast";
+    node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.setAttribute("aria-atomic","true");document.body.append(node);
+  }
+  node.textContent=labels.length===1?"UNLOCKED · "+labels[0]:labels.length+" NEW UNLOCKS · "+labels.slice(0,2).join(" · ")+(labels.length>2?" +"+(labels.length-2):"");
+  node.hidden=false;node.classList.add("visible");
+  clearTimeout(unlockToastTimer);clearTimeout(unlockToastHideTimer);
+  unlockToastTimer=setTimeout(()=>{
+    node.classList.remove("visible");
+    unlockToastHideTimer=setTimeout(()=>{node.hidden=true;unlockToastTimer=unlockToastHideTimer=0},180);
+  },4200);
+}
+function checkUnlocks(){
+  const current=unlockSnapshot(profile),added=newUnlocks(knownUnlocks,current);
+  knownUnlocks=current;showUnlockToast(added);
+}
+window.addEventListener("campaignchange",()=>{
+  if(unlockCheckQueued)return;
+  unlockCheckQueued=true;
+  Promise.resolve().then(()=>{unlockCheckQueued=false;checkUnlocks()});
+});
 let sessionMs=0,activeSince=null,lastTimeSave=0;
 function trackPlayTime(active){
   const now=performance.now();
@@ -29,8 +71,8 @@ function pilotCue(id){
   unlockAudio();
   menuCue("operativeReady"+id);
 }
-function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});CombatAudio.loadLightning(audio)}catch{}}
-function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}
+function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});CombatAudio.loadLightning(audio);prepareInquisitorOutro()}catch{}}
+function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop();stopInquisitorOutro()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}
 function shop(){
   const account=Campaign.bank();
   $("balance").textContent=account.credits.toLocaleString();
@@ -124,7 +166,7 @@ async function refreshLobby(){
       orb.width=orb.height=40;orb.setAttribute("aria-hidden","true");orb.getContext("2d").drawImage(Art.orb(room.world),0,0,40,40);
       button.append(orb,part("strong",worlds[room.world][0]),part("small",(room.fast?"Hurry":"Normal")+" · "+timer(room.elapsed)+" in"),part("b","Join ▸"));
       button.setAttribute("aria-label","Join "+worlds[room.world][0]+", "+(room.fast?"Hurry":"Normal")+" mode, "+timer(room.elapsed)+" elapsed");
-      button.onclick=()=>{unlockAudio();phoneLandscape();$("lobby-status").textContent="Joining mission…";for(const b of list.children)b.disabled=true;Coop.joinPublic(room.id)};
+      button.onclick=()=>{unlockAudio();$("lobby-status").textContent="Joining mission…";for(const b of list.children)b.disabled=true;Coop.joinPublic(room.id)};
       list.append(button);if(room.id===focused)button.focus({preventScroll:true});
     }
     if(!$("lobby-status").textContent.startsWith("Room closed"))$("lobby-status").textContent=rooms.length?"":"No open games right now. Deploy with Public game on to host one.";
@@ -245,7 +287,7 @@ function renderSectorIntel(id,objectives,preview){
       7:"Clear a path through stationary spore colonies.",
       8:"Patrols from a different normal sector arrive each minute.",
       9:"Hunt the ossuary guardian south of spawn.",
-      10:"Pause at spawn to visit the merchant."+(journal.relics.includes(7)?"":" Watch for the eclipse at "+missionTime(840,profile.fast)+"."),
+      10:"Walk up to the merchant near spawn."+(journal.relics.includes(7)?"":" Watch for the eclipse at "+missionTime(840,profile.fast)+"."),
       11:"Face waves of arena bosses. Force Recall draws field upgrades inside the arena."
     }[id];
     $("brief").textContent=brief||"Break supply containers for bacta and Galactic Credits."+([0,2,4].includes(id)?" Follow the signal to the guarded rescue pod.":"");
@@ -356,21 +398,35 @@ $("next-sector").onclick=()=>{
   phoneSetup(true);
   (Coop.guest?$("launch"):$("sectors").querySelectorAll(".sector")[sectorOrder.indexOf(world)]).focus();
 };
-let phoneFullscreenPending=false;
-async function phoneLandscape(){
-  if(!window.matchMedia("(pointer: coarse)").matches||document.hidden||phoneFullscreenPending)return;
-  if(document.fullscreenElement||document.webkitFullscreenElement||run?.mode==="choice")return;
-  phoneFullscreenPending=true;
-  try{
-    const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen;
-    if(!document.fullscreenElement&&!document.webkitFullscreenElement&&request){
-      if(navigator.userActivation?.isActive===false)return;
-      await request.call(root,{navigationUI:"hide"});
-    }
-
-  }catch{}finally{phoneFullscreenPending=false;resize()}
+function fullscreenActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+function fullscreenSupported(){
+  const root=document.documentElement;
+  return !!(root.requestFullscreen||root.webkitRequestFullscreen)&&!!(document.exitFullscreen||document.webkitExitFullscreen);
 }
-function start(restored=null){if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);phoneLandscape();unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;
+function fullscreenButton(){
+  const active=fullscreenActive(),available=fullscreenSupported();
+  return '<button class="secondary" data-act="fullscreen" aria-pressed="'+active+'"'+(available?'':' disabled')+'>'+(available?(active?"Exit":"Enter")+' full screen':'Full screen unavailable')+'</button>';
+}
+function syncFullscreenButton(){
+  const button=$("modal").querySelector('[data-act="fullscreen"]');
+  if(!button)return;
+  const active=fullscreenActive(),available=fullscreenSupported();
+  button.disabled=!available;button.setAttribute("aria-pressed",String(active));
+  button.textContent=available?(active?"Exit":"Enter")+" full screen":"Full screen unavailable";
+}
+async function toggleFullscreen(){
+  try{
+    if(fullscreenActive()){
+      const exit=document.exitFullscreen||document.webkitExitFullscreen;
+      if(exit)await exit.call(document);
+    }else{
+      const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen;
+      if(request)await request.call(root,{navigationUI:"hide"});
+    }
+  }catch{}
+  syncFullscreenButton();resize();
+}
+function start(restored=null){stopInquisitorOutro();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
   if(!restored&&!testing){
     run.forceRecall=profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -427,7 +483,7 @@ function checkpointMission(){
 }
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
+function home(){stopInquisitorOutro();pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);if(run.mode==="paused")checkpointMission();dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
@@ -496,23 +552,24 @@ function loadout(paused=false){
     return '<div class="loadrow" style="--slots:'+Math.max(items.length,(run.survivor?6:Galaxy.slotLimit))+'" role="group" aria-label="'+label+'"><span class="loadlabel">'+label+'<small>'+run.slotCount(weapon)+' / '+(run.survivor?6:Galaxy.slotLimit)+(!weapon&&run.landmark.partner?' + bonus':'')+'</small></span>'+slots+'</div>';
   }).join("")+'</div>';
 }
-function pauseStats(){
+function characterStats(kind="pause"){
   const stats=run.stats||{};
   const number=n=>Number((Number(n)||0).toFixed(2));
   const bonus=n=>{const v=Math.round(((n??1)-1)*100);return (v>0?"+":"")+v+"%"};
   const rows=[
     ["HP",number(run.hp)+" / "+number(run.maxHp)],
     ["Recovery",number(stats.regen)+" / s"],["Armor",number(stats.armor)],
-    ["Move speed",bonus(stats.moveSpeed)],["Damage",bonus(stats.power)],
-    ["Area",bonus(stats.area)],["Projectile speed",bonus(stats.speed)],
-    ["Duration",bonus(stats.duration)],["Extra projectiles","+"+number(stats.amount)],
+    ["Move speed",bonus(stats.moveSpeed)],["Damage",bonus(run.might??stats.power)],
+    ["Area",bonus(run.size??stats.area)],["Projectile speed",bonus(run.speed??stats.speed)],
+    ["Duration",bonus(run.sustain??stats.duration)],["Extra projectiles","+"+number(stats.amount??run.extraShots)],
     ["Cooldown",bonus(stats.cooldown)],["Pickup range",number(150/.825*.30*(1+(stats.magnet||0)))],
     ["XP gain",bonus(stats.growth)],["Credit gain",bonus(stats.greed)],
     ["Luck",bonus(stats.luck)],["Curse",bonus(stats.curse)],
     ["Revives left",Math.max(0,(stats.revivals||0)-(run.revived||0))],
     ["Re-rolls left",run.redrawsLeft||0],["Skips left",run.skips||0],["Banishes left",run.banishes||0]
   ];
-  return '<section class="pause-stats" aria-labelledby="pause-stats-title"><h3 id="pause-stats-title">Current stats</h3><dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>';
+  const title=(kind==="upgrade"?pilots[run.pilot].name+" · ":"")+"Current stats";
+  return '<section class="'+kind+'-stats" aria-labelledby="'+kind+'-stats-title"><h3 id="'+kind+'-stats-title">'+title+'</h3><dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>';
 }
 function pauseLoadout(){
   return '<section class="pause-loadout" aria-label="Equipped weapons and passives">'+loadout(true)+'</section>';
@@ -626,6 +683,7 @@ function refreshRedeploy(){
 }
 function dialog(){
   if(!run)return;
+  if(inquisitorHold()){$("modal").hidden=true;$("hud").inert=true;return}
   const watched=Coop.watchedReward();
   const mode=watched?(watched.prizes?"chest":"choice"):showingChest()?"chest":run.mode;
   const dialogKey=watched?JSON.stringify(watched):mode;
@@ -671,7 +729,7 @@ function dialog(){
     title=run.signatureDraft?(run.pilot===8?"Choose Vader’s discipline":"Choose Mace’s technique"):"Choose an upgrade";tag="LEVEL UP · "+run.level;body="";
     if(run.cards.includes("overcharge")||run.cards.includes("autoHeal")){title="Choose a level-up reward";body="Your available upgrades are maxed. Choose a reward."}
     if(banishMode){title="Banish an upgrade";body="Choose one card to remove from future level-ups and prevent its evolution this run. You still get to pick an upgrade."}
-    buttons='<div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
+    buttons='<div class="upgrade-layout"><div class="upgrade-options"><div class="draftmeta"><span>↑ ↓ Move · Enter '+(banishMode?'banish':'select')+'</span></div>';
     buttons+='<div class="choices'+(run.cards.includes("autoHeal")?" fallback-rewards":"")+'">'+run.cards.map((k,i)=>{
       const data=gear[k],lv=run.gear[k]||0,weapon=Boolean(Galaxy.partners[k]);
       const support={autoHeal:["Auto-pick Field bacta","Restore 30 HP. Will auto-pick Field bacta on future reward-only level-ups this mission.","bacta"],autoCredits:["Auto-pick Galactic Credits","Earn 25 Galactic Credits before bonuses. Will auto-pick Galactic Credits on future reward-only level-ups this mission.","luck"],stun:["Ion charge","Stun nearby enemies for 3 seconds. Sector bosses recover after half a second.","arc"],heal:["Field bacta","Restore 40 health.","bacta"],credits:["Galactic Credits","Earn 25 Galactic Credits before bonuses.","luck"],overcharge:["Weapon overcharge","Gain 20% weapon damage for 20 mission seconds. Refreshes on use.","lens"]}[k];
@@ -701,8 +759,10 @@ function dialog(){
         '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button>';
       buttons+='</div>';
     }
+    buttons+='</div>'+characterStats("upgrade")+'</div>';
   }else if(mode==="paused"){
-    title="Mission paused";tag=worlds[world][0]+" · "+pilots[run.pilot].name+" · "+missionTime(run.stageTime);body="";
+    const merchant=Campaign.merchantOpen(run,Campaign.bank());
+    title=merchant?"Merchant":"Mission paused";tag=merchant?worlds[world][0]+" · TRADE":worlds[world][0]+" · "+pilots[run.pilot].name+" · "+missionTime(run.stageTime);body=merchant?"Choose an item to buy, then resume your mission.":"";
     const controls=run.survivor?"Move with WASD, arrow keys, either stick, or drag on mobile. Collect crystals from fallen enemies. Break supply containers for health and credits.":"Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
     let extras="",purchaseButtons="",details="",pausedBody="";
     if(hasItemAtlas())purchaseButtons+='<button class="secondary" data-act="guides" aria-pressed="'+profile.itemGuides+'">'+(profile.itemGuides?"Hide":"Show")+' item guides</button>';
@@ -711,7 +771,7 @@ function dialog(){
       if(Campaign.merchantOpen(run,vendor)){
         for(const id of ["disc","booma"])if(!run.gear[id])purchaseButtons+='<button class="secondary" data-act="merchant" data-weapon="'+id+'" '+(vendor.credits<1000||run.slotCount(true)>=6||run.banned.has(id)?"disabled":"")+'>Buy '+gear[id][0]+' · 1,000 CR</button>';
       }
-      if(world===10&&!run.merchantClosed&&!Campaign.bank().transponder&&Math.hypot(run.x,run.y)<150)purchaseButtons+='<button class="secondary" data-act="transponder" '+(Campaign.bank().credits<10000?"disabled":"")+'>Buy merchant transponder · 10,000 Galactic Credits</button>';
+      if(world===10&&Campaign.merchantOpen(run,vendor)&&!vendor.transponder)purchaseButtons+='<button class="secondary" data-act="transponder" '+(vendor.credits<10000?"disabled":"")+'>Buy merchant transponder · 10,000 Galactic Credits</button>';
       if(purchaseButtons)extras='<div class="pause-extras actions">'+purchaseButtons+'</div>';
       extras+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
       const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
@@ -725,18 +785,19 @@ function dialog(){
     }
     details+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section>';
     const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul><div class="pause-pickup-key" id="pause-pickup-key" role="group" aria-label="Pickup key" hidden></div></section>';
-    buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
-      '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button><div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+extras+
+    buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details">'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
+      '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button>'+fullscreenButton()+'<div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+extras+
       '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details><div class="pause-exit">'+(testing?'':'<button class="secondary" data-act="restart-pause">Restart mission</button>')+'<button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
     if(Coop.guest){
       body="The host paused the mission.";
-      buttons='<div class="pause-layout">'+pauseLoadout()+map+pauseStats()+'<div class="pause-controls"><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
+      buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<div class="pause-controls"><div class="pause-primary">'+fullscreenButton()+'</div><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
     }
     buttons+='<div class="pause-icon-tooltip" id="pause-icon-tooltip" aria-hidden="true" hidden></div>';
   }else{
     syncCampaign(true);
-    title=mode==="won"?"Sector secured":"Operative down";tag=worlds[world][0].toUpperCase()+" / AFTER ACTION";
-    body="";
+    title=mode==="won"?"MISSION COMPLETE":"MISSION FAILED";
+    tag=worlds[world][0].toUpperCase()+" / "+(mode==="won"?"VICTORY":"DEFEAT");
+    body=mode==="won"?(run.inquisitorCaught?"The Inquisitor caught you after "+missionTime(run.stageTime)+". Sector secured.":"Sector secured at "+missionTime(run.stageTime)+"."):"Operative down after "+missionTime(run.stageTime)+".";
     buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Return to briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';menuCue();
   }
   if(Coop.guest&&["lost","won"].includes(mode)){
@@ -744,7 +805,9 @@ function dialog(){
     buttons='<div class="actions"><button class="primary" data-act="home">Leave mission</button></div>';
   }
   if(mode==="won"||mode==="lost")buttons='<div class="result-scroll">'+missionResults()+(testing?"":redeployOptions())+'</div>'+buttons;
-  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="overline">'+tag+(!watched&&(mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2>'+(body?'<p>'+body+'</p>':'')+buttons+'</div>';
+  const result=mode==="won"||mode==="lost";
+  const resultHeading=result?'<section class="result-hero '+(mode==="won"?"secured":"failed")+'"><span class="result-mark" aria-hidden="true">'+(mode==="won"?"✓":"×")+'</span><div class="overline">'+tag+'</div><h2 id="dialog-title">'+title+'</h2>'+(body?'<p>'+body+'</p>':'')+'</section>':'<div class="overline">'+tag+(!watched&&(mode==="choice"||mode==="chest")&&Coop.other()?' <span id="reward-countdown">'+countdown+'</span>':'')+'</div><h2 id="dialog-title">'+title+'</h2>'+(body?'<p>'+body+'</p>':'');
+  modal.innerHTML='<div class="dialog mode-'+mode+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title">'+resultHeading+buttons+'</div>';
   if(mode==="won"||mode==="lost")refreshRedeploy();
   if(mode==="paused"){renderPauseOverview();pauseMapObserver?.observe($("pause-map-canvas"))}
   if(watched)return;
@@ -783,11 +846,12 @@ $("modal").onclick=e=>{
   else if(action==="guides"){profile.itemGuides=!profile.itemGuides;Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="guides"]')?.focus()}
   else if(action==="music"){profile.music=!profile.music;if(!profile.music)MenuMusic.stop();Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="music"]')?.focus()}
   else if(action==="audio"){toggleSound();screen="";dialog();$("modal").querySelector('[data-act="audio"]')?.focus()}
+  else if(action==="fullscreen")toggleFullscreen();
   else if(action==="home"&&Coop.guest)Coop.leave();
   else if(action==="visibility"){profile.publicGame=!profile.publicGame;$("public-game").checked=profile.publicGame;Campaign.saveProfile(profile);screen="";dialog();$("modal").querySelector('[data-act="visibility"]').focus()}
   else if(action==="invite")Coop.invite();
   else if(action==="merchant"&&Campaign.merchantWeapon(run,b.dataset.weapon)){run.merchantVisited=true;syncCampaign(true);screen="";dialog()}
-  else if(action==="transponder"&&world===10&&Math.hypot(run.x,run.y)<150){if(Campaign.buyTransponder(profile))run.merchantVisited=true;screen="";dialog()}
+  else if(action==="transponder"&&world===10&&Campaign.merchantOpen(run,Campaign.bank())){if(Campaign.buyTransponder(profile))run.merchantVisited=true;screen="";dialog()}
   else if(action==="resume")pause();
   else if(action==="restart-pause")restartPausedMission();
   else if(action==="restart")Coop.redeploy();
@@ -889,7 +953,7 @@ if(["paused","won","lost"].includes(run.mode)&&k.startsWith("arrow")){screenKey(
 if(run.mode==="play"&&e.target.closest?.("button,select")&&(k===" "||k==="enter"||e.target.tagName==="SELECT"&&["arrowdown","arrowup","arrowleft","arrowright","escape"].includes(k)))return;
 if(testing&&run.mode==="play"&&["[","]","r"," "].includes(k)){e.preventDefault();if(e.repeat)return;if(k==="r")cycleRank();else if(k===" ")demo();else cyclePower(k==="["?-1:1);return}if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)&&run.mode==="play")e.preventDefault();if(!e.repeat&&(k==="escape"||k==="p"))pause();keys.add(k)});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
-window.addEventListener("blur",()=>{keys.clear();stick=null;if(!Coop.other()&&run?.mode==="play"&&(!phoneFullscreenPending||document.hidden))pause()});
+window.addEventListener("blur",()=>{keys.clear();stick=null;if(!Coop.other()&&run?.mode==="play")pause()});
 function rotatedPhone(){return window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches}
 function arenaPoint(e){
   const box=arena.getBoundingClientRect();
@@ -905,6 +969,33 @@ function cameraScale(){
   const scale=touchScreen.matches?Math.max(.72,Math.min(1,viewHeight/420)):Math.max(.4,Math.min(1.45,viewWidth/570,viewHeight/480));
   return world===5?Math.max(scale,viewWidth/(2*Galaxy.stationDeck-64),viewHeight/(Galaxy.stationDeck-Galaxy.stationBridge-32)):scale;
 }
+const inquisitorHolds=new WeakMap();
+let inquisitorOutro=null;
+function prepareInquisitorOutro(){
+  if(inquisitorOutro||typeof Audio==="undefined")return;
+  inquisitorOutro=new Audio("audio/music/jko-mission-complete.mp3");
+  inquisitorOutro.preload="auto";inquisitorOutro.volume=.5;
+}
+function stopInquisitorOutro(){
+  if(!inquisitorOutro||inquisitorOutro.paused&&!inquisitorOutro.currentTime)return;
+  inquisitorOutro.pause();inquisitorOutro.currentTime=0;
+}
+function inquisitorHold(){
+  if(!run||run.mode!=="won"||!run.inquisitorCaught)return false;
+  let hold=inquisitorHolds.get(run);
+  if(!hold){hold={until:performance.now()+2800,cued:false};inquisitorHolds.set(run,hold)}
+  if(reducedMotion)hold.until=0;
+  return performance.now()<hold.until;
+}
+function syncInquisitorOutro(){
+  if(!inquisitorHold()||!sound||!profile.music||document.hidden){stopInquisitorOutro();return}
+  const hold=inquisitorHolds.get(run);
+  if(hold.cued)return;
+  hold.cued=true;prepareInquisitorOutro();
+  if(inquisitorOutro)inquisitorOutro.play().catch(()=>{});
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopInquisitorOutro()});
+window.addEventListener("pagehide",stopInquisitorOutro);
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
 function resize(){
   const width=Math.round(window.visualViewport?.width||window.innerWidth),height=Math.round(window.visualViewport?.height||window.innerHeight);
@@ -928,15 +1019,13 @@ window.visualViewport?.addEventListener("scroll",resize);
 function resumeMissionAudio(){
   if(run&&sound&&!document.hidden&&audio&&(audio.state==="suspended"||audio.state==="interrupted"))audio.resume().catch(()=>{});
 }
-function restorePhone(){resize();phoneLandscape();resumeMissionAudio()}
+function restorePhone(){resize();syncFullscreenButton();resumeMissionAudio()}
 window.addEventListener("focus",restorePhone);
 window.addEventListener("pageshow",restorePhone);
 document.addEventListener("fullscreenchange",restorePhone);
 document.addEventListener("webkitfullscreenchange",restorePhone);
 window.screen?.orientation?.addEventListener("change",resize);
-document.addEventListener("pointerup",phoneLandscape);
 document.addEventListener("pointerdown",()=>{document.body.classList.remove("pad-nav");resumeMissionAudio()});
-document.addEventListener("keydown",phoneLandscape);
 resize();
 function ground(g,W,H,ox,oy,s){
   if(world===14){TerrainArt.starForgeFloor(g,run,ox,oy,W,H);return}
@@ -1078,6 +1167,31 @@ function hazardVisible(h,ox,oy,width,height){
   const warning=h.k==="bolt"&&h.wait>0?Math.hypot(h.vx||0,h.vy||0)*1.4:0;
   return worldBoundsVisible(x0,y0,x1,y1,Math.max(52,h.r||0)+warning,ox,oy,width,height);
 }
+function merchantLocation(run,transponder=false){
+  return run?.survivor&&(run.world===10||transponder)?run.openGround({x:0,y:run.world===14?-140:-96},20):null;
+}
+function merchantInReach(run,guest=false){
+  const spot=run?.merchantPosition;
+  return !!spot&&run.survivor&&run.mode==="play"&&!guest&&!run.downed&&!run.merchantVisited&&!run.merchantClosed&&Math.hypot(run.x-spot.x,run.y-spot.y)<38;
+}
+function openMerchantOnContact(){
+  if(!merchantInReach(run,Coop.guest)||showingChest()||Coop.watchedReward())return false;
+  run.merchantVisited=true;pause();return true;
+}
+function drawMerchant(g,spot,near=false){
+  const {x,y}=spot;
+  g.save();g.fillStyle="#071019b8";g.beginPath();g.ellipse(x,y+12,24,7,0,0,Math.PI*2);g.fill();
+  g.fillStyle="#45606b";Art.poly(g,"#45606b",[x-12,y-21,x+12,y-21,x+18,y+5,x-18,y+5]);
+  g.fillStyle="#8fb9bd";g.beginPath();g.ellipse(x,y-31,7,13,0,0,Math.PI*2);g.fill();
+  g.fillStyle="#d4eef0";g.fillRect(x-2,y-37,2,2);g.fillRect(x+3,y-37,2,2);
+  g.fillStyle="#293e49";g.fillRect(x-23,y+3,46,8);g.fillStyle="#b88751";g.fillRect(x-23,y+1,46,3);
+  g.fillStyle="#57d9e8";g.fillRect(x-15,y-7,8,8);g.fillStyle="#e9c578";g.fillRect(x-3,y-9,8,10);
+  g.fillStyle="#9c72d9";g.fillRect(x+10,y-6,6,7);
+  g.restore();
+  g.save();g.font="bold 10px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#081019";g.fillStyle="#d8f7f6";
+  const label=near?"WALK UP TO TRADE":"MERCHANT";
+  g.strokeText(label,x,y-51);g.fillText(label,x,y-51);g.restore();
+}
 function draw(){
   if(document.hidden||$("game").hidden)return;
   const drafting=run.mode==="choice"||run.mode==="paused"&&!Coop.other()||Coop.blocked();
@@ -1099,6 +1213,7 @@ function draw(){
     }
     g.stroke();
   }
+  if(run.merchantPosition&&!run.merchantClosed)drawMerchant(g,run.merchantPosition,Math.hypot(run.x-run.merchantPosition.x,run.y-run.merchantPosition.y)<120);
   if(run.reviveChest){
     const pod=run.reviveChest;g.save();g.fillStyle="#164d43";g.strokeStyle="#83ffc3";g.lineWidth=2;
     g.fillRect(pod.x-15,pod.y-11,30,22);g.strokeRect(pod.x-15,pod.y-11,30,22);
@@ -1454,7 +1569,6 @@ function draw(){
     g.fillStyle="#151924dd";g.fillRect(cw*.25,ch-47,cw*.5,6);g.fillStyle=boss.enraged?"#ff4433":"#ff947a";g.fillRect(cw*.25,ch-47,cw*.5*boss.hp/boss.maxHp,6);
     g.fillStyle="#ffe5da";g.textAlign="center";g.font="bold 13px monospace";g.fillText((boss.vader?"Darth Vader":boss.mini!==undefined?Galaxy.minibosses[world][boss.mini][0]:boss.rank===2?worlds[world][2]:boss.mara?"Mara Jade":boss.eclipse?"Eclipse Sentinel":boss.testamentKeeper?"Testament Keeper":boss.archiveKeeper?"Archive Keeper":boss.species||"Miniboss").toUpperCase()+(boss.enraged?" · ENRAGED":""),cw*.5,ch-53);
   }
-
 }
 const powerIds=Object.keys({...Galaxy.data.weaponIDs,...Galaxy.data.passiveIDs});
 function trainingEvolves(id){return !!Galaxy.data.weaponIDs[id]&&!!Galaxy.sheet(id)[0].evoInto&&!["darts","flechettes"].includes(id)}
@@ -1623,6 +1737,7 @@ function lightningVolume(effects){
   return level;
 }
 function updateMissionAudio(){
+  syncInquisitorOutro();
   setSeismicQuiet(run.fields.some(f=>f.k==="seismic"&&!f.sounded));
   const playing=sound&&!document.hidden&&run.mode==="play"&&!showingChest()&&!Coop.blocked();
   const lightningLevel=playing?Math.max(lightningVolume(run.fx),run.wingmate?lightningVolume(run.wingmate.fx):0):0;
@@ -1702,7 +1817,7 @@ function frame(now){
       const simulationDelta=now-lastDraftAt<250?Math.min(dt,1/60):dt;
       carry+=simulationDelta;
       const clockOverflow=(document.hidden||elapsed>2?0:elapsed-simulationDelta)/Math.max(1,Math.floor(carry*60));
-      while(carry>=1/60&&run.mode==="play"&&!showingChest()&&!Coop.blocked()){Coop.prepare(1/60);run.step(1/60,mx,my,clockOverflow);Coop.after();carry-=1/60}
+      while(carry>=1/60&&run.mode==="play"&&!showingChest()&&!Coop.blocked()){Coop.prepare(1/60);run.step(1/60,mx,my,clockOverflow);Coop.after();carry-=1/60;if(openMerchantOnContact())break}
     }else{
       carry=0;
       if(run.mode==="won")run.fx=run.fx.filter(f=>f.k!=="rupture"||(f.life-=dt)>0);
@@ -1740,7 +1855,7 @@ if(Coop.guest){
   $("menu-back").hidden=true;
   FirebaseGame.prepareOffer();
   $("pause").textContent="Leave";$("pause").setAttribute("aria-label","Leave co-op mission");
-  $("launch").textContent="Join host’s mission";$("launch").onclick=()=>{phoneLandscape();unlockAudio();Coop.join()};
+  $("launch").textContent="Join host’s mission";$("launch").onclick=()=>{unlockAudio();Coop.join()};
   document.querySelector(".mission-settings").hidden=true;
   $("sector-heading").textContent="Join the host";
   $("sector-legend").hidden=true;

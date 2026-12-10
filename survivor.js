@@ -874,7 +874,11 @@ function createSurvivorRules(Galaxy,data){
       if(d2>=reach*reach)return;
       const d=Math.sqrt(d2),nx=d?dx/d:1,ny=d?dy/d:0;
       e.x+=nx*(reach-d+.00018);e.y+=ny*(reach-d+.00018);
-      if(!e.harmless&&!(e.frozen>this.t))this.hurt(e.contact);
+      if(!e.harmless&&!(e.frozen>this.t)){
+        const playing=this.mode==="play";
+        this.hurt(e.contact);
+        if(playing&&e.reaper&&this.mode==="won")this.inquisitorCaught=true;
+      }
     }
     resolveSurvivorContacts(){
       for(const e of this.enemies){
@@ -1084,7 +1088,7 @@ function createSurvivorRules(Galaxy,data){
         if(this.stageMinute!==minute){
           if(!this.reaperTime){this.enemies=this.enemies.filter(e=>!e.refID||e.testamentKeeper);this.reaperTime=true;this.notice="Sector cleared · Imperial Inquisitors inbound";this.messageUntil=this.t+5}
           this.stageMinute=minute;const pursuer=this.spawnUnit("BOSS_XLDEATH",true);
-          if(pursuer){pursuer.reaper=true;pursuer.knockback=0;pursuer.gemXP=0;this.setEnemyForm(pursuer,pursuer.form)}
+          if(pursuer){pursuer.reaper=true;pursuer.speed*=.8;pursuer.knockback=0;pursuer.gemXP=0;this.setEnemyForm(pursuer,pursuer.form)}
         }
         return;
       }

@@ -1,5 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
+const fs=require("node:fs");
 const {encoder,decoder}=require("../coop-sync.js");
 
 test("guest reconstructs motion, removals, enemy tells and effect expiry over ordered frames",()=>{
@@ -77,6 +78,14 @@ test("co-op frame compression round trips large updates and leaves small updates
   assert.ok(binary instanceof ArrayBuffer);
   assert.ok(binary.byteLength<packed.length);
   assert.equal(await unpack(binary),text);
+});
+
+test("co-op frames carry the Inquisitor finale marker to the guest",()=>{
+  const source=fs.readFileSync(require.resolve("../coop.js"),"utf8");
+  assert.match(source,/state\.inquisitorCaught=run\.inquisitorCaught===true/);
+  const encode=encoder(),decode=decoder();
+  const state={t:0,enemies:[],fx:[],mode:"won",inquisitorCaught:true};
+  assert.equal(decode(encode(state)).inquisitorCaught,true);
 });
 
 test("relative motion reproduces absolute updates through direction changes and enemy re-entry",()=>{

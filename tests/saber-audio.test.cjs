@@ -78,7 +78,7 @@ test('a temporary hum download failure retries after a delay instead of remainin
 test('mission audio includes rescued saber allies with their own colors',()=>{
   const h=harness();let actors,active;
   const run={pilot:7,gear:{rockets:1},mode:'play',fields:[],fx:[],ally:{pilot:8},secondAlly:{pilot:1}};
-  const c=vm.createContext({run,sound:true,document:{hidden:false},audio:h.audio,seismicQuiet:false,showingChest:()=>false,Coop:{guest:false,blocked:()=>false},lightningVolume:()=>0,CombatAudio:{syncLightning(){},syncSabers(a,list,playing){actors=list;active=playing}},SectorMusic:{update(){}},profile:{music:false},testing:false,setSeismicQuiet(){}});
+  const c=vm.createContext({run,sound:true,document:{hidden:false},audio:h.audio,seismicQuiet:false,showingChest:()=>false,Coop:{guest:false,blocked:()=>false},lightningVolume:()=>0,CombatAudio:{syncLightning(){},syncSabers(a,list,playing){actors=list;active=playing}},SectorMusic:{update(){}},profile:{music:false},testing:false,setSeismicQuiet(){},syncInquisitorOutro(){}});
   const app=fs.readFileSync(require.resolve('../app.js'),'utf8');
   vm.runInContext(app.slice(app.indexOf('function updateMissionAudio(){'),app.indexOf('let lastDraftAt=')),c);
   c.updateMissionAudio();assert.equal(active,true);assert.ok(actors.includes(run.ally)&&actors.includes(run.secondAlly));

@@ -48,6 +48,20 @@ test('new local progress uploads when cloud has not changed and settlement pays 
   assert.equal(b.Campaign.bank().credits,800);
 });
 
+test('an earned Bacta unlock syncs from signed-in local progress to Firebase',async()=>{
+  const box={remote:null},a=device(box),b=device(box);
+  await a.context.cloudTest.load();await b.context.cloudTest.load();
+  await a.context.cloudTest.sync();await b.context.cloudTest.sync();
+  const profile=a.Campaign.profile();
+  const evidence={pilot:4,time:300,level:10,gear:{},counts:[0,0,0,0,0,0]};
+  assert.equal(a.Campaign.record(profile,'ahsoka-five-minutes',0,evidence),true);
+  assert.equal(a.Campaign.saveProfile(profile),true);
+  assert.ok(a.Campaign.profile().journal.draftUnlocks.includes('bacta'));
+  await a.context.cloudTest.sync();await b.context.cloudTest.sync();
+  assert.ok(b.Campaign.profile().journal.draftUnlocks.includes('bacta'));
+  assert.ok(JSON.parse(box.remote.data).journal.draftUnlocks.includes('bacta'));
+});
+
 test('play time follows cloud between devices without counting imported time twice',async()=>{
   const box={remote:null},a=device(box),b=device(box);
   await a.context.cloudTest.load();await b.context.cloudTest.load();

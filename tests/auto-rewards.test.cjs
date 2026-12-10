@@ -54,9 +54,9 @@ test('automatic reward selection survives a mission checkpoint',()=>{
 test('reward dialog renders manual options above automatic options with identical amounts',()=>{
   const run=exhausted(),elements=new Map();
   const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,querySelector:()=>null});return elements.get(id)};
-  const context=vm.createContext({run,Galaxy,gear:Galaxy.gear,screen:'',testing:false,banishMode:false,choiceRun:null,choiceLevel:0,choiceReadyAt:0,pauseMapObserver:null,document:{hidden:false},performance:{now:()=>100},Coop:{watchedReward:()=>null,rewardSeconds:()=>0,other:()=>null,guest:false},$: $,trackPlayTime(){},showingChest:()=>false,powerIcon:k=>'<i>'+k+'</i>',loadout:()=>'',checkpointMission(){}});
+  const context=vm.createContext({run,Galaxy,pilots:Galaxy.pilots,gear:Galaxy.gear,screen:'',testing:false,banishMode:false,choiceRun:null,choiceLevel:0,choiceReadyAt:0,pauseMapObserver:null,document:{hidden:false},performance:{now:()=>100},Coop:{watchedReward:()=>null,rewardSeconds:()=>0,other:()=>null,guest:false},$: $,trackPlayTime(){},showingChest:()=>false,powerIcon:k=>'<i>'+k+'</i>',loadout:()=>'',checkpointMission(){},inquisitorHold:()=>false});
   const app=fs.readFileSync(require.resolve('../app.js'),'utf8');
-  vm.runInContext(app.slice(app.indexOf('function dialog(){'),app.indexOf('$("modal").onclick=')),context);
+  vm.runInContext(app.match(/function characterStats\([^]*?\n\}/)[0]+app.slice(app.indexOf('function dialog(){'),app.indexOf('$("modal").onclick=')),context);
   context.dialog();const html=$('modal').innerHTML;
   assert.match(html,/choices fallback-rewards/);
   const labels=[...html.matchAll(/<b>(.*?)<\/b>/g)].map(m=>m[1]);

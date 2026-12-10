@@ -146,7 +146,8 @@ const Campaign=(()=>{
     account.credits-=price;account.crew.push(id);return write(bankKey,account);
   }
   function merchantOpen(run,account){
-    return run.survivor&&run.mode==="paused"&&(run.world===10||account.transponder)&&Math.hypot(run.x,run.y)<150&&!run.merchantClosed;
+    const location=run.merchantPosition||{x:0,y:0},access=run.world===10||account.transponder;
+    return !!(run.survivor&&run.mode==="paused"&&run.merchantVisited&&access&&Math.hypot(run.x-location.x,run.y-location.y)<150&&!run.merchantClosed);
   }
   function merchantWeapon(run,id){
     const account=bank();

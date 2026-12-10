@@ -1,0 +1,8 @@
+Title: STAR WARS Jedi Knight II: Jedi Outcast (Steam app 6030)
+Archive: GameData/base/assets0.pk3 (installed Steam copy)
+Archive member: music/goodsmall.mp3
+Source SHA256: f91694313886a63d02b9cd0943ba2fe244209a64050929a595b30d31dfc7acfd
+Local asset: audio/music/jko-mission-complete.mp3
+Excerpt: first 2.638 seconds, loudness target -18 LUFS / -2 dBTP, 25 ms fade-in and final 500 ms fade-out, 44.1 kHz stereo 128 kbps MP3. Post-encode measured loudness: -19.46 LUFS integrated / -8.72 dBTP.
+Source: Raven Software / LucasArts game soundtrack. Original rights remain with their respective owners.
+The project owner confirms redistribution rights for this excerpt.
