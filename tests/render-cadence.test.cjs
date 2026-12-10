@@ -22,3 +22,10 @@ test('pause, upgrade return, resizing and motion preferences invalidate the scen
 test('connected co-op keeps every render callback for interpolation',()=>{
   const r=renderer();r.connect(true);for(let i=0;i<4;i++)r.draw();assert.equal(r.calls(),4);
 });
+
+test('settled mission results are drawn once and redraw while a rupture plays',()=>{
+  const r=renderer();r.context.run={mode:'lost',t:30};for(let i=0;i<3;i++)r.draw();assert.equal(r.calls(),1);
+  r.context.run={mode:'won',t:31};r.draw();r.draw();assert.equal(r.calls(),2);
+  r.context.run.fx=[{k:'rupture',life:1}];r.draw();r.draw();assert.equal(r.calls(),4);
+  r.context.run.fx[0].life=0;r.draw();r.draw();assert.equal(r.calls(),5);
+});

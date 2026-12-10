@@ -8,8 +8,8 @@ function limb(g,l,d,x1,y1,x2,y2,w1,w2){const dx=x2-x1,dy=y2-y1,n=Math.hypot(dx,d
 function bone(g,l,d,a,b,c,e,h,k,w1,w2,w3){limb(g,l,d,a,b,c,e,w1,w2);limb(g,l,d,c,e,h,k,w2,w3)}
 function oct(g,c,x,y,r,o){const a=[];for(let i=0;i<8;i++)a.push(x+Math.cos(i*TAU/8+.39)*r,y+Math.sin(i*TAU/8+.39)*r);shp(g,c,a,o?ink:0)}
 function hand(g,c,x,y){F(g,c,[x-1.1,y-1,x+1,y-1.2,x+1.3,y+.9,x-1,y+1.1])}
-function blade(g,c,x1,y1,x2,y2,w){g.lineCap="round";g.strokeStyle=c;g.globalAlpha=.28;g.lineWidth=w+3;line(g,x1,y1,x2,y2);g.globalAlpha=1;g.lineWidth=w;line(g,x1,y1,x2,y2);g.strokeStyle="#fbfffd";g.lineWidth=w*.45;line(g,x1,y1,x2,y2);g.lineCap="butt"}
-function saber(g,c,hx,hy,ang,len,w=2){const cx=Math.cos(ang),sy=Math.sin(ang);blade(g,c,hx+cx*2.8,hy+sy*2.8,hx+cx*(2.8+len),hy+sy*(2.8+len),w);limb(g,"#c0c9cc","#5d686e",hx-cx*1.6,hy-sy*1.6,hx+cx*2.8,hy+sy*2.8,.9,.9)}
+function blade(g,c,x1,y1,x2,y2,w,core="#fbfffd"){g.lineCap="round";g.strokeStyle=c;g.globalAlpha=.28;g.lineWidth=w+3;line(g,x1,y1,x2,y2);g.globalAlpha=1;g.lineWidth=w;line(g,x1,y1,x2,y2);g.strokeStyle=core;g.lineWidth=w*.45;line(g,x1,y1,x2,y2);g.lineCap="butt"}
+function saber(g,c,hx,hy,ang,len,w=2,core="#fbfffd"){const cx=Math.cos(ang),sy=Math.sin(ang);blade(g,c,hx+cx*2.8,hy+sy*2.8,hx+cx*(2.8+len),hy+sy*(2.8+len),w,core);limb(g,"#c0c9cc","#5d686e",hx-cx*1.6,hy-sy*1.6,hx+cx*2.8,hy+sy*2.8,.9,.9)}
 function rifle(g,x,y){F(g,"#2a3137",[x-5,y-1.4,x+6,y-1.6,x+6,y,x+1,y,x+.4,y+2.8,x-1.4,y+2.8,x-1.6,y,x-5,y+.4]);D(g,"#59656d",[x+6,y-1.3,x+9,y-1.3,x+9,y-.4,x+6,y-.4]);D(g,"#59656d",[x-2,y-2.8,x+3,y-2.8,x+3,y-1.7,x-2,y-1.7]);D(g,"#59656d",[x+2,y-.4,x+4,y-.4,x+4,y+1.8,x+3.2,y+1.8])}
 function pistol(g,x,y){F(g,"#2f363c",[x-1,y-1.3,x+4.6,y-1.3,x+4.6,y,x+.6,y,x+.4,y+2.4,x-1.2,y+2.4]);D(g,"#6b767d",[x+.6,y-1.3,x+4.6,y-1.3,x+4.6,y-.7,x+.6,y-.7])}
 function bowcaster(g,x,y){F(g,"#5a432e",[x-6,y-1,x+7,y-1.6,x+8,y,x+1.4,y+.6,x+.6,y+3,x-1.4,y+3,x-1.6,y+.8,x-6,y+1.2]);D(g,"#3a2a1c",[x-6,y+.2,x+8,y-.2,x+8,y,x+1.4,y+.6,x-6,y+1.2]);F(g,"#a9b3b8",[x+5.6,y-1.4,x+7.6,y-6.4,x+8.4,y-6,x+7,y-1]);F(g,"#a9b3b8",[x+5.6,y,x+8.4,y+4.6,x+7.6,y+5,x+6,y+.6]);D(g,"#6b767d",[x-1,y-2.8,x+4,y-3,x+4,y-1.6,x-1,y-1.4])}
@@ -372,7 +372,7 @@ const costumePanels={
     ["#7c5842",[2.4,.2,4,0,4.3,3.2,2.7,3.9]]
   ]
 };
-function backArm(g,B,id,armed,sw){const S=B.sw,lw=B.lw||1,sx=-S+1.6,sy=-8.6;let hx=-S+.6-sw*2.6,hy=1.8;if(armed&&B.two){hx=4.6;hy=-1.8}else if(armed&&B.shoto){hx=-S-.6;hy=1.6}const ex=(sx+hx)/2-1.4,ey=(sy+hy)/2+1.6;if(armed&&B.shoto)saber(g,id===12?"#ff5163":id===11?"#7aff9d":Galaxy.pilots[id].color,hx,hy,-2.4,8,1.6);limb(g,B.ar[1],0,sx,sy,ex,ey,1.4*lw,1.1*lw);limb(g,B.ar[1],0,ex,ey,hx,hy,1.1*lw,.9*lw);hand(g,B.hd||B.sk[1],hx,hy)}
+function backArm(g,B,id,armed,sw){const S=B.sw,lw=B.lw||1,sx=-S+1.6,sy=-8.6;let hx=-S+.6-sw*2.6,hy=1.8;if(armed&&B.two){hx=4.6;hy=-1.8}else if(armed&&B.shoto){hx=-S-.6;hy=1.6}const ex=(sx+hx)/2-1.4,ey=(sy+hy)/2+1.6;if(armed&&B.shoto)saber(g,id===12?"#ff5163":id===11?"#7aff9d":Galaxy.pilots[id].color,hx,hy,-2.4,8,1.6,id===15?"#bcd7ff":"#fbfffd");limb(g,B.ar[1],0,sx,sy,ex,ey,1.4*lw,1.1*lw);limb(g,B.ar[1],0,ex,ey,hx,hy,1.1*lw,.9*lw);hand(g,B.hd||B.sk[1],hx,hy)}
 const sleeveStyles={
   0:["#ae8764","#dcc6a3"],2:["#ad9066","#d2b68b"],5:["#dbdbd1","#f6f1dd"],
   7:["#70583d","#ae8d57"],9:["#92744c","#c9ae82"],10:["#312e38","#564d5c"],
@@ -392,7 +392,7 @@ function sleeve(g,id,sx,sy,ex,ey){
     F(g,"#9f7149",[sx-2.4,sy-.7,sx,sy-1.4,sx+1.8,sy-.4,ex+2,ey+1,ex+.8,ey+.3,ex+.3,ey+2.4,ex-.8,ey+1,ex-1.8,ey+2.5]);
   }
 }
-function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);sleeve(g,id,sx,sy,ex,ey);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&!gun&&id!==10)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2);if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
+function frontArm(g,B,id,armed,sw,wave){const S=B.sw,lw=B.lw||1,sx=S-1.6,sy=-8.6,gun=B.gun||0;let hx=S-1+sw*2.6,hy=1.8;if(armed){if(gun===1){hx=5.8;hy=-3}else if(gun===2){hx=9.4;hy=-5}else if(gun===3){hx=6;hy=-3.4}else{hx=B.hx??6;hy=B.hy??-1.6}}const ex=(sx+hx)/2-(gun===2&&armed?0:.6),ey=(sy+hy)/2+(gun===2&&armed?.4:1.8);if(armed&&gun===1)rifle(g,hx-1,hy+.6);if(armed&&gun===3)bowcaster(g,hx-1,hy+.6);limb(g,B.ar[0],B.ar[1],sx,sy,ex,ey,1.5*lw,1.2*lw);limb(g,B.ar[0],B.ar[1],ex,ey,hx,hy,1.2*lw,lw);sleeve(g,id,sx,sy,ex,ey);if(armed&&gun===2)pistol(g,hx,hy-.4);if(armed&&!gun&&id!==10)saber(g,id===11?"#72b9ff":Galaxy.pilots[id].color,hx,hy,B.ang+wave,B.len,B.bw||2,id===15?"#bcd7ff":"#fbfffd");if(armed&&id===13)saber(g,"#ff534b",hx,hy,B.ang+wave+Math.PI,B.len,2);hand(g,B.hd||B.sk[0],hx,hy)}
 function bobaFett(g,x,y,s,m,reduce,jango=false,armed=true){
     const metal=jango?"#c0cbd3":"#748d62",trim=jango?"#386caa":"#984c45";
     const walk=reduce?0:gaitWeight(m),pose=walkPose(marchingSteps,m.walkCycle||0),stride=walk*(pose.front-pose.rear),bob=walk*pose.rise;
@@ -519,11 +519,11 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=saber-hands1";
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=obi-blue-saber1";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105,1.051];
 const operativeMotion=typeof Image==="function"?new Image():null;
 const operativeWalk=typeof Image==="function"?new Image():null;
-if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=saber-hands1";
+if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=obi-blue-saber1";
 const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6,12:7,15:8};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=saber-hands1";

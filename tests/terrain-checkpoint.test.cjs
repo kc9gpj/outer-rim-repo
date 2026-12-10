@@ -1,0 +1,53 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const Galaxy=require("../engine.js");
+
+function campaign(){
+  const storage=new Map();
+  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k),key:i=>[...storage.keys()][i]??null};
+  localStorage.length=0;
+  const Campaign=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{Galaxy,localStorage});
+  return {Campaign,storage};
+}
+
+const derived=["terrainValues","wallNear","wallField","wallTable","nearOriginX","nearOriginY","nearMask","nearShift","sinkingNear"];
+
+test("checkpoints omit derived collision caches and restore the fast path",()=>{
+  for(const world of [4,7,10,14]){
+    const {Campaign}=campaign();
+    const run=new Galaxy.Survivor(0,world);
+    run.missionId="terrain-checkpoint";
+    run.mode="paused";
+    assert.ok(Campaign.checkpoint(run));
+    const saved=Campaign.missionSave();
+    const text=JSON.stringify(saved);
+    assert.ok(text.length<4096,`world ${world} checkpoint is ${text.length} bytes`);
+    for(const key of derived)assert.ok(!(key in saved.state),`world ${world} checkpoint contains ${key}`);
+    const restored=Campaign.restore();
+    assert.ok(restored,`world ${world} restore failed`);
+    assert.equal(Object.prototype.propertyIsEnumerable.call(restored,"wallField"),false);
+    if(restored.wallField.values)assert.ok(ArrayBuffer.isView(restored.wallField.values));
+    if(restored.wallField.near)assert.ok(ArrayBuffer.isView(restored.wallField.near));
+    if(world===14)continue;
+    let calls=0,open=null;
+    const original=restored.wallAt;
+    restored.wallAt=function(col,row){calls++;return original.call(this,col,row)};
+    for(let col=-40;col<=40&&!open;col++)for(let row=-40;row<=40;row++)
+      if(!restored.nearWall(col,row)){open={x:restored.tileX(col)+restored.tileSize/2,y:restored.tileY(row)+restored.tileSize/2};break}
+    assert.ok(open,`world ${world} has no open tile`);
+    assert.equal(restored.resolveTerrain({...open},4),false);
+    assert.equal(calls,0,`world ${world} restored run scanned walls in open ground`);
+    const field=restored.wallField;
+    for(let x=open.x-24;x<=open.x+24;x+=3)for(let y=open.y-24;y<=open.y+24;y+=3){
+      const a={x,y},b={x,y};
+      const fast=restored.resolveTerrain(a,12);
+      restored.wallField=null;
+      const slow=restored.resolveTerrain(b,12);
+      restored.wallField=field;
+      assert.equal(fast,slow,`world ${world} actor ${x},${y}`);
+      assert.deepEqual([a.x,a.y],[b.x,b.y],`world ${world} actor ${x},${y}`);
+    }
+  }
+});

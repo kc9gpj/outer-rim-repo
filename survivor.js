@@ -13,13 +13,36 @@ function createSurvivorRules(Galaxy,data){
     12:{halfCols:Infinity,halfRows:2},
     13:{halfCols:9,halfRows:6}
   };
-  const wallTables={};
+  function neighborhood(values,size){
+    const near=new Uint8Array(size*size);
+    for(let v=0;v<size;v++)for(let u=0;u<size;u++){
+      let any=0;
+      for(let dv=-1;dv<=1&&!any;dv++)for(let du=-1;du<=1;du++)
+        if(values[((u+du+size)%size)+(((v+dv+size)%size)*size)]){any=1;break}
+      near[u+(v*size)]=any;
+    }
+    return near;
+  }
+  const stageFields={};
   for(const world of [7,8,9]){
     const table=new Uint8Array(256);
     for(let v=0;v<16;v++)for(let u=0;u<16;u++)
       table[u+(v<<4)]=world===9?u>=6&&u<=7&&v>=4&&v<=6?1:0:world===7?u>=6&&u<=8&&v>=8&&v<=9?1:0:u>=5&&u<=7&&v>=9&&v<=12?1:0;
-    wallTables[world]=table;
+    const start=(data.collisionMaps[data.stageIDs[world]]||data.collisionMaps.FOREST).start;
+    stageFields[world]={values:table,near:neighborhood(table,16),mask:15,shift:4,ox:Math.floor(start[0]),oy:Math.floor(start[1]),periodic:true};
   }
+  const terrainFields={};
+  for(const name of Object.keys(data.collisionMaps)){
+    const rows=data.collisionMaps[name].rows,values=new Uint8Array(4096);
+    for(let row=0;row<64;row++){const line=rows[row];for(let col=0;col<64;col++)values[col+(row<<6)]=line.charCodeAt(col)-48}
+    terrainFields[name]={values,near:neighborhood(values,64)};
+  }
+  for(const world of [0,1,2,3,4,5,6,14]){
+    const field=terrainFields[data.stageIDs[world]]||terrainFields.FOREST;
+    stageFields[world]={values:field.values,near:field.near,mask:63,shift:6,ox:0,oy:0};
+  }
+  const sinkingStart=(data.collisionMaps[data.stageIDs[10]]||data.collisionMaps.FOREST).start;
+  stageFields[10]={sinking:true,ox:Math.floor(sinkingStart[0]),oy:Math.floor(sinkingStart[1])};
   const referencePixelsHigh=684*.666875;
   function visibleHeight(aspect){
     const pixels=2*Math.round(referencePixelsHigh*Math.max(1,1.6/aspect)/2);
@@ -171,10 +194,8 @@ function createSurvivorRules(Galaxy,data){
   class Survivor extends Galaxy.Run{
     constructor(pilot=0,world=0,random=Math.random){
       super(pilot,world,random);
-      if(wallTables[world]){
-        const start=this.terrainMap.start;
-        this.wallOriginX=Math.floor(start[0]);this.wallOriginY=Math.floor(start[1]);this.wallTable=wallTables[world];
-      }
+      Object.defineProperties(this,{enemySpace:{value:new Map()},enemySpaceBuckets:{value:[]}});
+      Object.defineProperty(this,"wallField",{value:stageFields[world],writable:true,configurable:true,enumerable:false});
       this.survivor=true;this.need=5;this.gear={[starter(pilot)]:1};
       this.lightSources=[];this.crates=this.lightSources;this.stageMinute=-1;this.stageEvents=[];
       for(const key of this.character[0].exWeapons||[])this.gear[byWeapon[key]]=1;
@@ -195,8 +216,8 @@ function createSurvivorRules(Galaxy,data){
     tileX(col){return (col-this.terrainMap.start[0])*this.tileSize}
     tileY(row){return (row-this.terrainMap.start[1])*this.tileSize}
     wallAt(col,row){
-      const table=this.wallTable;
-      if(table)return table[((col-this.wallOriginX)&15)+(((row-this.wallOriginY)&15)<<4)];
+      const field=this.wallField;
+      if(field?.periodic)return field.values[((col-field.ox)&field.mask)+(((row-field.oy)&field.mask)<<field.shift)];
       if(this.world>=7&&this.world!==14){
         const x=col-Math.floor(this.terrainMap.start[0]),y=row-Math.floor(this.terrainMap.start[1]);
         const u=((x%16)+16)%16,v=((y%16)+16)%16;
@@ -207,7 +228,7 @@ function createSurvivorRules(Galaxy,data){
         if(this.world===7)return u>=6&&u<=8&&v>=8&&v<=9?1:0;
         return u>=5&&u<=7&&v>=9&&v<=12?1:0;
       }
-      const value=this.terrainMap.rows[row&63].charCodeAt(col&63)-48;
+      const value=field?field.values[(col&63)+((row&63)<<6)]:this.terrainMap.rows[row&63].charCodeAt(col&63)-48;
       if(!value)return 0;
       if(!this.rescue&&!this.secondRescue&&this.world!==6)return value;
       const x=this.tileX(col)+this.tileSize/2,y=this.tileY(row)+this.tileSize/2;
@@ -236,6 +257,17 @@ function createSurvivorRules(Galaxy,data){
       const cell=super.cell(col,row);cell.rocks.length=0;return cell;
     }
     crossStationBridge(){return false}
+    nearWall(col,row){
+      const field=this.wallField;
+      if(!field)return true;
+      if(field.sinking){
+        const x=col-field.ox,y=row-field.oy;
+        const xn=Math.abs((x-1)%18)>5||Math.abs(x%18)>5||Math.abs((x+1)%18)>5;
+        const yn=Math.abs((y-1)%18)>5||Math.abs(y%18)>5||Math.abs((y+1)%18)>5;
+        return xn&&yn;
+      }
+      return !!field.near[((col-field.ox)&field.mask)+(((row-field.oy)&field.mask)<<field.shift)];
+    }
     resolveTerrain(actor,radius,arenaSupply=false){
       const arena=this.world===6&&super.resolveTerrain(actor,radius,arenaSupply);
       if(actor.refID&&data.enemies[actor.refID]?.passThroughWalls)return !!arena;
@@ -243,6 +275,7 @@ function createSurvivorRules(Galaxy,data){
       if(hero){radius=hero.playerRadius;actor={x:hero.x+hero.bodyOffsetX,y:hero.y+hero.bodyOffsetY}}
       const mask=actor.refID||actor.guard?1:3,size=this.tileSize;
       const col=this.tileColumn(actor.x),row=this.tileRow(actor.y);
+      if(!this.nearWall(col,row))return arena;
       let blocked=false;
       for(let j=row-1;j<=row+1;j++)for(let i=col-1;i<=col+1;i++){
         if(!(this.wallAt(i,j)&mask))continue;
@@ -891,8 +924,10 @@ function createSurvivorRules(Galaxy,data){
       for(const e of this.enemies)if(e.hp>0&&e.frozen>this.t)this.resolveTerrain(e,e.r*.7);
     }
     spaceEnemies(){
-      const cells=new Map(),size=80;
-      let largest=0;
+      const cells=this.enemySpace,buckets=this.enemySpaceBuckets,size=80;
+      for(const bucket of buckets)bucket.length=0;
+      cells.clear();
+      let largest=0,reuse=0;
       for(const e of this.enemies){
         if(!e.refID||e.hp<=0||data.enemies[e.refID]?.passThroughWalls)continue;
         const radius=e.bodyR||e.r,bodyX=e.bodyX||0,bodyY=e.bodyY||0,cx=e.x+bodyX,cy=e.y+bodyY,range=radius+largest;
@@ -910,7 +945,9 @@ function createSurvivorRules(Galaxy,data){
           }
         }
         const key=Math.floor((x0+bodyX)/size)+65536*Math.floor((y0+bodyY)/size);
-        const cell=cells.get(key);if(cell)cell.push(e);else cells.set(key,[e]);largest=Math.max(largest,radius);
+        let cell=cells.get(key);
+        if(!cell){cell=buckets[reuse]??(buckets[reuse]=[]);reuse++;cells.set(key,cell)}
+        cell.push(e);largest=Math.max(largest,radius);
       }
     }
     placeArenaFormation(e){

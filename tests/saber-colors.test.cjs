@@ -30,7 +30,7 @@ test('Revan freeze ray and evolution do not fall through to the generic burst',(
 });
 
 test('shared sabers use their owner in every rank without altering rendered geometry',()=>{
-  for(const evolved of [false,true])for(const [pilot,tint] of [[0,'#d99aff'],[1,'#80efae'],[4,'#ffffff'],[8,'#ff3d48'],[10,'#ff3d48'],[15,'#86ccff'],[19,'#d99aff']]){
+  for(const evolved of [false,true])for(const [pilot,tint] of [[0,'#d99aff'],[1,'#80efae'],[4,'#ffffff'],[8,'#ff3d48'],[10,'#ff3d48'],[15,'#4b8fe6'],[19,'#d99aff']]){
     for(const [method,obj] of [['shot',shot],['effect',slash],['shot',{...shot,id:'rotors'}]]){
       const draw=renderer();
       const baseline=draw(method,{...obj,evolved,ownerPilot:0});
@@ -43,6 +43,26 @@ test('shared sabers use their owner in every rank without altering rendered geom
   assert.ok(renderer()('effect',{...slash,ownerPilot:3}).colors.includes('#c685ff'));
   assert.ok(renderer()('shot',{...shot,allyPilot:1}).colors.includes('#80efae'));
   assert.ok(renderer()('field',{k:'rotors',ownerPilot:8,x:0,y:0,a:0,r:68,life:.3,max:.56}).colors.includes('#ff3d48'));
+});
+
+test('Obi-Wan keeps a saturated blue blade and a blue-tinted weapon core',()=>{
+  assert.equal(Galaxy.pilots[15].color,'#4b8fe6');
+  const draw=renderer();
+  for(const id of ['saber','throw','rotors']){
+    const shotResult=draw('shot',{...shot,id,ownerPilot:15});
+    assert.ok(shotResult.colors.includes('#4b8fe6'),id+' blade');
+    assert.ok(shotResult.colors.includes('#bcd7ff'),id+' core');
+    assert.ok(!shotResult.colors.includes('#ffffff'),id+' white core');
+  }
+  const slashResult=draw('effect',{...slash,ownerPilot:15});
+  assert.ok(slashResult.colors.includes('#4b8fe6'));
+  assert.ok(slashResult.colors.includes('#bcd7ff'));
+  assert.ok(!['#fff8ff','#f4ffff','#fff0fe','#f7edff'].some(color=>slashResult.colors.includes(color)));
+  const impact=draw('effect',{k:'spark',weapon:'saber',ownerPilot:15,x:0,y:0,a:0,r:16,life:.1});
+  assert.ok(impact.colors.includes('#4b8fe6'));
+  const redStaff=draw('shot',{...shot,id:'staff',ownerPilot:15});
+  assert.ok(redStaff.colors.includes('#ff3d48'));
+  assert.ok(!redStaff.colors.includes('#bcd7ff'));
 });
 
 test('signature pairs, red staff and non-saber powers keep their palettes',()=>{

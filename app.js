@@ -65,6 +65,7 @@ window.addEventListener("playtimerestore",resetPlayTime);
 window.addEventListener("storage",event=>{if(event.key==="outerrim.v2.playtime.cloud")resetPlayTime()});
 let savedMission=Campaign.restore(),finished=false;
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
+let renderQuality=1,renderQualityAvg=0,renderQualityAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
 function pilotCue(id){
@@ -426,7 +427,7 @@ async function toggleFullscreen(){
   }catch{}
   syncFullscreenButton();resize();
 }
-function start(restored=null){stopInquisitorOutro();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
+function start(restored=null){stopInquisitorOutro();renderQuality=1;renderQualityAvg=0;renderQualityAt=performance.now();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&profile.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
   if(!restored&&!testing){
     run.forceRecall=profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -997,6 +998,10 @@ function syncInquisitorOutro(){
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopInquisitorOutro()});
 window.addEventListener("pagehide",stopInquisitorOutro);
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
+function viewportRenderRatio(width,height,dpr,coarse,quality){
+  const budget=Math.max(1,Math.sqrt((coarse?1200000:2800000)/(width*height)));
+  return Math.max(.6,Math.min(2,dpr,budget)*quality);
+}
 function resize(){
   const width=Math.round(window.visualViewport?.width||window.innerWidth),height=Math.round(window.visualViewport?.height||window.innerHeight);
   if(!width||!height)return;
@@ -1005,7 +1010,7 @@ function resize(){
   const rotated=rotatedPhone();
   viewWidth=arena.clientWidth||(rotated?height:width);
   viewHeight=arena.clientHeight||(rotated?width:height);
-  renderRatio=Math.max(1,Math.min(2,window.devicePixelRatio||1,Math.sqrt((touchScreen.matches?1200000:2800000)/(viewWidth*viewHeight))));
+  renderRatio=viewportRenderRatio(viewWidth,viewHeight,window.devicePixelRatio||1,touchScreen.matches,renderQuality);
   const pixelsWide=Math.round(viewWidth*renderRatio),pixelsHigh=Math.round(viewHeight*renderRatio);
   if(arena.width!==pixelsWide||arena.height!==pixelsHigh){
     arena.width=pixelsWide;arena.height=pixelsHigh;stick=null;
@@ -1745,17 +1750,28 @@ function updateMissionAudio(){
   CombatAudio.syncSabers(audio,[run,run.wingmate,Coop.guest?run.partner:null,run.ally,run.secondAlly],playing&&!seismicQuiet);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
+function renderQualityTarget(avg){return Math.max(.6,Math.min(1,Math.sqrt(16.7/avg)))}
+function tuneRenderQuality(ms,now){
+  if(!(ms>0&&ms<120))return;
+  renderQualityAvg=renderQualityAvg?renderQualityAvg+(ms-renderQualityAvg)*.06:ms;
+  if(now-renderQualityAt<5000||renderQualityAvg<=19)return;
+  const target=Math.floor(renderQualityTarget(renderQualityAvg)*20)/20;
+  if(target>=renderQuality-.04)return;
+  renderQuality=target;renderQualityAt=now;resize();
+}
 const soloRenderFrames=new WeakMap();
 function drawSoloFrame(){
   let rendered=soloRenderFrames.get(run);
   if(!rendered){rendered={};soloRenderFrames.set(run,rendered)}
-  if(run.mode==="play"&&!Coop.other()&&rendered.mode===run.mode&&rendered.t===run.t&&rendered.width===viewWidth&&rendered.height===viewHeight&&rendered.ratio===renderRatio&&rendered.motion===reducedMotion)return;
+  const rupture=!!run.fx?.some(f=>f.k==="rupture"&&f.life>0);
+  if((run.mode==="play"||run.mode==="lost"||run.mode==="won"&&!rupture)&&!Coop.other()&&rendered.mode===run.mode&&rendered.t===run.t&&rendered.width===viewWidth&&rendered.height===viewHeight&&rendered.ratio===renderRatio&&rendered.motion===reducedMotion&&rendered.rupture===rupture)return;
   draw();
-  Object.assign(rendered,{mode:run.mode,t:run.t,width:viewWidth,height:viewHeight,ratio:renderRatio,motion:reducedMotion});
+  Object.assign(rendered,{mode:run.mode,t:run.t,width:viewWidth,height:viewHeight,ratio:renderRatio,motion:reducedMotion,rupture});
 }
 let lastDraftAt=-Infinity;
 function frame(now){
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.12,elapsed);previous=now;
+  if(run&&run.mode==="play"&&!document.hidden)tuneRenderQuality(elapsed*1000,now);
   if(run&&(run.mode==="choice"||run.wingmate?.mode==="choice"))lastDraftAt=now;
   let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
   if(pad){

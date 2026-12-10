@@ -572,7 +572,7 @@ const CombatAudio=(()=>{
 })();
 const CombatArt=(()=>{
  const tints={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",throw:"#5dff98",twins:"#b8f4ff",handBlades:"#a65cff",rotors:"#6dff9c",staff:"#ff2e4c",rockets:"#ff8a2a",disc:"#8fdcff",booma:"#b7d94f",darts:"#4fd2ff",flechettes:"#ffbb52",plasmaDarts:"#9c86ff",echo:"#6cc2ff",choke:"#ff1f3d"};
- const saberPalettes={0:["#d99aff"],1:["#80efae"],2:["#5aec50"],4:["#ffffff"],8:["#ff3d48"],9:["#9cff98"],10:["#ff3d48"],11:["#82ff73","#62bdff"],12:["#78bfff","#ff566f"],13:["#ff3d48"],15:["#86ccff"],16:["#79abeb"],19:["#d99aff"],20:["#ff3d48","#ae79ed"]};
+ const saberPalettes={0:["#d99aff"],1:["#80efae"],2:["#5aec50"],4:["#ffffff"],8:["#ff3d48"],9:["#9cff98"],10:["#ff3d48"],11:["#82ff73","#62bdff"],12:["#78bfff","#ff566f"],13:["#ff3d48"],15:["#4b8fe6"],16:["#79abeb"],19:["#d99aff"],20:["#ff3d48","#ae79ed"]};
  const saberWeapons=["saber","throw","rotors","twins","handBlades","sundering","staff"];
   function saberColors(pilot,id){
    if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2];
@@ -592,6 +592,10 @@ const CombatArt=(()=>{
    if(!["saber","throw","rotors"].includes(id))return fallback;
   const palette=saberPalettes[pilot];
   return palette?.[((owner.saberIndex||0)+index)%palette.length]||fallback;
+ }
+ function saberCore(owner,fallback="#fffcff"){
+  const id=owner.id||owner.weapon||owner.k;
+  return (owner.ownerPilot??owner.allyPilot)===15&&["saber","throw","rotors"].includes(id)?"#bcd7ff":fallback;
  }
  const sparks={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",choke:"#ff1f3d",staff:"#ff2e4c",cleave:"#ff2e55",arc:"#b98aff",remote:"#5fe4ff",rotors:"#6dff9c",twins:"#b8f4ff",sundering:"#c89cff",echo:"#6cc2ff"};
  const sprites=new Map();
@@ -717,8 +721,8 @@ const CombatArt=(()=>{
     }
     g.drawImage(tile,x,y,width,height);
   }
-  function blade(g,length,color){
-    g.lineCap="round";line(g,5,0,length,0,color+"45",10);line(g,5,0,length,0,color,5);line(g,5,0,length,0,"#fffcff",2);
+  function blade(g,length,color,owner){
+    g.lineCap="round";line(g,5,0,length,0,color+"45",10);line(g,5,0,length,0,color,5);line(g,5,0,length,0,saberCore(owner),2);
     shell(g,"hilt","#819199","#c79969",12,5,-7,-2.5);
   }
   const craftTiles=new Map();
@@ -1129,7 +1133,7 @@ const CombatArt=(()=>{
       g.rotate(Math.atan2(b.vy,b.vx));g.scale(b.size,b.size);
       const violet=b.id==="handBlades",tip=18;
       Art.poly(g,saberTint(b.id,b,violet?"#8951cd":"#9de7f6"),[0,-2,tip-3,-1.4,tip,0,tip-3,1.4,0,2]);
-      line(g,0,0,tip-1,0,(b.ownerPilot??b.allyPilot)===10?"#fff4f1":violet?"#ebc9ff":"#ffffff",1.5);
+      line(g,0,0,tip-1,0,(b.ownerPilot??b.allyPilot)===10?"#fff4f1":saberCore(b,violet?"#ebc9ff":"#ffffff"),1.5);
       shell(g,"hilt","#87959c",violet?"#b694c9":"#cedad4",6,3,-5,-1.5);
       g.restore();return;
     }
@@ -1140,7 +1144,7 @@ const CombatArt=(()=>{
         const tint=saberTint(b.id,b,b.id==="staff"?"#ff3d48":i%2?"#62bdff":"#82ff73",i);
         g.strokeStyle=b.id==="staff"?saberTint("staff",b,"#ff435a")+"75":saberTint("rotors",b,"#81e4a8",i)+"85";
         g.lineWidth=b.evolved?4:2;g.beginPath();g.arc(0,0,b.evolved?19:16,-1.28,-.07);g.stroke();
-        blade(g,16,tint);
+        blade(g,16,tint,b);
         g.rotate(Math.PI*2/count);
       }
       g.restore();return;
@@ -1180,10 +1184,10 @@ const CombatArt=(()=>{
       }
       if(b.evolved){
         facets(g,4,7,23,2.8,0,color);
-        g.save();g.rotate(Math.PI);blade(g,18,color);g.restore();
+        g.save();g.rotate(Math.PI);blade(g,18,color,b);g.restore();
         g.strokeStyle=color;g.lineWidth=1.4;g.beginPath();g.ellipse(0,0,22,10,-.45,0,Math.PI*1.65);g.stroke();
       }
-      blade(g,19,color);
+      blade(g,19,color,b);
     }
     else if(b.k==="remote"){
       const gold=b.evolved,lit=b.aimUntil>t,signal=gold?"#68f3ff":"#ff7865";
@@ -1274,7 +1278,7 @@ const CombatArt=(()=>{
     choke:["inward","#ff586b"],well:["inward","#c19aff"],siphon:["inward","#88ffc3"]
   };
   function weaponImpact(g,f,color,reduce){
-    const [shape,base=color]=impacts[f.weapon],tint=f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
+    const [shape,base=color]=impacts[f.weapon],tint=f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"||f.ownerPilot===15&&["saber","throw","rotors"].includes(f.weapon)?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
     const spread=reduce?.45:1-fade,r=f.r*(f.evolved?1.6:1.15);
     const core=r*(.45+spread);
     g.save();g.rotate(f.a||0);g.globalAlpha=fade*.9;
@@ -1543,7 +1547,7 @@ const CombatArt=(()=>{
       g.quadraticCurveTo(reach*.36,-h*1.9,reach*.78,-h*.7);
       g.lineTo(reach,0);g.quadraticCurveTo(reach*.52,h*1.8,0,h*.3);g.fill();
       const bow=h*(reduce?0:(.55-phase)*.85);
-      for(const [width,tint] of [[h*.62,color+"9c"],[h*.28,color],[h*.11,"#fff8ff"]]){
+      for(const [width,tint] of [[h*.62,color+"9c"],[h*.28,color],[h*.11,saberCore(f,"#fff8ff")]]){
         g.strokeStyle=tint;g.lineWidth=Math.max(1,width);g.beginPath();g.moveTo(0,0);
         g.quadraticCurveTo(reach*.55,bow,reach,0);g.stroke();
       }
@@ -1561,19 +1565,19 @@ const CombatArt=(()=>{
       g.arc(0,0,f.r*.48,tip,tail,true);g.closePath();g.fill();
       if(f.evolved)facets(g,9,f.r*.63,f.r*.98,3,tip,color+"b0");
       for(const fraction of [.76,.94,1]){
-        g.strokeStyle=fraction===1?"#f4ffff":color;g.lineWidth=fraction===1?2:3;
+        g.strokeStyle=fraction===1?saberCore(f,"#f4ffff"):color;g.lineWidth=fraction===1?2:3;
         g.beginPath();g.arc(0,0,f.r*fraction,tail+(tip-tail)*(1-fraction),tip);g.stroke();
       }
       if(!reduce){
         const span=tip-tail;
-        line(g,Math.cos(tip)*f.r,Math.sin(tip)*f.r,Math.cos(tip+.04)*f.r*1.03,Math.sin(tip+.04)*f.r*1.03,"#fff0fe",2);
+        line(g,Math.cos(tip)*f.r,Math.sin(tip)*f.r,Math.cos(tip+.04)*f.r*1.03,Math.sin(tip+.04)*f.r*1.03,saberCore(f,"#fff0fe"),2);
         for(let i=0;i<(f.evolved?8:4);i++){
           const a=tip-span*(i+.5)/8,r=f.r*(.81+(i%3)*.065);
           g.save();g.rotate(a);g.translate(r,0);
-          Art.poly(g,i%2?color:"#f7edff",[-2,-4-age*7,2,-1,0,5+age*5]);g.restore();
+          Art.poly(g,i%2?color:saberCore(f,"#f7edff"),[-2,-4-age*7,2,-1,0,5+age*5]);g.restore();
         }
       }
-      g.rotate(tip);g.translate(8,0);blade(g,f.r-8,color);
+      g.rotate(tip);g.translate(8,0);blade(g,f.r-8,color,f);
     }else if(f.k==="pulse"){
       const front=f.r*(1-(1-age)**3);
       g.globalAlpha=p;

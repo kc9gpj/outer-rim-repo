@@ -15,7 +15,7 @@ const Galaxy = (() => {
     {name:"Anakin Skywalker",clearSector:4,role:"Fallen Jedi",color:"#78bfff",weapon:"sundering",hp:110,speed:187,detail:"Steer both blades with movement. Overlap the red and blue cuts straight ahead for a double hit."},
     {name:"Darth Maul",clearSector:6,role:"Sith Apprentice",color:"#ff534b",weapon:"staff",hp:110,speed:189,detail:"The leading blade brands enemies. Pass them to cash the brand with the trailing blade."},
     {name:"Han Solo",role:"Smuggler",color:"#edbd78",weapon:"dl44",hp:100,speed:150,detail:"Two blasters cover opposing diagonals. Gain 1% damage per level."},
-    {name:"Obi-Wan Kenobi",role:"Jedi General",color:"#86ccff",weapon:"mind",hp:50,speed:195,detail:"Start with a bonus level. Force Surge clears enemies on screen."},
+    {name:"Obi-Wan Kenobi",role:"Jedi General",color:"#4b8fe6",weapon:"mind",hp:50,speed:195,detail:"Start with a bonus level. Force Surge clears enemies on screen."},
     {name:"Kyle Katarn",role:"Jedi Knight",color:"#79abeb",weapon:"disc",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
     {name:"Bossk",role:"Bounty Hunter",color:"#cbdf72",weapon:"booma",hp:100,speed:150,detail:"Gain one extra projectile every 20 levels, up to three."},
     {name:"Jango Fett",role:"Bounty Hunter",color:"#88bfff",weapon:"darts",hp:300,speed:150,detail:"Two revives, 30% extra damage and +1% enemy strength each level. Any chest can evolve a ready weapon."},

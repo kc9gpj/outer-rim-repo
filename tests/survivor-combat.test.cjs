@@ -74,12 +74,64 @@ test("source enemies separate from either operative without displacing them",()=
 
 test("crowds separate by their body radii and wall-passing enemies ignore the crowd",()=>{
   const run=new Survivor();
-  const first=run.spawnUnit("BAT1"),other=run.spawnUnit("BAT1"),ghost=run.spawnUnit("MEDUSA1");
+  const first=run.spawnUnit("BAT1"),other=run.spawnUnit("BAT1"),ghost=run.spawnUnit("MEDUSA1"),ghost2=run.spawnUnit("SKETAMARI");
   Object.assign(first,{x:100,y:100});Object.assign(other,{x:102,y:100});
-  Object.assign(ghost,{x:101,y:100});
+  Object.assign(ghost,{x:101,y:100});Object.assign(ghost2,{x:100.5,y:100});
   run.spaceEnemies();
   assert.ok(Math.abs(other.x-first.x-first.bodyR-other.bodyR)<.001);
   assert.equal((first.x+other.x)/2,101);assert.equal(ghost.x,101);
+  assert.deepEqual([ghost2.x,ghost2.y],[100.5,100]);
+});
+
+test("crowd spacing reuses one spatial map and its buckets without stale actors",()=>{
+  const run=new Survivor();
+  const spread=[[-160,-80],[0,-80],[160,-80],[0,80]].map(([x,y])=>run.spawnUnit("BAT1",false,0,{x,y}));
+  run.spaceEnemies();
+  const cells=run.enemySpace,buckets=run.enemySpaceBuckets,used=new Set(buckets),settled=spread.map(e=>[e.x,e.y]);
+  assert.ok(cells instanceof Map);
+  assert.equal(used.size,4);
+  assert.ok(!Object.keys(run).includes("enemySpace")&&!Object.keys(run).includes("enemySpaceBuckets"));
+  run.spaceEnemies();
+  assert.equal(run.enemySpace,cells);assert.equal(run.enemySpaceBuckets,buckets);
+  assert.deepEqual(spread.map(e=>[e.x,e.y]),settled);
+  assert.ok([...cells.values()].every(bucket=>used.has(bucket)&&bucket.length===1));
+  const crowd=Array.from({length:36},(_,i)=>run.spawnUnit("BAT1",false,0,{x:300+(i%6)*2,y:300+Math.floor(i/6)*2}));
+  run.enemies=crowd;
+  run.spaceEnemies();
+  const crowdBuckets=new Set(cells.values()),live=new Set(crowd);
+  assert.ok([...cells.values()].every(bucket=>bucket.length>0&&bucket.every(e=>live.has(e))));
+  assert.ok(buckets.every(bucket=>bucket.every(e=>live.has(e))));
+  assert.ok(buckets.length>=[...cells.values()].length);
+  const highWater=buckets.length;
+  run.enemies=crowd.slice(0,2);
+  run.spaceEnemies();
+  assert.equal(buckets.length,highWater);
+  const pair=new Set(run.enemies);
+  assert.ok(buckets.some(bucket=>crowdBuckets.has(bucket)));
+  assert.ok(buckets.every(bucket=>bucket.every(e=>pair.has(e))));
+  const probe=run.spawnUnit("BAT1",false,0,{x:crowd[0].x+3,y:crowd[0].y});
+  run.enemies=[probe];
+  const probeAt=[probe.x,probe.y];
+  run.spaceEnemies();
+  assert.deepEqual([probe.x,probe.y],probeAt);
+  assert.deepEqual([...cells.values()].flatMap(bucket=>bucket),[probe]);
+});
+
+test("crowd spacing keeps the pre-optimization positions and checksum",()=>{
+  const run=new Survivor(0,0,()=>.5);
+  let seed=20261210;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<300;i++){
+    const enemy=run.spawnUnit(i%6===0?"MEDUSA1":"BAT1",false,0,{x:random()*360-180,y:random()*240-120});
+    Object.assign(enemy,{bodyX:0,bodyY:0,hp:100});
+  }
+  const ghosts=run.enemies.filter(e=>e.refID==="MEDUSA1"),ghostPositions=ghosts.map(e=>[e.x,e.y]);
+  for(let i=0;i<5;i++)run.spaceEnemies();
+  assert.equal(run.enemies.length,300);
+  assert.deepEqual(ghosts.map(e=>[e.x,e.y]),ghostPositions);
+  assert.ok(Math.abs(run.enemies.reduce((sum,e)=>sum+e.x*3+e.y*7,0)-1763.7279892712909)<1e-9);
+  assert.deepEqual(run.enemies.slice(0,3).map(e=>[e.x,e.y]),
+    [[6.184807950630784,-45.04100404679775],[168.2849122607579,-144.02633401183752],[-105.6435673373148,8.399190526442977]]);
 });
 
 test("Rex evolves with armor and his disc bursts when a fast shot reaches a wall",()=>{
