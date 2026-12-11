@@ -17,11 +17,11 @@ const Doctrine=(()=>{
     {id:"creed",n:15,name:"Mandalorian Creed",subtitle:"The Resource",effect:"gold",world:5,x:-2500,y:2000,text:"Coins restore health as you collect them, and coin bags trigger Gold Fever."},
     {id:"resonance",n:16,name:"Kyber Resonance",subtitle:"The Echo",effect:"zones",world:5,x:2500,y:-1900,text:"Weapons leave damaging zones around you. Their size follows pickup range and their damage follows projectile count."},
     {id:"shatterpoint",n:17,name:"Shatterpoint",subtitle:"The Seam",effect:"amount",world:6,x:0,y:2600,text:"Every weapon fires one extra projectile. Your starting weapon fires three extra."},
-    {id:"twins",n:18,name:"Twin Blades",subtitle:"The Counterpart",effect:"pairs",world:6,x:2300,y:-2300,text:"Weapons with a counterpart come with it. Paired weapons join and evolve together."}
+    {id:"twins",n:18,name:"Twin Blades",subtitle:"The Counterpart",effect:"pairs",world:6,x:2300,y:-2300,text:"Weapons with a counterpart come with it, at no extra slot."}
   ];
   const byId=new Map(list.map(d=>[d.id,d]));
   const effects=new Map(list.map(d=>[d.effect,d]));
-  function unlocked(journal){return new Set(Array.isArray(journal?.doctrines)?journal.doctrines:[])}
+  function unlocked(journal){return new Set((Array.isArray(journal?.doctrines)?journal.doctrines:[]).filter(id=>byId.has(id)))}
   function slots(journal,inverse=false){const n=unlocked(journal).size;return (n>=12?3:n>=6?2:1)+(inverse?1:0)}
   function selectable(profile){
     const owned=unlocked(profile?.journal);

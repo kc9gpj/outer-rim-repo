@@ -7,7 +7,7 @@ function menu(){
   const src=fs.readFileSync(require.resolve('../app.js'),'utf8');
   vm.runInContext(src.slice(src.indexOf('function menuKey('),src.indexOf('let onlineRequest=')),context);
   vm.runInContext(src.slice(src.indexOf('function draftKey('),src.indexOf('$("modal").addEventListener("keydown"')),context);
-  vm.runInContext(src.slice(src.indexOf('window.addEventListener("keydown",e=>{const k=menuKey(e)'),src.indexOf('window.addEventListener("keyup"')),context);
+  vm.runInContext(src.slice(src.indexOf('window.addEventListener("keydown",e=>{'),src.indexOf('window.addEventListener("keyup"')),context);
   document.activeElement=controls[1];
   return {context,controls,$,document,press(key,extra={}){const event={key,target:document.activeElement,preventDefault(){this.prevented=true},...extra};handler(event);return event}};
 }

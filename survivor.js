@@ -353,7 +353,7 @@ function createSurvivorRules(Galaxy,data){
         stats.greed=(stats.greed??1)*mods.gold;
         stats.growth=(stats.growth??1)*mods.growth;
         stats.luck+=mods.luck;
-        if(this.seasonOn){stats.growth*=2;stats.luck*=2;stats.greed*=2;stats.curse*=2}
+        if(this.seasonOn){stats.growth=(stats.growth??1)*2;stats.luck=(stats.luck??1)*2;stats.greed=(stats.greed??1)*2;stats.curse=(stats.curse??1)*2}
         if(this.reviveBonus){
           stats.maxHp*=1+this.reviveBonus*.1;stats.armor+=this.reviveBonus;
           stats.power*=1+this.reviveBonus*.05;stats.area*=1+this.reviveBonus*.05;
@@ -1236,7 +1236,8 @@ function createSurvivorRules(Galaxy,data){
         }
       }
       const limit=this.stage.mods.TimeLimit;
-      const minute=Math.min(29,Math.floor((this.endless?this.stageTime%limit:this.stageTime)/60));
+      const cycleTime=this.endless?this.stageTime%limit:this.stageTime;
+      const minute=Math.min(29,Math.floor(cycleTime/60));
       if(this.world===8&&minute!==this.stageMinute)this.acresStage=["FOREST","LIBRARY","WAREHOUSE","TOWER","CHAPEL"][Math.floor(this.random()*5)];
       const waves=this.acresStage?data.stages[this.acresStage].waves:this.stage.waves;
       const wave=waves.findLast(w=>w.minute<=minute)||waves[0];
@@ -1244,7 +1245,7 @@ function createSurvivorRules(Galaxy,data){
       if(this.stageMinute!==minute){
         this.stageMinute=minute;
         this.stageEvents=this.stageEvents.filter(ev=>ev.left>0);
-        for(const ev of wave.events||[])this.stageEvents.push({...ev,realAt:this.t-(this.stageTime-minute*60)/(this.fast?2:1)+(ev.delay||0)/1000,left:1+(ev.repeat||0),minute});
+        for(const ev of wave.events||[])this.stageEvents.push({...ev,realAt:this.t-(cycleTime-minute*60)/(this.fast?2:1)+(ev.delay||0)/1000,left:1+(ev.repeat||0),minute});
         let carrier,rewards=0;
         for(const id of wave.bosses||[]){
           const e=this.spawnUnit(id,true);

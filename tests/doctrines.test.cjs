@@ -128,6 +128,9 @@ test('sector rewards collapse doctrines into one expandable row',()=>{
 test('sector completion shows the inverse victory once earned',()=>{
   const c=campaign(),p=c.profile();
   assert.ok(!c.sectorCompletion(0,p).some(entry=>entry.name==='Inverse victory'));
+  p.inverse=true;
+  const pending=c.sectorCompletion(0,p).find(entry=>entry.name==='Inverse victory');
+  assert.equal(pending.done,false);
   p.journal.inverseClears=[0];
   const done=c.sectorCompletion(0,p).find(entry=>entry.name==='Inverse victory');
   assert.equal(done.done,true);
@@ -190,4 +193,25 @@ test('endless restarts waves instead of spawning a reaper',()=>{
   normal.t=normal.stage.mods.TimeLimit+1;normal.stageMinute=-1;
   normal.director();
   assert.ok(normal.enemies.some(e=>e.reaper));
+});
+
+test('Sith Alchemy keeps curse finite',()=>{
+  const run=new Galaxy.Survivor(0,0);
+  run.setDoctrines(["alchemy"]);
+  run.seasonOn=true;
+  run.refreshStats();
+  for(const key of ["growth","luck","greed","curse"])assert.ok(Number.isFinite(run.stats[key]),key+" is finite");
+});
+
+test('restoring a mission keeps spent skips and banishes',()=>{
+  const c=campaign();
+  const run=new Galaxy.Survivor(0,0);
+  run.missionId='resource-checkpoint';
+  run.setDoctrines(["niman"]);
+  run.skips=1;run.banishes=2;run.redrawsLeft=0;
+  assert.ok(c.checkpoint(run));
+  const restored=c.restore();
+  assert.equal(restored.skips,1);
+  assert.equal(restored.banishes,2);
+  assert.equal(restored.redrawsLeft,0);
 });

@@ -360,6 +360,7 @@ button:enabled:is(.pilot,.sector):hover { border-color: #a9b5bf; }
 .doctrine-button{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border:1px solid #5b4a86;border-radius:5px;background:#191327;color:#e8dcff;font:600 12px/1.25 system-ui,sans-serif;cursor:pointer;text-align:left}
 .doctrine-button small{font-weight:600;color:#c7a6ff;white-space:nowrap}
 .doctrine-button:hover,.doctrine-button:focus-visible{border-color:#8f74d6;outline:none}
+html.doctrine-open{overflow:hidden}
 .doctrine-picker{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#04070bc9;padding:16px}
 .doctrine-picker-panel{width:min(760px,100%);max-height:min(86vh,700px);display:flex;flex-direction:column;background:#0d1620;border:1px solid #3b4a5a;border-radius:8px;box-shadow:0 24px 70px #000b}
 .doctrine-picker-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #2b3946}

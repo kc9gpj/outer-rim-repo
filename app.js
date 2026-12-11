@@ -336,16 +336,16 @@ function doctrineCards(){
 let doctrineOpener=null;
 function openDoctrinePicker(){
   if(!Doctrine.selectable(profile).length)return;
-  doctrineCards();$("doctrine-picker").hidden=false;doctrineOpener=document.activeElement;$("doctrine-picker-close").focus();
+  doctrineCards();$("doctrine-picker").hidden=false;document.documentElement.classList.add("doctrine-open");$("menu").inert=true;doctrineOpener=document.activeElement;$("doctrine-picker-close").focus();
 }
 function closeDoctrinePicker(){
-  $("doctrine-picker").hidden=true;updateDoctrineButton();
+  $("doctrine-picker").hidden=true;document.documentElement.classList.remove("doctrine-open");$("menu").inert=false;updateDoctrineButton();
   const back=!$("doctrine-button").hidden?$("doctrine-button"):doctrineOpener;
   if(back&&document.contains(back))back.focus();
   doctrineOpener=null;
 }
 function updateModeSummary(){
-  const limit=Galaxy.data.stages[Galaxy.data.stageIDs[world]]?.mods.TimeLimit||1800;
+  const limit=Galaxy.data.stages[Galaxy.data.stageIDs[sectorPreview??world]]?.mods.TimeLimit||1800;
   const parts=[profile.fast?"Hurry · "+Math.round(limit/120)+" min":"Standard · "+Math.round(limit/60)+" min"];
   if(profile.inverse)parts.push("Inverse · 3× credits, +20% luck, triple enemy HP");
   if(profile.endless)parts.push("Endless · waves cycle after the finale");
@@ -431,13 +431,21 @@ sectorGroups.forEach(([name,ids])=>{
   });
 });
  $("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
- $("inverse-mode").onchange=()=>{profile.inverse=$("inverse-mode").checked;Campaign.saveProfile(profile);updateDoctrineButton();updateModeSummary()};
+ $("inverse-mode").onchange=()=>{profile.inverse=$("inverse-mode").checked;if(!profile.inverse)profile.doctrines=Doctrine.chosen(profile,false);Campaign.saveProfile(profile);select()};
  $("endless-mode").onchange=()=>{profile.endless=$("endless-mode").checked;Campaign.saveProfile(profile);updateModeSummary()};
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
 $("doctrine-button").onclick=openDoctrinePicker;
 $("doctrine-picker-close").onclick=closeDoctrinePicker;
 $("doctrine-picker").onclick=e=>{if(e.target===$("doctrine-picker"))closeDoctrinePicker()};
-document.addEventListener("keydown",e=>{if(!$("doctrine-picker").hidden&&e.key==="Escape"){e.preventDefault();closeDoctrinePicker()}});
+function doctrinePickerKey(e){
+  if($("doctrine-picker").hidden||e.key!=="Tab")return;
+  const items=[...document.querySelectorAll("#doctrine-picker button:not(:disabled),#doctrine-picker [href]")].filter(el=>el.getClientRects().length);
+  if(!items.length)return;
+  const first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+}
+document.addEventListener("keydown",doctrinePickerKey,true);
 select();
 menuView(!Coop.guest);
 if(sound&&profile.music)MenuMusic.start();
@@ -558,8 +566,10 @@ function hudLabel(id,value){
   if(node.textContent!==value)node.textContent=value;
 }
 function hud(){
-  hudLabel("clock",testing?"Test Run":missionTime(run.stageTime)+" / "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+(run.fast?" · HURRY":""));
-  if(!testing)hudLabel("zone",worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor(run.stageTime/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name));
+  const limit=Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit;
+  const cycle=run.endless?Math.floor(run.stageTime/limit):0,shown=run.endless?run.stageTime-cycle*limit:run.stageTime;
+  hudLabel("clock",testing?"Test Run":missionTime(shown)+" / "+missionTime(limit)+(run.fast?" · HURRY":"")+(cycle?" · CYCLE "+(cycle+1):""));
+  if(!testing)hudLabel("zone",worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor((run.endless?run.stageTime%limit:run.stageTime)/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name));
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
   const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
@@ -839,7 +849,8 @@ function dialog(){
       if(purchaseButtons)extras='<div class="pause-extras actions">'+purchaseButtons+'</div>';
       extras+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
       const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
-      pausedBody=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(Math.min(run.stage.mods.TimeLimit,(Math.floor(run.stageTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
+      const pauseLimit=run.stage.mods.TimeLimit,pauseBase=run.endless?Math.floor(run.stageTime/pauseLimit)*pauseLimit:0,pauseTime=run.stageTime-pauseBase;
+      pausedBody=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(pauseBase+Math.min(pauseLimit,(Math.floor(pauseTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       details+='<section class="evolutionlog pause-recipes"><strong>Weapon evolutions</strong>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
@@ -861,7 +872,7 @@ function dialog(){
     syncCampaign(true);
     title=mode==="won"?"MISSION COMPLETE":"MISSION FAILED";
     tag=worlds[world][0].toUpperCase()+" / "+(mode==="won"?"VICTORY":"DEFEAT");
-    body=mode==="won"?(run.inquisitorCaught?"The Inquisitor caught you after "+missionTime(run.stageTime)+". Sector secured.":"Sector secured at "+missionTime(run.stageTime)+"."):"Operative down after "+missionTime(run.stageTime)+".";
+    body=mode==="won"?(run.endless&&run.cycle>1?"Sector secured at "+missionTime(run.stageTime)+" · "+run.cycle+" cycles.":run.inquisitorCaught?"The Inquisitor caught you after "+missionTime(run.stageTime)+". Sector secured.":"Sector secured at "+missionTime(run.stageTime)+"."):"Operative down after "+missionTime(run.stageTime)+".";
     buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Return to briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';menuCue();
   }
   if(Coop.guest&&["lost","won"].includes(mode)){
@@ -1009,7 +1020,7 @@ $("modal").addEventListener("keydown",e=>{
     (e.shiftKey?items.at(-1):items[0])?.focus();
   }
 });
-window.addEventListener("keydown",e=>{const k=menuKey(e);if(!$("unlocks").hidden){screenKey(e,k,"unlocks",()=>$("unlocks-back").click());return}if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
+window.addEventListener("keydown",e=>{if(!$("doctrine-picker").hidden){if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();closeDoctrinePicker()}return}const k=menuKey(e);if(!$("unlocks").hidden){screenKey(e,k,"unlocks",()=>$("unlocks-back").click());return}if(!$("lobby").hidden){screenKey(e,k,"lobby",()=>$("lobby-back").click());return}if(!$("shop").hidden){screenKey(e,k,"shop",closeShop);return}if(!run){operativeKey(e,k);return}if(showingChest()){
   if(["enter"," ","escape"].includes(k)){e.preventDefault();if(!e.repeat)closeChest()}
   return;
 }if(draftKey(e,k))return;
@@ -1914,7 +1925,8 @@ function frame(now){
       }
       const simulationDelta=now-lastDraftAt<250?Math.min(dt,1/60):dt;
       carry+=simulationDelta;
-      const clockOverflow=(document.hidden||elapsed>2?0:elapsed-simulationDelta)/Math.max(1,Math.floor(carry*60));
+      const stalled=elapsed>.25;
+      const clockOverflow=(document.hidden||stalled?0:elapsed-simulationDelta)/Math.max(1,Math.floor(carry*60));
       while(carry>=1/60&&run.mode==="play"&&!showingChest()&&!Coop.blocked()){Coop.prepare(1/60);run.step(1/60,mx,my,clockOverflow);Coop.after();carry-=1/60;if(openMerchantOnContact())break}
     }else{
       carry=0;
@@ -1960,5 +1972,5 @@ if(Coop.guest){
   $("sector-board").hidden=true;
   $("sector-invitation").hidden=false;
   $("next-sector").textContent="Continue to invitation ▸";
-  for(const id of ["continue","test-launch","pace-option","shop-launch","browse-games"])$(id).hidden=true;
+  for(const id of ["continue","test-launch","shop-launch","browse-games"])$(id).hidden=true;
 }

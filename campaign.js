@@ -293,7 +293,7 @@ const Campaign=(()=>{
     }
     if(p.wins.includes(id)&&!entries.some(e=>e.done&&e.name.includes("clear")))entries.push({name:"Earlier clear · mode not recorded",done:true});
     if(stage!==undefined&&j.hypers.includes(stage)&&!entries.some(e=>e.done&&e.name.includes("boss")))entries.push({name:"Shared 25-min boss record · planet/mode unknown",done:true});
-    if(j.inverseClears?.includes(id))entries.push({name:"Inverse victory",done:true});
+    if(p.inverse===true||j.inverseClears?.includes(id))entries.push({name:"Inverse victory",done:j.inverseClears?.includes(id)===true});
     if((j.cycles?.[id]||1)>1)entries.push({name:"Best cycle · "+j.cycles[id],done:true});
     return entries;
   }
@@ -333,9 +333,9 @@ const Campaign=(()=>{
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
     const log=data.journal||freshJournal();
-    if(log.doctrines===undefined)log.doctrines=[];
-    if(log.inverseClears===undefined)log.inverseClears=[];
-    if(log.cycles===undefined)log.cycles={};
+    log.doctrines=Array.isArray(log.doctrines)?log.doctrines.filter(id=>Doc?.byId.has(id)):[];
+    log.inverseClears=Array.isArray(log.inverseClears)?log.inverseClears.filter(id=>Number.isInteger(id)&&Galaxy.worlds[id]):[];
+    log.cycles=log.cycles&&typeof log.cycles==="object"?Object.fromEntries(Object.entries(log.cycles).filter(([id,n])=>Galaxy.worlds[id]&&Number.isInteger(n)&&n>1)):{};
     if(log.maps.includes(4))grant(log.maps,14);
     const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,itemGuides:data.itemGuides!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true,inverse:data.inverse===true,endless:data.endless===true,doctrines:(Array.isArray(data.doctrines)?data.doctrines:[]).filter(id=>Doc?.byId.has(id)&&log.doctrines.includes(id))};
     profileBases.set(result,{journal:JSON.parse(JSON.stringify(log)),ref:log,reset:resetStamp()});
@@ -451,6 +451,7 @@ const Campaign=(()=>{
       const {crateDamage,banned,shots,...state}=s;
       for(const [key,value] of Object.entries(state))if(!(key in Object.prototype)&&!["cells","crates","events","random","region","fx","training"].includes(key))r[key]=value;
       if(r.setDoctrines&&Array.isArray(r.doctrineSelection))r.setDoctrines(r.doctrineSelection);
+      for(const key of ["skips","banishes","redrawsLeft"])if(Number.isFinite(s[key]))r[key]=s[key];
       if(r.survivor)for(const drop of r.drops)if(drop.kind==="purge")drop.kind=r.seismicPickup;
       r.credits=Math.round(r.credits*100)/100;
       if(!s.scorecard&&s.t>0)r.partialScore=true;
