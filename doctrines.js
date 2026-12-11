@@ -29,7 +29,7 @@ const Doctrine=(()=>{
   }
   function chosen(profile,inverse=false){
     const owned=unlocked(profile?.journal),limit=slots(profile?.journal,inverse);
-    return (Array.isArray(profile?.doctrines)?profile.doctrines:[]).filter(id=>owned.has(id)&&byId.has(id)).slice(0,limit);
+    return [...new Set(Array.isArray(profile?.doctrines)?profile.doctrines:[])].filter(id=>owned.has(id)).slice(0,limit);
   }
   function has(run,effect){return !!run?.doctrineEffects?.has?.(effect)}
   function mods(run){
@@ -39,7 +39,6 @@ const Doctrine=(()=>{
     const out={might:1,cooldown:1,taken:1,crit:0,critMult:1,amount:0,startAmount:0,bounce:0,heal:1,reflect:0,area:1,duration:1,speed:1,gold:1,growth:1,luck:0,greed:1,curse:1};
     if(active.has("empty")){out.might+=slotsLeft*.2;out.cooldown*=Math.max(.4,1-slotsLeft*.08)}
     if(active.has("fury")){out.might*=1.25;out.taken*=1.15}
-    if(active.has("djemSo")){out.might+=run.stats?.armor||0}
     if(active.has("crit")){out.crit+=.12;out.critMult*=2}
     if(active.has("heal"))out.heal*=2;
     if(active.has("amount"))out.amount+=1;

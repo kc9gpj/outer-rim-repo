@@ -314,7 +314,8 @@ function updateDoctrineButton(){
 function doctrineCards(){
   const chosen=new Set(Doctrine.chosen(profile,profile.inverse===true)),limit=doctrineLimit();
   $("doctrine-picker-hint").textContent="Carry up to "+limit+" into this mission"+(profile.inverse===true?" · Inverse adds an extra slot":"")+".";
-  $("doctrine-picker-list").replaceChildren(...Doctrine.selectable(profile).map(d=>{
+  const list=$("doctrine-picker-list"),cards=Doctrine.selectable(profile);
+  list.replaceChildren(...cards.map(d=>{
     const card=document.createElement("button");
     card.type="button";card.className="doctrine-card";card.setAttribute("aria-pressed",String(chosen.has(d.id)));
     const body=document.createElement("div");
@@ -328,21 +329,19 @@ function doctrineCards(){
       else if(set.size<limit)set.add(d.id);
       else return;
       profile.doctrines=[...set];Campaign.saveProfile(profile);
-      doctrineCards();updateDoctrineButton();
+      for(const [i,button] of [...list.children].entries())button.setAttribute("aria-pressed",String(set.has(cards[i].id)));
+      updateDoctrineButton();
     };
     return card;
   }));
 }
-let doctrineOpener=null;
 function openDoctrinePicker(){
   if(!Doctrine.selectable(profile).length)return;
-  doctrineCards();$("doctrine-picker").hidden=false;document.documentElement.classList.add("doctrine-open");$("menu").inert=true;doctrineOpener=document.activeElement;$("doctrine-picker-close").focus();
+  doctrineCards();$("doctrine-picker").hidden=false;document.documentElement.classList.add("doctrine-open");$("menu").inert=true;$("doctrine-picker-close").focus();
 }
 function closeDoctrinePicker(){
   $("doctrine-picker").hidden=true;document.documentElement.classList.remove("doctrine-open");$("menu").inert=false;updateDoctrineButton();
-  const back=!$("doctrine-button").hidden?$("doctrine-button"):doctrineOpener;
-  if(back&&document.contains(back))back.focus();
-  doctrineOpener=null;
+  $("doctrine-button").focus();
 }
 function updateModeSummary(){
   const limit=Galaxy.data.stages[Galaxy.data.stageIDs[sectorPreview??world]]?.mods.TimeLimit||1800;
@@ -1872,7 +1871,8 @@ function frame(now){
     const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
     if(dir!==previousPadDirection&&dir||held.some((b,i)=>b&&!previousPadButtons[i]))document.body.classList.add("pad-nav");
     const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
-    if(labFocus&&pressed(1)){if($("lab-options").hidden)document.activeElement.blur();else closeLabPanel()}
+    if(!$("doctrine-picker").hidden&&pressed(1))closeDoctrinePicker();
+    else if(labFocus&&pressed(1)){if($("lab-options").hidden)document.activeElement.blur();else closeLabPanel()}
     else if(!$("unlocks").hidden&&pressed(1))$("unlocks-back").click();
     else if(!$("lobby").hidden&&pressed(1))$("lobby-back").click();
     else if(!$("shop").hidden&&pressed(1))closeShop();
@@ -1900,7 +1900,7 @@ function frame(now){
       else if(pressed(15))cyclePower(1);
       else if(pressed(0))demo();
     }else if(!run||run.mode!=="play"){
-      const scope=!$("unlocks").hidden?$("unlocks"):!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
+      const scope=!$("doctrine-picker").hidden?$("doctrine-picker"):!$("unlocks").hidden?$("unlocks"):!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
       const active=list[idx];
       if(active?.tagName==="SELECT"&&(pressed(14)||pressed(15)||pressed(0))&&active.options.length){
         active.selectedIndex=(active.selectedIndex+(pressed(14)?-1:1)+active.options.length)%active.options.length;

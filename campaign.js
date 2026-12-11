@@ -49,7 +49,7 @@ const Campaign=(()=>{
   }
   function recordPayment(account,id,amount){
     const wing=id.startsWith("wing-");
-    const same=Object.keys(account.paid).filter(key=>key.startsWith("wing-")===wing&&key!==id);
+    const same=Object.keys(account.paid).filter(key=>!key.startsWith("inverse/")&&key.startsWith("wing-")===wing&&key!==id);
     for(const old of same.slice(0,Math.max(0,same.length-19)))delete account.paid[old];
     delete account.paid[id];account.paid[id]=amount;
   }
@@ -221,8 +221,10 @@ const Campaign=(()=>{
     if(v.inverse===true&&v.cleared===true){
       const clears=j.inverseClears??=[];
       if(!clears.includes(world)){
-        clears.push(world);changed=true;
-        const account=bank();account.credits+=1000;write(bankKey,account,"wingcredits");
+        const account=bank(),receipt="inverse/"+world;
+        const alreadyPaid=Object.hasOwn(account.paid,receipt)||profile().journal.inverseClears.includes(world);
+        if(!alreadyPaid){account.credits+=1000;account.paid[receipt]=1000}
+        if(alreadyPaid||write(bankKey,account,"wingcredits"))add(clears,world);
       }
     }
     if(Number.isInteger(v.cycle)&&v.cycle>1){j.cycles??={};if(v.cycle>(j.cycles[world]||1)){j.cycles[world]=v.cycle;changed=true}}
@@ -435,6 +437,7 @@ const Campaign=(()=>{
       const r=s.survivor?new Galaxy.Survivor(s.pilot,s.world):new Galaxy.Run(s.pilot,s.world);
       r.missionId=s.missionId||"legacy-"+[s.pilot,s.world,s.t,s.serial].join("-");
       for(const [key,value] of Object.entries(r)){
+        if(!Object.hasOwn(s,key)&&["doctrineSelection","doctrineAt","cycle","oscPhase"].includes(key))continue;
         if(typeof value==="number"&&!["halfW","halfH","recycleAt"].includes(key)&&!Number.isFinite(s[key]))return null;
         if(Array.isArray(value)&&!["crates","fx"].includes(key)&&!Array.isArray(s[key]))return null;
       }

@@ -620,6 +620,7 @@ function createSurvivorRules(Galaxy,data){
     }
     get seismicPickup(){return this.world===3?"gunship":"seismic"}
     seedFieldUpgrades(){
+      this.seedDoctrines();
       if(this.fieldUpgradesPlaced)return;
       for(const [key,x,y,chance] of stageItems[data.stageIDs[this.world]]||[]){
         if(chance<1&&this.random()>chance*this.stats.luck)continue;
@@ -637,13 +638,6 @@ function createSurvivorRules(Galaxy,data){
       }
       const sites={1:[[0,-1900,0]],5:[[0,-1900,0]],2:[[1,900,-1400],[2,0,2400]],3:[[3,0,2300],[4,0,-2400]],8:[[5,2100,-1400]],12:[[7,2400,0]]};
       for(const [id,x,y] of sites[this.world]||[])this.placeRelic(id,x,y);
-      const owned=new Set(this.knownDoctrines||[]);
-      this.doctrineSites=[];
-      for(const d of DoctrineRef?.list||[])if(d.world===this.world&&!owned.has(d.id)){
-        const pos=this.openGround({x:d.x,y:d.y},18);
-        this.drops.push({...pos,kind:"doctrine",doctrine:d.id,v:0,collectRadius:30});
-        this.doctrineSites.push({...pos,id:d.id,name:d.name});
-      }
       if(this.knownRelics?.includes(7)&&(this.world<12||this.world===14)){
         const horizontal=this.stage.axis==="HORIZONTAL",vertical=this.stage.axis==="VERTICAL";
         const distance=this.world===11?this.tileSize*16:4500;
@@ -672,6 +666,16 @@ function createSurvivorRules(Galaxy,data){
         for(const angle of [heading+.35,heading+Math.PI-.35])this.placeCache(this.nearbySupplySite(angle,180));
       }
       this.fieldUpgradesPlaced=true;
+    }
+    seedDoctrines(){
+      if(this.doctrineSites)return;
+      const owned=new Set(this.knownDoctrines||[]);
+      this.doctrineSites=[];
+      for(const d of DoctrineRef?.list||[])if(d.world===this.world&&!owned.has(d.id)){
+        const pos=this.openGround({x:d.x,y:d.y},18);
+        this.drops.push({...pos,kind:"doctrine",doctrine:d.id,v:0,collectRadius:30});
+        this.doctrineSites.push({...pos,id:d.id,name:d.name});
+      }
     }
     takeFieldItem(id,mission=this){
       const site=mission.sentinelSites?.find(s=>s.id===id);
@@ -936,9 +940,8 @@ function createSurvivorRules(Galaxy,data){
     }
     damage(e,n,a,push,weapon,visualWeapon,owner){
       if(n>0&&!e.crate&&this.doctrineEffects?.size){
-        if(this.doctrine("fury"))n*=1.25;
         if(this.doctrine("execute")&&e.maxHp&&e.hp<=e.maxHp*.3)n*=1.5;
-        if(this.doctrine("djemSo"))n+=this.stats.armor||0;
+        if(this.doctrine("reflect"))n+=this.stats.armor||0;
         if(this.doctrine("crit")&&this.random()<.12*this.stats.luck)n*=2;
       }
       if(!e.drowner)return super.damage(e,n,a,push,weapon,visualWeapon,owner);
@@ -1211,6 +1214,7 @@ function createSurvivorRules(Galaxy,data){
       }
       this.cullRegularEnemies();
       if(this.endless&&this.world!==6&&this.stageTime>=this.stage.mods.TimeLimit){
+        if(this.world===10&&!this.reaperTime&&this.enemies.some(e=>e.eclipse&&e.hp>0))return;
         const cycle=Math.floor(this.stageTime/this.stage.mods.TimeLimit)+1;
         if(cycle!==this.cycle){
           this.cycle=cycle;this.reaperTime=true;this.stageMinute=-1;this.stageEvents=[];
@@ -1588,7 +1592,7 @@ function createSurvivorRules(Galaxy,data){
       if(this.doctrineEffects?.size||this.endless)args[0]=(args[0]||0)*(this.doctrine("fury")?1.15:1)*(1+(this.cycle-1)*.25);
       super.hurt(...args);
       const taken=hp-this.hp;
-      if(taken>0&&this.doctrine("djemSo")){
+      if(taken>0&&this.doctrine("reflect")){
         const r=110*this.stats.area;
         for(const e of this.enemies)if(e.hp>0&&Math.hypot(e.x-this.x,e.y-this.y)<r+e.r)this.damage(e,taken*.25,Math.atan2(e.y-this.y,e.x-this.x),40,"djemSo");
       }

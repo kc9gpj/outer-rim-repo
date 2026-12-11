@@ -215,3 +215,87 @@ test('restoring a mission keeps spent skips and banishes',()=>{
   assert.equal(restored.banishes,2);
   assert.equal(restored.redrawsLeft,0);
 });
+
+test('Djem So adds armor to hits and reflects damage while Juyo applies its bonus once',()=>{
+  const id=Object.keys(Galaxy.data.enemies)[0];
+  const hit=ids=>{
+    const run=new Galaxy.Survivor(0,0);run.setDoctrines(ids);run.stats.armor=5;
+    const e=run.spawnUnit(id,false,0,{x:run.x+40,y:run.y});e.hp=e.maxHp=1e6;
+    run.damage(e,10,0,0,"test");return {dealt:1e6-e.hp,power:run.stats.power};
+  };
+  assert.equal(hit(["djemSo"]).dealt,15);
+  assert.deepEqual(hit(["juyo"]),{dealt:10,power:1.25});
+  const run=new Galaxy.Survivor(0,0);run.setDoctrines(["djemSo"]);
+  const e=run.spawnUnit(id,false,0,{x:run.x+40,y:run.y}),hp=e.hp;
+  run.hurt(20);
+  assert.ok(e.hp<hp,'Djem So reflects damage taken');
+});
+
+test('duplicate doctrine picks do not consume slots',()=>{
+  const profile={journal:{doctrines:Doctrine.list.slice(0,6).map(d=>d.id)},doctrines:["shiiCho","shiiCho","niman"]};
+  assert.deepEqual(Doctrine.chosen(profile),["shiiCho","niman"]);
+});
+
+test('the inverse bounty receipt survives stale profiles and pruned mission payments',()=>{
+  const c=campaign(),stale=c.profile(),p=c.profile();
+  const evidence={fast:false,cleared:true,inverse:true,counts:[0,0,0,0],gear:{},finds:{},time:1800,level:40,credits:0,doctrines:[]};
+  c.record(p,'inv-1',0,evidence);c.saveProfile(p);
+  for(let i=0;i<30;i++)c.settle({missionId:'m'+i,credits:1});
+  assert.ok(Object.hasOwn(c.bank().paid,'inverse/0'));
+  c.record(stale,'inv-2',0,evidence);c.saveProfile(stale);
+  assert.equal(c.bank().credits,1030);
+  assert.ok(c.profile().journal.inverseClears.includes(0));
+});
+
+test('checkpoints saved before doctrines and endless still restore',()=>{
+  const store=new Map();
+  const c=vm.runInNewContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';Campaign',{Galaxy,Doctrine,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}});
+  const run=new Galaxy.Survivor(0,0);
+  run.missionId='legacy-doctrine';run.t=100;
+  assert.ok(c.checkpoint(run));
+  const data=JSON.parse(store.get('outerrim.mission.v2'));
+  for(const key of ["doctrineSelection","doctrineEffects","doctrineAt","cycle","oscPhase","inverse","endless","doctrineSites"])delete data.state[key];
+  const restored=c.restore(data);
+  assert.ok(restored);
+  assert.equal(restored.cycle,1);
+  assert.equal(restored.doctrineEffects.size,0);
+  restored.knownDoctrines=[];restored.seedFieldUpgrades();
+  assert.equal(restored.doctrineSites.length,Doctrine.list.filter(d=>d.world===0).length);
+});
+
+test('the doctrine picker enforces its limit, updates aria state in place and returns focus on close',()=>{
+  const el=()=>{const node={hidden:true,children:[],attrs:{},textContent:'',classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v},append(...kids){this.children.push(...kids)},replaceChildren(...kids){this.children=kids},focus(){document.activeElement=node}};node.setAttribute=node.setAttribute.bind(node);return node};
+  const nodes=new Map(),document={activeElement:null,createElement:el,documentElement:{classList:{add(){},remove(){}}}};
+  const $=id=>{if(!nodes.has(id))nodes.set(id,el());return nodes.get(id)};
+  let saves=0;
+  const profile={journal:{doctrines:Doctrine.list.slice(0,6).map(d=>d.id)},doctrines:[],inverse:false};
+  const context=vm.createContext({$,document,Doctrine,DoctrineArt:{icon:()=>el()},profile,Coop:{guest:false},Campaign:{saveProfile:()=>saves++}});
+  const src=fs.readFileSync(require.resolve('../app.js'),'utf8');
+  vm.runInContext(src.slice(src.indexOf('function doctrineLimit('),src.indexOf('function updateModeSummary(')),context);
+  $('doctrine-button').hidden=false;
+  context.openDoctrinePicker();
+  const cards=$('doctrine-picker-list').children;
+  assert.equal(cards.length,6);assert.equal(document.activeElement,$('doctrine-picker-close'));
+  for(const i of [0,1,2])cards[i].onclick();
+  assert.deepEqual([...profile.doctrines],[Doctrine.list[0].id,Doctrine.list[1].id]);
+  assert.equal($('doctrine-picker-list').children,cards,'cards are not re-rendered');
+  assert.deepEqual(cards.map(c=>c.attrs['aria-pressed']),['true','true','false','false','false','false']);
+  cards[0].onclick();
+  assert.deepEqual(cards.map(c=>c.attrs['aria-pressed']),['false','true','false','false','false','false']);
+  assert.equal(saves,3);
+  context.closeDoctrinePicker();
+  assert.equal($('doctrine-picker').hidden,true);assert.equal(document.activeElement,$('doctrine-button'));
+});
+
+test('endless waits for the eclipse sentinel before starting a cycle',()=>{
+  const run=new Galaxy.Survivor(0,10);
+  run.endless=true;run.t=run.stage.mods.TimeLimit+1;run.stageMinute=-1;
+  run.eclipseSpawned=true;
+  const eclipse=run.spawnUnit("MOON_TRINACRIA",true);
+  eclipse.eclipse=true;eclipse.hp=eclipse.maxHp=500;
+  run.director();
+  assert.equal(run.cycle,1,'cycle waits while the eclipse lives');
+  eclipse.hp=0;run.stageMinute=-1;
+  run.director();
+  assert.equal(run.cycle,2,'cycle starts once the eclipse is gone');
+});
