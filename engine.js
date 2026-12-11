@@ -2321,7 +2321,7 @@ const Galaxy = (() => {
           else if(this.survivor&&g.kind==="doctrine")this.takeDoctrine(g.doctrine);
           else if(this.survivor&&g.kind==="codeCylinder")this.advanceMaraTrail(g);
           else if(this.survivor&&g.kind==="fieldUpgrade"){collector.takeFieldItem(g.id,this);if(g.maraKey)this.advanceMaraTrail(g);this.events.add("supply")}
-          else if(this.survivor&&g.kind==="credits")this.collectCoin(g);
+          else if(this.survivor&&g.kind==="credits")this.collectCoin(g,collector);
           else if(this.survivor&&["clover","flame","creditRush"].includes(g.kind)){this.takeCommon(g.kind,collector)}
           else if(g.kind==="fieldUpgrade"){
             const id=this.canUpgrade(g.id)?g.id:Object.keys(this.gear).find(k=>!partners[k]&&this.canUpgrade(k));

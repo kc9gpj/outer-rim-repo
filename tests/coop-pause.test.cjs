@@ -2,6 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
+globalThis.Doctrine=require('../doctrines.js');
 const Galaxy=require('../engine.js');
 const CoopSync=require('../coop-sync.js');
 const crypto=require('node:crypto').webcrypto;
@@ -17,6 +18,7 @@ function peer(guest=false){
     fail(){this.failed=true}
   }
   const context=vm.createContext({FirebaseGame:{Connection},Galaxy,Run:Galaxy.Run,CoopSync,crypto,URL,URLSearchParams,Uint8Array,Uint32Array,Event,JSON,performance:{now:()=>now},setTimeout:(fn,ms)=>{timers.set(++serial,{fn,end:now+ms});return serial},clearTimeout:id=>timers.delete(id),location:{hash:guest?'#join=test':'',href:'https://example.test/',protocol:'https:'},window:{addEventListener(){},dispatchEvent(){}},document:{getElementById:id=>{if(!elements.has(id))elements.set(id,{hidden:true,textContent:''});return elements.get(id)}},run:new Galaxy.Survivor(0,0),world:0,pilot:0,pilots:Galaxy.pilots,testing:false,profile:{publicGame:false,journal:{}},Campaign:{evidence:r=>({counts:[r.kills,0,0,0,0]}),guestRewards(){}},screen:'',keys:new Set(),stick:null,kitKey:'',lastVitals:'',setSeismicQuiet(){},showingChest(){return !!context.run.chestReveals?.length&&!['paused','won','lost'].includes(context.run.mode)},sound:false,audio:null,hud(){},dialog(){},TerrainArt:{prepare(){}},MenuMusic:{stop(){}},resize(){}});
+  context.Doctrine=globalThis.Doctrine;
   vm.runInContext(fs.readFileSync(require.resolve('../coop.js'),'utf8')+';globalThis.Coop=Coop',context);
   const app=fs.readFileSync(require.resolve('../app.js'),'utf8');
   const chest=app.indexOf('function showingChest(){');
@@ -80,4 +82,115 @@ test('ordinary host pause and resume sync to a moving guest',async()=>{
   assert.equal(g.context.run.mode,'play');
   const x=g.context.run.x;g.context.keys.add('d');g.context.Coop.guestInput(1500,null,.1);
   assert.ok(g.context.run.x>x);
+});
+
+test('inverse and endless settings follow the mission through guest rewards and cycle changes',async()=>{
+  const h=peer(),run=h.context.run;
+  Object.assign(run,{inverse:true,endless:true,cycle:2,t:1801,reaperTime:true,foundDoctrines:['niman']});
+  const store=new Map();
+  const campaign=vm.runInNewContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';Campaign',{Galaxy,Doctrine:globalThis.Doctrine,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)}});
+  h.context.Campaign=campaign;
+  h.socket.onmessage({data:JSON.stringify({type:'join',pilot:1,id:'mode-guest'})});
+  const mate=h.context.Coop.other(),plain=new Galaxy.Survivor(1,0);
+  assert.equal(mate.inverse,true);
+  assert.equal(mate.endless,true);
+  assert.equal(mate.cycle,2);
+  assert.equal(mate.stats.luck,plain.stats.luck+.2);
+  mate.earnCredits(10);
+  assert.equal(mate.credits,30);
+  const g=peer(true);
+  await deliver(g,h.frame());
+  assert.equal(g.context.run.inverse,true);
+  assert.equal(g.context.run.endless,true);
+  assert.equal(g.context.run.cycle,2);
+  const reward=h.sent.at(-1).world.d.reward,p=campaign.profile();
+  campaign.guestRewards(p,reward);
+  assert.ok(campaign.profile().journal.inverseClears.includes(0));
+  assert.ok(campaign.profile().journal.doctrines.includes('niman'));
+  assert.equal(campaign.profile().journal.cycles[0],2);
+  assert.equal(campaign.bank().credits,1030);
+  run.cycle=3;run.t=3601;h.context.Coop.prepare(1/60);
+  assert.equal(mate.cycle,3);
+  const hp=mate.hp;mate.inv=0;mate.hurt(10);
+  assert.equal(hp-mate.hp,15);
+  h.tick(5100);await deliver(g,h.frame());
+  assert.equal(g.context.run.cycle,3);
+  campaign.guestRewards(p,h.sent.at(-1).world.d.reward);
+  assert.equal(campaign.profile().journal.cycles[0],3);
+  assert.equal(campaign.bank().credits,1030);
+});
+
+test('disconnecting unscales enemies waiting for their next life',()=>{
+  const h=host(),run=h.context.run;
+  const enemy=run.spawnUnit('SKELANGUE',true),base=enemy.maxHp;
+  run.damage(enemy,base*10);
+  assert.equal(run.returningEnemies.length,1);
+  assert.equal(run.returningEnemies[0].enemy.maxHp,base*2);
+  h.context.Coop.disconnect();
+  const pending=run.returningEnemies[0].enemy;
+  assert.equal(pending.hp,base);
+  assert.equal(pending.maxHp,base);
+  assert.equal(pending.coopScaled,false);
+});
+
+test('wingmate doctrines apply to their own equipment and damage without inheriting host doctrines',()=>{
+  const h=peer(),run=h.context.run;
+  run.setDoctrines(['shiiCho']);run.random=()=>0;
+  h.socket.onmessage({data:JSON.stringify({type:'join',pilot:1,id:'doctrine-guest',doctrines:['niman','niman','missing']})});
+  const mate=h.context.Coop.other();
+  assert.deepEqual(Array.from(mate.doctrineSelection),['niman']);
+  assert.ok(mate.stats.power>1);
+  assert.equal(mate.skips,3);
+  const enemy=run.spawnUnit('BAT1');
+  enemy.hp=enemy.maxHp=1000;run.scaleEnemy(enemy,true);
+  const hp=enemy.hp;
+  mate.damage(enemy,10,0,0,'bolt');
+  assert.equal(hp-enemy.hp,10);
+  run.damage(enemy,10,0,0,'bolt');
+  assert.equal(hp-enemy.hp,30);
+  mate.redrawsLeft=1;mate.skips=1;
+  h.socket.onleft();
+  h.socket.onmessage({data:JSON.stringify({type:'join',pilot:1,id:'doctrine-guest',doctrines:['valor']})});
+  assert.equal(h.context.Coop.other(),mate);
+  assert.deepEqual(Array.from(mate.doctrineSelection),['niman']);
+  assert.equal(mate.redrawsLeft,1);
+  assert.equal(mate.skips,1);
+});
+
+test('joining sends owned doctrines and the guest reconstructs the host-approved selection',async()=>{
+  const g=peer(true),context=g.context,store=new Map();
+  const chosen=['niman','valor','twins','alchemy'];
+  context.profile.journal.doctrines=globalThis.Doctrine.list.map(d=>d.id);
+  context.profile.doctrines=[...chosen,'missing'];
+  context.profile.recruits=[];
+  context.Campaign.bank=()=>({ranks:{}});
+  context.sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  context.$=id=>context.document.getElementById(id);
+  context.Coop.disconnect();context.Coop.join();g.socket.onopen();
+  const request=g.sent.at(-1);
+  assert.deepEqual(Array.from(request.doctrines),chosen);
+  const h=peer();h.socket.onmessage({data:JSON.stringify(request)});
+  assert.equal(h.context.Coop.other().doctrineSelection.length,3);
+  await deliver(g,h.frame());
+  assert.deepEqual(Array.from(context.run.doctrineSelection),chosen.slice(0,3));
+  assert.equal(context.run.doctrine('pairs'),true);
+  assert.equal(context.run.doctrine('season'),false);
+  assert.equal(context.run.skips,3);
+});
+
+test('a guest with six doctrines carries the normal limit into a normal host',async()=>{
+  const g=peer(true),context=g.context;
+  context.profile.journal.doctrines=globalThis.Doctrine.list.slice(0,6).map(d=>d.id);
+  context.profile.doctrines=context.profile.journal.doctrines.slice();
+  context.profile.recruits=[];
+  context.Campaign.bank=()=>({ranks:{}});
+  context.sessionStorage={getItem:()=>null,setItem:()=>{}};
+  context.$=id=>context.document.getElementById(id);
+  context.Coop.disconnect();context.Coop.join();g.socket.onopen();
+  const request=g.sent.at(-1);
+  assert.deepEqual(Array.from(request.doctrineSlots),[2,3]);
+  const h=peer();h.socket.onmessage({data:JSON.stringify(request)});
+  assert.equal(h.context.Coop.other().doctrineSelection.length,2);
+  const inverse=peer();inverse.context.run.inverse=true;inverse.socket.onmessage({data:JSON.stringify(request)});
+  assert.equal(inverse.context.Coop.other().doctrineSelection.length,3);
 });

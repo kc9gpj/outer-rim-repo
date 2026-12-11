@@ -353,6 +353,7 @@ function createSurvivorRules(Galaxy,data){
         stats.greed=(stats.greed??1)*mods.gold;
         stats.growth=(stats.growth??1)*mods.growth;
         stats.luck+=mods.luck;
+        if(this.doctrine("revive"))stats.revivals=(stats.revivals||0)+1;
         if(this.seasonOn){stats.growth=(stats.growth??1)*2;stats.luck=(stats.luck??1)*2;stats.greed=(stats.greed??1)*2;stats.curse=(stats.curse??1)*2}
         if(this.reviveBonus){
           stats.maxHp*=1+this.reviveBonus*.1;stats.armor+=this.reviveBonus;
@@ -388,8 +389,8 @@ function createSurvivorRules(Galaxy,data){
       }
       if(this.doctrine("zones")&&this.t>=(this.doctrineZoneAt??0)){
         this.doctrineZoneAt=this.t+2;
-        const r=64*this.stats.magnet*(1+this.stats.amount*.2);
-        this.zones??=[];this.zones.push({id:"resonance",x:this.x,y:this.y,r,damage:(8+this.level*.6)*this.stats.power,until:this.t+2,interval:.5,tick:this.t});
+        const r=64*(1+this.stats.magnet);
+        this.zones??=[];this.zones.push({id:"resonance",x:this.x,y:this.y,r,damage:(8+this.level*.6)*this.stats.power*(1+this.stats.amount*.2),until:this.t+2,interval:.5,tick:this.t});
       }
     }
     checkSurvival(){
@@ -410,7 +411,10 @@ function createSurvivorRules(Galaxy,data){
     get size(){return this.stats.area}
     get speed(){return this.stats.speed}
     get sustain(){return this.stats.duration}
-    slotCount(weapon){return Object.keys(this.gear).filter(k=>!!weaponIDs[k]===weapon&&!this.fieldBonuses.includes(k)).length}
+    slotCount(weapon){
+      const count=Object.keys(this.gear).filter(k=>!!weaponIDs[k]===weapon&&!this.fieldBonuses.includes(k)).length;
+      return weapon&&this.doctrine("pairs")?count-Number(!!this.gear.dl44&&!!this.gear.holdout)-Number(!!this.gear.goldWing&&!!this.gear.redWing):count;
+    }
     canUpgrade(k){
       if(k==="handBlades"||this.consumedGear?.[k])return false;
       if(!this.gear[k]&&["darts","flechettes","plasmaDarts"].includes(k)&&["darts","flechettes","plasmaDarts"].some(id=>this.gear[id]))return false;
@@ -487,7 +491,7 @@ function createSurvivorRules(Galaxy,data){
       if(this.gear[k]===9)this.airWingRank=(this.airWingRank||1)+1;else this.gear[k]=this.nextRank(k);this.lastUpgrade=k;if(this.slotCount(true)>1)this.usedMultipleWeapons=true;
       if(this.doctrine("pairs")){
         const pair={dl44:"holdout",holdout:"dl44",goldWing:"redWing",redWing:"goldWing"}[k];
-        if(pair&&!this.gear[pair]&&this.slotCount(true)<slotCount)this.gear[pair]=1;
+        if(pair&&!this.gear[pair])this.gear[pair]=1;
       }
       this.refreshStats();
     }
@@ -524,10 +528,13 @@ function createSurvivorRules(Galaxy,data){
       const credits=Math.round(base*this.stats.greed*this.stage.mods.GoldMultiplier*(this.inverse?3:1)*100)/100;
       this.credits=Math.round((this.credits+credits)*100)/100;this.onCredit?.(credits);return credits;
     }
-    collectCoin(drop){
+    collectCoin(drop,collector=this){
       const value=drop.coinValue??1;
       const credits=this.earnCredits(value);
-      if(this.doctrine("gold")&&credits>0)this.recover(credits);
+      if(collector.doctrine("gold")&&credits>0){
+        collector.recover(credits);
+        if(value>=10)this.takeCommon("creditRush");
+      }
       if(this.creditUntil>this.t){
         const seconds=(drop.feverMS??(value===1?data.items.COIN.feverMS:value===10?data.items.COINBAG1.feverMS:value===100?data.items.COINBAGMAX.feverMS:0))/1000;
         this.creditUntil=Math.min(this.t+10,this.creditUntil+seconds);
@@ -939,10 +946,11 @@ function createSurvivorRules(Galaxy,data){
       return e;
     }
     damage(e,n,a,push,weapon,visualWeapon,owner){
-      if(n>0&&!e.crate&&this.doctrineEffects?.size){
-        if(this.doctrine("execute")&&e.maxHp&&e.hp<=e.maxHp*.3)n*=1.5;
-        if(this.doctrine("reflect"))n+=this.stats.armor||0;
-        if(this.doctrine("crit")&&this.random()<.12*this.stats.luck)n*=2;
+      const actor=this.wingmate&&this.wingmate.scoreOwner===owner?this.wingmate:this;
+      if(n>0&&!e.crate&&actor.doctrineEffects?.size){
+        if(actor.doctrine("execute")&&e.maxHp&&e.hp<=e.maxHp*.3)n*=1.5;
+        if(actor.doctrine("reflect"))n+=actor.stats.armor||0;
+        if(actor.doctrine("crit")&&actor.random()<.12*actor.stats.luck)n*=2;
       }
       if(!e.drowner)return super.damage(e,n,a,push,weapon,visualWeapon,owner);
       if(this.t>=e.departAt||e.retreating||!(weapon==="purge"||weapon==="mind"&&visualWeapon==="evolvedMind"))return;
@@ -1412,6 +1420,8 @@ function createSurvivorRules(Galaxy,data){
         }
         if(s.id==="staff"&&s.evolved&&!s.planted&&this.t>=(s.trailAt||0)){this.zones.push({id:"remote",x:s.x,y:s.y,r:20*s.size,damage:s.damage,until:this.t+.7,interval:.25,tick:this.t});s.trailAt=this.t+.15}
 
+        const nativeBounce=["caster","disc","booma"].includes(s.id);
+        const doctrineBounce=!nativeBounce&&this.doctrine("bounce");
         if(s.id==="choke"){
           s.angle+=dt*(35/16)*this.stats.speed*(this.weaponStats("choke").speed||1);s.x=this.x+Math.cos(s.angle)*s.orbit;s.y=this.y+Math.sin(s.angle)*s.orbit;
         }else{
@@ -1425,12 +1435,12 @@ function createSurvivorRules(Galaxy,data){
           s.x+=s.vx*dt;s.y+=s.vy*dt;
           if(s.id==="throw"&&s.reversed&&!s.catchCue&&Math.hypot(s.x-this.x,s.y-this.y)<24){s.catchCue=true;this.events.add("saberCatch@"+this.pilot)}
           let bounced=false;
-          const bounces=["caster","disc","booma"].includes(s.id)||this.doctrine("bounce");
+          const bounces=nativeBounce||doctrineBounce;
           if(bounces||s.id==="bolt"||s.id==="handBlades"||s.id==="twins"||s.id==="rockets"&&!s.evolved){
             const wall=this.shotWall(fromX,fromY,s.x-fromX,s.y-fromY);
             if(wall){
               s.x=fromX+(s.x-fromX)*wall.t;s.y=fromY+(s.y-fromY)*wall.t;
-              if(bounces){
+              if(bounces&&(!doctrineBounce||(s.bounces||0)<3)){
                 bounced=true;
                 if(wall.crossX)s.vx*=-1;
                 if(wall.crossY)s.vy*=-1;
@@ -1438,9 +1448,10 @@ function createSurvivorRules(Galaxy,data){
               }else s.life=0;
             }
           }
-          if(bounces){
-            if(Math.abs(s.x-this.x)>this.halfW&&s.vx*(s.x-this.x)>0){s.vx*=-1;bounced=true}
-            if(Math.abs(s.y-this.y)>this.halfH&&s.vy*(s.y-this.y)>0){s.vy*=-1;bounced=true}
+          if(bounces&&s.life>0){
+            if((!doctrineBounce||(s.bounces||0)<3)&&Math.abs(s.x-this.x)>this.halfW&&s.vx*(s.x-this.x)>0){s.vx*=-1;bounced=true}
+            if((!doctrineBounce||(s.bounces||0)<3)&&Math.abs(s.y-this.y)>this.halfH&&s.vy*(s.y-this.y)>0){s.vy*=-1;bounced=true}
+            if(bounced&&doctrineBounce)s.bounces=(s.bounces||0)+1;
             if(bounced&&s.id==="caster"&&s.evolved){
               s.hit.clear();
               if(this.t>=(s.burstAt||0)){this.casterBurst(s.x,s.y,s.size,s.damage);s.burstAt=this.t+.2}
@@ -1460,13 +1471,23 @@ function createSurvivorRules(Galaxy,data){
         }
         if(hits.length>1)hits.sort((a,b)=>a.entry-b.entry);
         for(const {e,entry} of hits){
-          if(s.pierce<=0)break;
+          if(s.pierce<=0&&!(doctrineBounce&&(s.bounces||0)<3))break;
           if(e.hp<=0)continue;
           if(s.rehit)(s.lastHits??={})[e.id]=this.t;
           if(s.id==="choke"&&!e.crate&&this.t>=(s.markAt||0)){
             this.fx.push({k:"gripMark",victim:e.id,x:e.x,y:e.y-e.r*.55,r:e.r,life:.28,evolved:s.evolved});s.markAt=this.t+.12;
           }
           if(s.id==="rockets"){this.fx.push({k:"blast",rocket:true,evolved:s.evolved,x:e.x,y:e.y,r:24,life:.28});this.events.add("rocketImpact")}
+          if(doctrineBounce&&(s.bounces||0)<3){
+            s.hit.add(e.id);
+            s.x=fromX+entry*dx;s.y=fromY+entry*dy;
+            const nx=s.x-e.x-(e.bodyX||0),ny=s.y-e.y-(e.bodyY||0),length=Math.hypot(nx,ny)||1;
+            const dot=(s.vx*nx+s.vy*ny)/length;
+            if(dot<0){s.vx-=2*dot*nx/length;s.vy-=2*dot*ny/length}
+            s.bounces=(s.bounces||0)+1;
+            this.damage(e,s.damage,Math.atan2(ny,nx),s.push,s.id);
+            break;
+          }
           s.hit.add(e.id);s.pierce--;
           if(s.id==="disc"||s.id==="booma"){
             s.x=fromX+entry*dx;s.y=fromY+entry*dy;

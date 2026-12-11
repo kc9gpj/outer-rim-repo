@@ -94,12 +94,13 @@ const CoopSync=(()=>{
       for(const group of [state.shots,wing?.shots])for(const shot of group||[]){
         if(shot.k!=="bolt"&&shot.k!=="caster"||shot.reference&&shot.k==="caster"){shots.push(shot);continue}
         active.add(shot);
-        if(bolts.has(shot))continue;
-        const id=++boltId;
-        bolts.set(shot,id);
+        const old=bolts.get(shot);
+        if(old&&old.vx===shot.vx&&old.vy===shot.vy&&Math.hypot(shot.x-old.x-old.vx*(t-old.t),shot.y-old.y-old.vy*(t-old.t))<2)continue;
+        const id=old?.id??++boltId;
+        bolts.set(shot,{id,t,x:shot.x,y:shot.y,vx:shot.vx,vy:shot.vy});
         launches.push([id,t,Math.round(shot.x),Math.round(shot.y),Math.round(shot.vx),Math.round(shot.vy),shot.k,shot.size,shot.life,!!shot.evolved,!!shot.squadVolley,shot.allyPilot,shot.id]);
       }
-      for(const [shot,id] of bolts)if(!active.has(shot)){finished.push(id);bolts.delete(shot)}
+      for(const [shot,old] of bolts)if(!active.has(shot)){finished.push(old.id);bolts.delete(shot)}
       const delta={};
       for(const k of Object.keys(state)){
         if(k==="enemies"||k==="fx")continue;

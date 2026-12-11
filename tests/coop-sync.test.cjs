@@ -65,6 +65,31 @@ test("crystals send changes individually and linear shots move locally until the
   state.drops=[];assert.equal(decode(encode(state)).drops.length,0);
 });
 
+test("predicted projectiles correct their flight after a host-side bounce without duplicating the shot",()=>{
+  const {Survivor}=require("../engine.js");
+  for(const id of ["disc","booma","bolt"]){
+    const run=new Survivor(3,0,()=>.5);run.gear={};run.wallAt=()=>0;run.setViewport(200,200);
+    if(id==="bolt")run.doctrine=effect=>effect==="bounce";
+    const shot={reference:true,id,k:"bolt",x:95,y:0,vx:100,vy:0,life:3,max:3,size:1,radius:1,pierce:999,damage:1,hit:new Set()};
+    run.shots=[shot];
+    const encode=encoder(),decode=decoder(),state=()=>({t:run.t,enemies:[],fx:[],shots:run.shots});
+    const first=encode(state());decode(first);
+    run.t=.1;run.advanceWeapons(.1);
+    assert.equal(shot.vx,-100,id+" did not bounce");
+    const bounced=encode(state()),view=decode(bounced);
+    assert.equal(view.shots.length,1);
+    assert.equal(view.shots[0].vx,shot.vx);
+    assert.equal(view.shots[0].x,Math.round(shot.x));
+    assert.equal(bounced.b[0][0],first.b[0][0]);
+    run.t=.2;run.advanceWeapons(.1);
+    const steady=encode(state()),next=decode(steady);
+    assert.equal(steady.b,undefined);
+    assert.equal(next.shots[0].x,Math.round(shot.x));
+    run.shots=[];run.t=.3;
+    assert.equal(decode(encode(state())).shots.length,0);
+  }
+});
+
 test("co-op frame compression round trips large updates and leaves small updates readable",async()=>{
   const {pack,unpack}=require("../coop-sync.js");
   const small='{"type":"frame"}';

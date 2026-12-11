@@ -68,6 +68,7 @@ const Coop=(()=>{
   }
   function scale(r,active){
     for(const e of r.enemies)r.scaleEnemy(e,active);
+    for(const entry of r.returningEnemies||[])r.scaleEnemy(entry.enemy,active);
   }
   function detach(){
     if(mate&&run){delete run.onCredit;if(run.downed&&run.mode!=="won")run.mode="lost";delete run.downed;delete run.reviveChest;delete run.outsideArena;scale(run,false);delete run.wingmate;delete run.coopActive}
@@ -88,14 +89,14 @@ const Coop=(()=>{
       const personal=Campaign.evidence(mate);
       personal.counts[0]=run.kills;
       personal.counts[2]=run.trooperKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
-      share.evidence={...personal,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
+      share.evidence={...personal,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,inverse:run.inverse===true,cycle:run.cycle||1,doctrines:run.foundDoctrines||[],vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
     }
     share.won=run.mode==="won";
     share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
     share.credits=Math.floor(mate.creditCents/100);
     return share;
   }
-  function attach(resume,redraw=0){
+  function attach(resume,redraw=0,doctrines=[],doctrineSlots=null){
     if(crewRecruits)run.beginRescue(crewRecruits);
     mate.priorRescues=new Set([run.rescue,run.secondRescue].filter(c=>c?.state==="rescued").map(c=>c.pilot));
     mate.beforeFinale=run.stageTime<Galaxy.duration;
@@ -107,7 +108,12 @@ const Coop=(()=>{
     run.onCredit=amount=>{mate.creditCents+=Math.round(amount*100)};
     mate.onCredit=amount=>{run.credits=Math.round((run.credits+amount)*100)/100;run.onCredit(amount)};
 
+    if(run.survivor){mate.inverse=run.inverse;mate.endless=run.endless;mate.cycle=run.cycle}
     if(!resume)mate.equip(redraw?{redraw}:{});
+    if(!resume&&run.survivor){
+      const cap=Array.isArray(doctrineSlots)?doctrineSlots[run.inverse?1:0]:run.inverse?4:3;
+      mate.setDoctrines([...new Set(Array.isArray(doctrines)?doctrines:[])].filter(id=>Doctrine.byId.has(id)).slice(0,cap));
+    }
     mate.setViewport(guestWidth,guestHeight);
     mate.x=run.x+32;mate.y=run.y;run.resolveTerrain(mate,10);
     if(run.survivor)mate.lightSources=run.lightSources;
@@ -125,10 +131,10 @@ const Coop=(()=>{
     const {planet:destination,pilot:operative}=nextCrew();
     if(!mate){disconnect();world=destination;pilot=operative;start();return}
     send({type:"rewards",reward:rewards()});
-    const redraw=mate.perks?.redraw||0,nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks;
+    const redraw=mate.perks?.redraw||0,nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks,doctrines=mate.doctrineSelection;
     detach();returning=null;mission++;
     world=destination;pilot=operative;start();
-    mate=new run.constructor(nextWing,world);mate.vaultUnlocked=vaultUnlocked;mate.draftUnlocks=draftUnlocks;attach(false,redraw);
+    mate=new run.constructor(nextWing,world);mate.vaultUnlocked=vaultUnlocked;mate.draftUnlocks=draftUnlocks;attach(false,redraw,doctrines);
     snapshot(performance.now());
   }
   function selectNext(key,id){
@@ -162,7 +168,7 @@ const Coop=(()=>{
     sock.onroom=token=>{url=new URL("#join="+token,location.href).href;advertise(performance.now());if(requestedInvite)inviteField()};
     sock.onseat=()=>advertise(performance.now());
     sock.onleft=()=>{if(mate){rewards();returning=mate;detach();status("Wingmate left · solo difficulty restored")}advertise(performance.now())};
-    sock.onopen=()=>{if(join)send({type:"join",pilot,redraw:Campaign.bank().ranks.redraw||0,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
+    sock.onopen=()=>{if(join)send({type:"join",pilot,redraw:Campaign.bank().ranks.redraw||0,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,doctrines:Doctrine.chosen(profile,true),doctrineSlots:[Doctrine.slots(profile.journal,false),Doctrine.slots(profile.journal,true)],recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
     sock.onclose=()=>{
       if(sock!==connection)return;
       connection=null;listing=null;retryAt=performance.now()+15000;if(mate)returning=mate;if(guest||mate)detach();url="";
@@ -201,7 +207,7 @@ const Coop=(()=>{
         const resume=returning&&identity===msg.id&&returning.mode!=="lost";
         mate=resume?returning:new run.constructor(msg.pilot,world);returning=null;identity=msg.id;
         if(!resume)mate.draftUnlocks=validUnlocks(msg.draftUnlocks);
-        mate.vaultUnlocked=mate.vaultUnlocked||msg.vaultUnlocked===true;attach(resume,Number.isInteger(msg.redraw)?Math.max(0,Math.min(Galaxy.data.shop.redraw.max,msg.redraw)):0);
+        mate.vaultUnlocked=mate.vaultUnlocked||msg.vaultUnlocked===true;attach(resume,Number.isInteger(msg.redraw)?Math.max(0,Math.min(Galaxy.data.shop.redraw.max,msg.redraw)):0,msg.doctrines,msg.doctrineSlots);
         screen="";status("Co-op · "+pilots[mate.pilot].name+" joined");return
       }
       if(!mate||(msg.mission??0)!==mission)return;
@@ -245,6 +251,7 @@ const Coop=(()=>{
   function prepare(dt){
     if(!mate||mate.downed)return;
     mate.enemies=run.enemies;mate.t=run.t;mate.stageOffset=run.stageOffset;mate.boss=run.boss;
+    if(run.survivor)mate.cycle=run.cycle;
     mate.hurtGlow=Math.max(0,mate.hurtGlow-dt);
     const age=performance.now()-inputAt,dx=age<700?mx:0,dy=age<700?my:0;
     if(mate.cells!==run.cells){mate.cells=run.cells;mate.region="";mate.updateRegion()}
@@ -286,8 +293,8 @@ const Coop=(()=>{
     if(pendingFrame||now-lastFrame<105||connection.bufferedAmount>32768)return;
     lastFrame=now;
     const state={reward:rewards()};
-    for(const k of ["survivor","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
-    for(const k of ["stats","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
+    for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
+    for(const k of ["stats","doctrineSelection","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     state.shots=run.shots;state.fields=mate.fields.length?run.fields.concat(mate.fields):run.fields;state.fx=run.fx;
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
@@ -339,6 +346,7 @@ const Coop=(()=>{
     nextPlanet=msg.state.nextPlanet??null;wingPilot=msg.state.nextHost??null;
     partner=Object.assign(partner||{},msg.state.partner);round=msg.round;guestSeconds=msg.seconds;
     Object.assign(run,msg.state);
+    if(run.survivor)run.doctrineEffects=new Set((run.doctrineSelection||[]).map(id=>Doctrine.byId.get(id)?.effect).filter(Boolean));
     if(!receivedAt)TerrainArt.prepare(run);
     run.shots=msg.state.shots.map(shot=>({...shot}));
     run.hazards=msg.state.hazards.map(hazard=>({...hazard}));

@@ -413,7 +413,11 @@ const Campaign=(()=>{
   function checkpoint(run){
     if(run.downed)return false;
     const {random,cells,crates,region,events,fx,halfW,halfH,recycleAt,downed,reviveChest,outsideArena,...state}=run;
-    if(run.coopActive)state.enemies=run.enemies.map(e=>e.coopScaled?{...e,hp:e.hp/2,maxHp:e.maxHp/2,coopScaled:false}:e);
+    if(run.coopActive){
+      const solo=e=>e.coopScaled?{...e,hp:e.hp/2,maxHp:e.maxHp/2,coopScaled:false}:e;
+      state.enemies=run.enemies.map(solo);
+      if(run.returningEnemies)state.returningEnemies=run.returningEnemies.map(entry=>({...entry,enemy:solo(entry.enemy)}));
+    }
     state.banned=[...run.banned];state.shots=run.shots.map(s=>({...s,hit:[...s.hit],pierce:s.pierce===Infinity?-1:s.pierce}));
     state.crateDamage=[];
     for(const [key,{crate}] of cells)if(crate.hp<crate.maxHp)state.crateDamage.push([...key.split(",").map(Number),crate.hp]);
@@ -483,6 +487,7 @@ const Campaign=(()=>{
       if(r.returningEnemies)r.returningEnemies=r.returningEnemies.filter(entry=>!entry.enemy?.vader);
       if(r.survivor){
         for(const e of [...r.enemies,...(r.returningEnemies||[]).map(entry=>entry.enemy)]){
+          if(e.coopScaled)r.scaleEnemy(e,false);
           r.setEnemyCollider(e);
           if(e.reaper||e.refID&&Number.isInteger(e.form)&&!e.mara&&e.species!=="Ancient Sith sentinel")r.setEnemyForm(e,e.form);
         }

@@ -51,3 +51,33 @@ test("checkpoints omit derived collision caches and restore the fast path",()=>{
     }
   }
 });
+
+test("co-op checkpoints normalize active and returning enemies for solo restoration",()=>{
+  const {Campaign}=campaign(),run=new Galaxy.Survivor(0,10,()=>.5);
+  run.missionId="coop-respawn";
+  Object.defineProperty(run,"coopActive",{value:true,configurable:true});
+  const enemy=run.spawnUnit("SKELANGUE",true),base=enemy.maxHp;
+  run.damage(enemy,base*10);
+  const active=run.spawnUnit("BAT1"),activeHp=active.hp;
+  run.scaleEnemy(active,true);active.hp*=.4;
+  run.enemies=run.enemies.filter(e=>e.hp>0);run.mode="paused";
+  assert.ok(Campaign.checkpoint(run));
+  const restored=Campaign.restore();
+  assert.ok(restored);
+  assert.equal(restored.coopActive,undefined);
+  const pending=restored.returningEnemies[0].enemy;
+  assert.equal(pending.hp,base);
+  assert.equal(pending.maxHp,base);
+  assert.equal(pending.coopScaled,false);
+  assert.equal(restored.enemies[0].maxHp,activeHp);
+  assert.equal(restored.enemies[0].hp,activeHp*.4);
+  assert.equal(run.returningEnemies[0].enemy.maxHp,base*2);
+  restored.t=1;restored.director();
+  assert.equal(restored.enemies.find(e=>e.refID==="SKELANGUE").maxHp,base);
+  const legacy=Campaign.missionSave();
+  run.scaleEnemy(legacy.state.returningEnemies[0].enemy,true);
+  const migrated=Campaign.restore(legacy);
+  assert.ok(migrated);
+  assert.equal(migrated.returningEnemies[0].enemy.maxHp,base);
+  assert.equal(migrated.returningEnemies[0].enemy.coopScaled,false);
+});

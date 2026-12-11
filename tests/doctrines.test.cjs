@@ -158,12 +158,94 @@ test('doctrine recovery heals, pays and pairs weapons',()=>{
 test('valor improves the character after a revival',()=>{
   const run=new Galaxy.Survivor(0,0);
   run.setDoctrines(["valor"]);
-  run.stats.revivals=1;run.hp=0;
+  assert.equal(run.stats.revivals,1);
+  run.hp=0;
   const before=run.maxHp;
   run.checkSurvival();
   assert.equal(run.revived,1);
   assert.equal(run.reviveBonus,1);
   assert.ok(run.maxHp>before);
+  const c=campaign();run.missionId='spent-valor';
+  assert.ok(c.checkpoint(run));
+  const restored=c.restore();
+  assert.ok(restored);
+  restored.hp=0;restored.checkSurvival();
+  assert.equal(restored.revived,1);
+  assert.equal(restored.mode,'lost');
+});
+
+test('Kyber Resonance has a base radius, scales its damage with amount and its radius with pickup range',()=>{
+  const zones=[];
+  for(const gear of [{},{splitter:2},{magnet:2}]){
+    const run=new Galaxy.Survivor(0,0,()=>.5);
+    run.gear=gear;run.setDoctrines(['resonance']);
+    const enemy=run.spawnUnit('BAT1',false,0,{x:40,y:0});
+    enemy.hp=enemy.maxHp=100;
+    run.advanceWeapons(.01);
+    const zone=run.zones[0];
+    assert.equal(zone.r,64*(1+run.stats.magnet));
+    assert.equal(zone.damage,(8+run.level*.6)*run.stats.power*(1+run.stats.amount*.2));
+    assert.ok(enemy.hp<100);
+    zones.push(zone);
+  }
+  assert.equal(zones[0].r,zones[1].r);
+  assert.ok(zones[1].damage>zones[0].damage);
+  assert.ok(zones[2].r>zones[0].r);
+});
+
+test('Mandalorian Creed coin bags start credit rushes while ordinary coins only heal',()=>{
+  const run=new Galaxy.Survivor(0,0);
+  run.setDoctrines(['creed']);run.hp=10;run.t=10;
+  run.collectCoin({coinValue:1});
+  assert.equal(run.hp,11);
+  assert.equal(run.creditUntil,undefined);
+  run.drops=[{kind:'credits',x:500,y:0,v:0,coinValue:1}];
+  run.collectCoin({coinValue:10});
+  assert.equal(run.hp,21);
+  assert.equal(run.creditUntil,20);
+  assert.ok(run.events.has('creditRush'));
+  assert.equal(run.drops[0].pull,true);
+  run.t=15;run.collectCoin({coinValue:100});
+  assert.equal(run.creditUntil,25);
+  const plain=new Galaxy.Survivor(0,0);
+  plain.collectCoin({coinValue:10});
+  assert.equal(plain.creditUntil,undefined);
+});
+
+test('Mandalorian Creed heals the co-op coin collector and starts the shared rush',()=>{
+  const host=new Galaxy.Survivor(0,0),mate=new Galaxy.Survivor(1,0);
+  host.wingmate=mate;host.gear=mate.gear={};host.inv=mate.inv=1000;
+  host.x=200;mate.x=0;mate.hp=10;mate.setDoctrines(['creed']);
+  host.drops=[{kind:'credits',coinValue:10,x:0,y:0,v:0}];
+  const hp=host.hp;
+  host.step(.01);
+  assert.equal(mate.hp,20);
+  assert.equal(host.hp,hp);
+  assert.equal(host.creditUntil,host.t+10);
+  assert.equal(host.credits,10);
+});
+
+test('Twin Blades grants counterparts in the final slot without using another weapon slot',()=>{
+  for(const [first,second] of [['dl44','holdout'],['holdout','dl44'],['goldWing','redWing'],['redWing','goldWing']]){
+    const run=new Galaxy.Survivor(0,0);
+    run.training=true;run.setDoctrines(['twins']);
+    run.gear={saber:1,throw:1,pulse:1,bolt:1,caster:1};
+    run.upgrade(first);
+    assert.equal(run.gear[first],1);
+    assert.equal(run.gear[second],1);
+    assert.equal(run.slotCount(true),6);
+    assert.equal(run.canUpgrade('remote'),false);
+    run.consumeWeapon('caster');
+    assert.equal(run.slotCount(true),5);
+    assert.equal(run.canUpgrade('remote'),true);
+    const c=campaign();run.training=false;run.missionId='paired-slots';
+    assert.ok(c.checkpoint(run));
+    const restored=c.restore();
+    assert.ok(restored);
+    assert.equal(restored.slotCount(true),5);
+    run.setDoctrines([]);
+    assert.equal(run.slotCount(true),6);
+  }
 });
 
 test('checkpoints keep doctrines, inverse, endless and the cycle',()=>{
@@ -298,4 +380,29 @@ test('endless waits for the eclipse sentinel before starting a cycle',()=>{
   eclipse.hp=0;run.stageMinute=-1;
   run.director();
   assert.equal(run.cycle,2,'cycle starts once the eclipse is gone');
+});
+
+test('Shien bounces projectiles off enemies and stops after three bounces',()=>{
+  const shotRun=width=>{
+    const run=new Galaxy.Survivor(0,0,()=>.5);
+    run.gear={bolt:1};run.setDoctrines(['shien']);run.wallAt=()=>0;run.timer.bolt=100;run.setViewport(width,width);
+    return run;
+  };
+  const run=shotRun(200),enemy=run.spawnUnit('BAT1',false,0,{x:40,y:0});
+  Object.assign(enemy,{bodyX:0,bodyY:0,bodyR:5,hp:1000,maxHp:1000});
+  run.attack({id:'bolt',i:0,count:1});
+  const shot=run.shots[0],vx=shot.vx;
+  run.t=.3;run.advanceWeapons(.3);
+  assert.equal(shot.vx,-vx,'the bolt reflects off the enemy');
+  assert.equal(run.shots.length,1,'the bolt survives contact');
+  assert.equal(shot.bounces,1);
+  assert.ok(enemy.hp<1000,'the bolt still damages the enemy');
+  const walls=shotRun(40);walls.attack({id:'bolt',i:0,count:1});
+  let bounces=0;
+  for(let i=0;i<100&&walls.shots.length;i++){
+    const before=walls.shots[0].vx;
+    walls.t+=.01;walls.advanceWeapons(.01);
+    if(walls.shots[0]&&walls.shots[0].vx!==before)bounces++;
+  }
+  assert.equal(bounces,3,'wall bounces stop at three');
 });
