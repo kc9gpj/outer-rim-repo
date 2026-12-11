@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function menu(){
   const nodes=new Map(),document={activeElement:null,body:{}};let handler;
-  const controls=Array.from({length:4},(_,i)=>({id:i,tagName:'BUTTON',getClientRects:()=>[{}],focus(){document.activeElement=this},closest:()=>null}));
+  const controls=Array.from({length:4},(_,i)=>({id:i,tagName:'BUTTON',getClientRects:()=>[{}],getBoundingClientRect:()=>({left:0,top:i*40,width:100,height:30,right:100,bottom:i*40+30}),focus(){document.activeElement=this},closest:()=>null}));
   const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,querySelectorAll:()=>controls});return nodes.get(id)};
   const context=vm.createContext({$,document,run:null,keys:new Set(),testing:false,Coop:{guest:false},atTitle:()=>true,showingChest:()=>false,choiceLocked:()=>false,closeShop(){},pause(){},window:{addEventListener:(type,fn)=>{handler=fn}}});
   const src=fs.readFileSync(require.resolve('../app.js'),'utf8');
@@ -32,6 +32,40 @@ test('WASD remains movement input during active gameplay',()=>{
   const m=menu();m.context.run={mode:'play'};
   for(const key of ['w','a','s','d'])m.press(key);
   assert.deepEqual([...m.context.keys],['w','a','s','d']);assert.equal(m.document.activeElement,m.controls[1]);
+});
+
+test('arrow keys move by row and column through grids',()=>{
+  const cells=Array.from({length:9},(_,i)=>({id:i,getClientRects:()=>[{}],getBoundingClientRect:()=>({left:(i%3)*100,top:Math.floor(i/3)*50,width:100,height:40,right:(i%3)*100+100,bottom:Math.floor(i/3)*50+40})}));
+  const document={activeElement:cells[4]};
+  const context=vm.createContext({document});
+  const src=fs.readFileSync(require.resolve('../app.js'),'utf8');
+  vm.runInContext(src.slice(src.indexOf('function navCells('),src.indexOf('function screenKey(')),context);
+  const scope={querySelectorAll:()=>cells};
+  const step=(dx,dy)=>context.navStep(scope,dx,dy)?.id??null;
+  assert.equal(step(0,-1),1,'up stays in the column');
+  assert.equal(step(0,1),7,'down stays in the column');
+  assert.equal(step(-1,0),3,'left stays in the row');
+  assert.equal(step(1,0),5,'right stays in the row');
+  document.activeElement=cells[8];
+  assert.equal(step(0,1),null,'down at the last row stops');
+  assert.equal(step(1,0),null,'right at the last column stops');
+  document.activeElement=cells[2];
+  assert.equal(step(1,0),null,'right at the end of the first row stops');
+  document.activeElement=cells[0];
+  assert.equal(step(-1,0),null,'left at the start of a row stops');
+});
+
+test('flat lists still step linearly when the requested axis has no neighbour',()=>{
+  const cells=Array.from({length:4},(_,i)=>({id:i,getClientRects:()=>[{}],getBoundingClientRect:()=>({left:0,top:i*40,width:100,height:30,right:100,bottom:i*40+30})}));
+  const document={activeElement:cells[1]};
+  const context=vm.createContext({document});
+  const src=fs.readFileSync(require.resolve('../app.js'),'utf8');
+  vm.runInContext(src.slice(src.indexOf('function navCells('),src.indexOf('function screenKey(')),context);
+  const scope={querySelectorAll:()=>cells};
+  assert.equal(context.navMove(scope,-1,0).id,0,'left steps back in a column');
+  assert.equal(context.navMove(scope,1,0).id,2,'right steps forward in a column');
+  document.activeElement=cells[3];
+  assert.equal(context.navMove(scope,0,1),null,'down at the bottom of a column stops');
 });
 
 test('typing and browser modifier shortcuts do not become menu navigation',()=>{

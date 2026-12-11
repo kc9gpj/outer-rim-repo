@@ -64,7 +64,7 @@ function resetPlayTime(){
 window.addEventListener("playtimerestore",resetPlayTime);
 window.addEventListener("storage",event=>{if(event.key==="outerrim.v2.playtime.cloud")resetPlayTime()});
 let savedMission=Campaign.restore(),finished=false;
-let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadDirection=0,padMoveAt=0;
+let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadX=0,previousPadY=0,padMoveAt=0;
 let renderQuality=1,renderQualityAvg=0,renderQualityAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
@@ -123,14 +123,48 @@ function menuKey(e){
   if(run?.mode==="play"&&["unlocks","lobby","shop"].every(id=>$(id).hidden))return key;
   return {w:"arrowup",a:"arrowleft",s:"arrowdown",d:"arrowright"}[key]||key;
 }
+function navCells(scope){
+  return [...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length>0);
+}
+function navStep(scope,dx,dy){
+  const cells=navCells(scope);
+  if(!cells.length)return null;
+  const from=cells.includes(document.activeElement)?document.activeElement:null;
+  if(!from)return cells[0];
+  const box=from.getBoundingClientRect(),cx=box.left+box.width/2,cy=box.top+box.height/2;
+  let best=null;
+  for(const el of cells){
+    if(el===from)continue;
+    const r=el.getBoundingClientRect(),ex=r.left+r.width/2,ey=r.top+r.height/2;
+    const forward=dx?(ex-cx)*dx:(ey-cy)*dy;
+    if(forward<=1)continue;
+    const across=dx?Math.abs(ey-cy):Math.abs(ex-cx);
+    const score=forward+across*2.5;
+    if(!best||score<best.score)best={el,score};
+  }
+  return best?.el||null;
+}
+function navFlat(scope,axis){
+  const cells=navCells(scope);
+  if(cells.length<2)return true;
+  const values=cells.map(el=>{const r=el.getBoundingClientRect();return axis==="x"?r.left+r.width/2:r.top+r.height/2});
+  return Math.max(...values)-Math.min(...values)<4;
+}
+function navLinear(scope,step){
+  const cells=navCells(scope),index=cells.indexOf(document.activeElement);
+  if(!cells.length)return null;
+  return cells[index<0?(step>0?0:cells.length-1):(index+step+cells.length)%cells.length];
+}
+function navMove(scope,dx,dy){
+  return navStep(scope,dx,dy)||(navFlat(scope,dx?"x":"y")?navLinear(scope,dx||dy):null);
+}
 function screenKey(e,k,scope,back){
   if(k==="escape"){e.preventDefault();back();return}
   if(e.target.tagName==="SELECT")return;
-  const direction={arrowleft:-1,arrowup:-1,arrowright:1,arrowdown:1}[k];
-  if(!direction)return;
+  const dx=k==="arrowright"?1:k==="arrowleft"?-1:0,dy=k==="arrowdown"?1:k==="arrowup"?-1:0;
+  if(!dx&&!dy)return;
   e.preventDefault();
-  const list=[...$(scope).querySelectorAll("button:not(:disabled),summary")].filter(el=>el.getClientRects().length),index=list.indexOf(document.activeElement);
-  list[index<0?0:(index+direction+list.length)%list.length]?.focus();
+  navMove($(scope),dx,dy)?.focus();
 }
 let onlineRequest=null;
 function showPlayersOnline(rooms){
@@ -953,7 +987,10 @@ function draftKey(e,k){
   const list=[...$("modal").querySelectorAll("button:not(:disabled),summary")].filter(el=>el.getClientRects().length),index=list.indexOf(document.activeElement);
   if(k.startsWith("arrow")||k==="tab"){
     if(e.repeat&&choiceLocked())return true;
-    const backwards=k==="arrowup"||k==="arrowleft"||(k==="tab"&&e.shiftKey);
+    if(k!=="tab"){
+      navMove($("modal"),k==="arrowright"?1:k==="arrowleft"?-1:0,k==="arrowdown"?1:k==="arrowup"?-1:0)?.focus();return true;
+    }
+    const backwards=e.shiftKey;
     const next=index<0?(backwards?list.length-1:0):(index+(backwards?-1:1)+list.length)%list.length;
     list[next]?.focus();return true;
   }
@@ -984,31 +1021,16 @@ function operativeKey(e,k){
     return;
   }
   if(k==="escape"&&!inRoster){e.preventDefault();phoneSetup(false);cards[rosterOrder.indexOf(pilot)].focus();return}
-  const direction={arrowleft:-1,a:-1,arrowright:1,d:1,arrowup:-1,w:-1,arrowdown:1,s:1}[k];
-  if(!direction||(!inSector&&!inRoster))return;
+  const dx={arrowleft:-1,a:-1,arrowright:1,d:1}[k]||0,dy={arrowup:-1,w:-1,arrowdown:1,s:1}[k]||0;
+  if((!dx&&!dy)||(!inSector&&!inRoster))return;
   e.preventDefault();
   if(inSector){
-    const available=sectors.filter(card=>!card.disabled);
-    const next=available[(available.indexOf(active)+direction+available.length)%available.length];
-    if(next!==active)next.click();
-    next.focus();return;
+    const next=navMove($("sectors"),dx,dy);
+    if(next){if(next!==active)next.click();next.focus()}
+    return;
   }
-  const available=cards.filter(card=>!card.disabled);
-  let next=available[(available.indexOf(current)+direction+available.length)%available.length];
-  if(["arrowup","w","arrowdown","s"].includes(k)){
-    const columns=Number(window.getComputedStyle?.($("pilots")).getPropertyValue("--columns"))||4;
-    const visible=cards.filter(card=>!card.hidden);
-    const index=visible.indexOf(current),row=Math.floor(index/columns),column=index%columns;
-    const rows=[...new Set(available.map(card=>Math.floor(visible.indexOf(card)/columns)))];
-    if(rows.length>1){
-      const target=rows[(rows.indexOf(row)+direction+rows.length)%rows.length];
-      const options=available.filter(card=>Math.floor(visible.indexOf(card)/columns)===target);
-      const distance=card=>Math.abs(visible.indexOf(card)%columns-column);
-      next=options.reduce((best,card)=>distance(card)<distance(best)?card:best);
-    }
-  }
-  if(next!==cards[rosterOrder.indexOf(pilot)]&&next.dataset.recruit!=="true")next.click();
-  next.focus();
+  const next=navMove($("pilots"),dx,dy);
+  if(next){if(next!==current)next.click();next.focus()}
 }
 $("modal").addEventListener("keydown",e=>{
   if(e.key!=="Tab"||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -1868,8 +1890,10 @@ function frame(now){
   let pad=null;try{pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
   if(pad){
     const held=Array.from(pad.buttons,b=>b.pressed),pressed=i=>held[i]&&!previousPadButtons[i];
-    const dir=held[13]||held[15]||pad.axes[1]>.65||pad.axes[0]>.65?1:held[12]||held[14]||pad.axes[1]<-.65||pad.axes[0]<-.65?-1:0;
-    if(dir!==previousPadDirection&&dir||held.some((b,i)=>b&&!previousPadButtons[i]))document.body.classList.add("pad-nav");
+    const padX=held[15]?1:held[14]?-1:pad.axes[0]>.65?1:pad.axes[0]<-.65?-1:0;
+    const padY=held[13]?1:held[12]?-1:pad.axes[1]>.65?1:pad.axes[1]<-.65?-1:0;
+    const padMoved=padX!==previousPadX||padY!==previousPadY;
+    if((padMoved&&(padX||padY))||held.some((b,i)=>b&&!previousPadButtons[i]))document.body.classList.add("pad-nav");
     const labFocus=testing&&run?.mode==="play"&&$("lab").contains(document.activeElement);
     if(!$("doctrine-picker").hidden&&pressed(1))closeDoctrinePicker();
     else if(labFocus&&pressed(1)){if($("lab-options").hidden)document.activeElement.blur();else closeLabPanel()}
@@ -1882,17 +1906,15 @@ function frame(now){
     else if(run?.mode==="choice"){
       const list=[...$("modal").querySelectorAll("button:not(:disabled),summary")].filter(el=>el.getClientRects().length),index=list.indexOf(document.activeElement);
       if(pressed(0)&&!choiceLocked())(index<0?list[0]:list[index])?.click();
-      else if(dir&&(dir!==previousPadDirection||now-padMoveAt>240)){
-        list[(index<0?(dir>0?0:list.length-1):(index+dir+list.length)%list.length)]?.focus();
+      else if((padX||padY)&&(padMoved||now-padMoveAt>240)){
+        navMove($("modal"),padX,padY)?.focus();
         padMoveAt=now;
       }
     }
     else if(testing&&run?.mode==="play"){
       if(labFocus){
-        const controls=[...$("lab").querySelectorAll("button,select")].filter(el=>el.offsetWidth&&!el.disabled);
-        const active=document.activeElement;
-        if(dir&&dir!==previousPadDirection)controls[(controls.indexOf(active)+dir+controls.length)%controls.length]?.focus();
-        else if(pressed(0))active.click();
+        if(padMoved&&(padX||padY))navMove($("lab"),padX,padY)?.focus();
+        else if(pressed(0))document.activeElement.click();
       }else if(pressed(13))$("lab").querySelector("button:not([hidden])")?.focus();
       else if(pressed(4))swapPilot();
       else if(pressed(5))cycleRank();
@@ -1900,16 +1922,16 @@ function frame(now){
       else if(pressed(15))cyclePower(1);
       else if(pressed(0))demo();
     }else if(!run||run.mode!=="play"){
-      const scope=!$("doctrine-picker").hidden?$("doctrine-picker"):!$("unlocks").hidden?$("unlocks"):!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=[...scope.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),summary")].filter(el=>el.getClientRects().length),idx=list.indexOf(document.activeElement);
+      const scope=!$("doctrine-picker").hidden?$("doctrine-picker"):!$("unlocks").hidden?$("unlocks"):!$("shop").hidden?$("shop"):run?$("modal"):!$("lobby").hidden?$("lobby"):$("menu"),list=navCells(scope),idx=list.indexOf(document.activeElement);
       const active=list[idx];
       if(active?.tagName==="SELECT"&&(pressed(14)||pressed(15)||pressed(0))&&active.options.length){
         active.selectedIndex=(active.selectedIndex+(pressed(14)?-1:1)+active.options.length)%active.options.length;
         active.dispatchEvent(new Event("change"));
       }else if(pressed(0))(idx<0?list[0]:active)?.click();
-      else if(dir&&dir!==previousPadDirection)list[(idx+dir+list.length)%list.length]?.focus();
+      else if(padMoved&&(padX||padY))navMove(scope,padX,padY)?.focus();
     }
-    previousPadButtons=held;previousPadDirection=dir;
-  }else{previousPadButtons=[];previousPadDirection=0}
+    previousPadButtons=held;previousPadX=padX;previousPadY=padY;
+  }else{previousPadButtons=[];previousPadX=0;previousPadY=0}
   if(Coop.guest&&run){
     Coop.guestInput(now,pad,dt);updateMissionAudio();draw();requestAnimationFrame(frame);return;
   }
