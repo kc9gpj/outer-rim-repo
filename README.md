@@ -4,6 +4,10 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 [Play Outer Rim Survivors](https://kc9gpj.github.io/outer-rim-repo/)
 
+## Doctrines
+
+Eighteen doctrines are hidden far from spawn across the seven sectors, marked by edge arrows and the pause map. Each is recovered once per profile, shows in the unlock tracker and sector list, and can be carried into a mission: one slot at first, two after six found, three after twelve, and a fourth during Inverse runs.
+
 ## Weapons
 
 <details open><summary>Weapon GIFs and evolutions</summary>

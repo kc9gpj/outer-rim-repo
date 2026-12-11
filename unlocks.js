@@ -1,5 +1,5 @@
 (()=>{
-  const groups=["Operatives","Sectors","Weapons","Passives","Relics","Shop"];
+  const groups=["Operatives","Sectors","Weapons","Passives","Relics","Doctrines","Shop"];
   let current=groups[0];
   function rows(group){
     const p=Campaign.profile(),j=p.journal;
@@ -19,6 +19,7 @@
       const hints=["Find on Hoth or Death Star","Find on Endor","Find on Endor","Find on Geonosis","Find on Geonosis","Find on Ord Mantell","Buy from the merchant for 10,000 credits","Follow the passage on Ilum","Defeat the Dathomir guardian","Defeat the Mustafar testament keeper with the Kyber Signet",counter(j.collection.filter(k=>!k.startsWith("supply/")).length,50,"equipment entries")];
       return Campaign.relicNames.map((name,id)=>[name,j.relics.includes(id),j.relics.includes(id)?"Recovered":hints[id]]);
     }
+    if(group==="Doctrines")return Doctrine.list.map(d=>[d.name+" · "+d.subtitle,j.doctrines.includes(d.id),j.doctrines.includes(d.id)?"Recovered":"Search "+Galaxy.worlds[d.world][0]]);
     if(group==="Shop"){
       const recall=Campaign.forceRecallSteps(j);
       const rows=[

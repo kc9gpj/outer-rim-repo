@@ -2313,11 +2313,12 @@ const Galaxy = (() => {
           const p=Math.min(1,dt*g.speed/(d||1));g.x+=(collector.x-g.x)*p;g.y+=(collector.y-g.y)*p;
         }
         if(g.collectRadius?d<=g.collectRadius:d<18){
-          if(this.survivor&&g.kind&&!["xp","fieldUpgrade","relic","codeCylinder"].includes(g.kind)){
+          if(this.survivor&&g.kind&&!["xp","fieldUpgrade","relic","codeCylinder","doctrine"].includes(g.kind)){
             const finds=collector.supplyFinds??={};
             finds[g.kind]=(finds[g.kind]||0)+1;
           }
           if(this.survivor&&g.kind==="relic")this.takeRelic(g.relic);
+          else if(this.survivor&&g.kind==="doctrine")this.takeDoctrine(g.doctrine);
           else if(this.survivor&&g.kind==="codeCylinder")this.advanceMaraTrail(g);
           else if(this.survivor&&g.kind==="fieldUpgrade"){collector.takeFieldItem(g.id,this);if(g.maraKey)this.advanceMaraTrail(g);this.events.add("supply")}
           else if(this.survivor&&g.kind==="credits")this.collectCoin(g);

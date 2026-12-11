@@ -301,12 +301,65 @@ function renderSectorIntel(id,objectives,preview){
   records.hidden=completed.length===0;
   $("sector-records-title").textContent="Completed ("+completed.length+")";
 }
+function doctrineLimit(){return Doctrine.slots(profile.journal,profile.inverse===true)}
+function updateDoctrineButton(){
+  const owned=Doctrine.selectable(profile),button=$("doctrine-button");
+  button.hidden=!owned.length||Coop.guest;
+  if(button.hidden)return;
+  const chosen=Doctrine.chosen(profile,profile.inverse===true),limit=doctrineLimit();
+  const names=chosen.map(id=>Doctrine.byId.get(id)?.name).filter(Boolean);
+  $("doctrine-button-label").textContent=names.length?names.join(" · "):"Choose doctrine";
+  $("doctrine-button-count").textContent=chosen.length+" / "+limit;
+}
+function doctrineCards(){
+  const chosen=new Set(Doctrine.chosen(profile,profile.inverse===true)),limit=doctrineLimit();
+  $("doctrine-picker-hint").textContent="Carry up to "+limit+" into this mission"+(profile.inverse===true?" · Inverse adds an extra slot":"")+".";
+  $("doctrine-picker-list").replaceChildren(...Doctrine.selectable(profile).map(d=>{
+    const card=document.createElement("button");
+    card.type="button";card.className="doctrine-card";card.setAttribute("aria-pressed",String(chosen.has(d.id)));
+    const body=document.createElement("div");
+    const tag=document.createElement("span");tag.className="doctrine-tag";tag.textContent=d.subtitle;
+    const name=document.createElement("strong");name.textContent=d.name;
+    const text=document.createElement("span");text.textContent=d.text;
+    body.append(tag,name,text);card.append(DoctrineArt.icon(d.id,64),body);
+    card.onclick=()=>{
+      const set=new Set(Doctrine.chosen(profile,profile.inverse===true));
+      if(set.has(d.id))set.delete(d.id);
+      else if(set.size<limit)set.add(d.id);
+      else return;
+      profile.doctrines=[...set];Campaign.saveProfile(profile);
+      doctrineCards();updateDoctrineButton();
+    };
+    return card;
+  }));
+}
+let doctrineOpener=null;
+function openDoctrinePicker(){
+  if(!Doctrine.selectable(profile).length)return;
+  doctrineCards();$("doctrine-picker").hidden=false;doctrineOpener=document.activeElement;$("doctrine-picker-close").focus();
+}
+function closeDoctrinePicker(){
+  $("doctrine-picker").hidden=true;updateDoctrineButton();
+  const back=!$("doctrine-button").hidden?$("doctrine-button"):doctrineOpener;
+  if(back&&document.contains(back))back.focus();
+  doctrineOpener=null;
+}
+function updateModeSummary(){
+  const limit=Galaxy.data.stages[Galaxy.data.stageIDs[world]]?.mods.TimeLimit||1800;
+  const parts=[profile.fast?"Hurry · "+Math.round(limit/120)+" min":"Standard · "+Math.round(limit/60)+" min"];
+  if(profile.inverse)parts.push("Inverse · 3× credits, +20% luck, triple enemy HP");
+  if(profile.endless)parts.push("Endless · waves cycle after the finale");
+  $("mode-summary").textContent=parts.join(" · ");
+}
 function select(){
   showPlayTime();shop();
   if(Coop.guest||sectorPreview!==null&&Campaign.sectorUnlocked(sectorPreview,profile))sectorPreview=null;
   $("fast-mode").checked=profile.fast;
   $("recall-option").hidden=!(profile.journal.shopHonors?.includes("forceRecall")&&profile.journal.relics.includes(4));
   $("force-recall").checked=profile.recall;
+  $("inverse-mode").checked=profile.inverse===true;
+  $("endless-mode").checked=profile.endless===true;
+  updateDoctrineButton();updateModeSummary();
   const p=pilots[pilot],viewedSector=sectorPreview??world;
   $("target").textContent=worlds[viewedSector][0].toUpperCase();Art.banner($("space"),viewedSector);
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index];b.tabIndex=i===pilot?0:-1;b.classList.toggle("on",i===pilot);b.setAttribute("aria-pressed",i===pilot)});
@@ -337,11 +390,12 @@ function select(){
     if(viewed)viewedObjectives=objectives;
     const left=objectives?.pending.length||0,relics=playable?objectives.relics:0;
     const done=retired||playable&&left===0;
+    const inverseCleared=journal.inverseClears?.includes(id)===true;
     const status=done?"✓ Complete":!playable?"Locked":left+" left";
     button.classList.toggle("all-done",done);
-    button.querySelector(".sector-progress").textContent=status;
+    button.querySelector(".sector-progress").textContent=status+(inverseCleared?" ◈":"");
     button.querySelector(".sector-relic-flag").hidden=!relics;
-    button.setAttribute("aria-label",worlds[id][0]+", "+(done?"complete":status)+(relics?", "+relics+" missing "+(relics===1?"relic":"relics"):""));
+    button.setAttribute("aria-label",worlds[id][0]+", "+(done?"complete":status)+(inverseCleared?", inverse cleared":"")+(relics?", "+relics+" missing "+(relics===1?"relic":"relics"):""));
   }
   renderSectorIntel(viewedSector,viewedObjectives,sectorPreview!==null);
   const deployable=sectorPreview===null&&Campaign.sectorUnlocked(viewedSector,profile);
@@ -377,7 +431,13 @@ sectorGroups.forEach(([name,ids])=>{
   });
 });
  $("force-recall").onchange=()=>{profile.recall=$("force-recall").checked;Campaign.saveProfile(profile)};
+ $("inverse-mode").onchange=()=>{profile.inverse=$("inverse-mode").checked;Campaign.saveProfile(profile);updateDoctrineButton();updateModeSummary()};
+ $("endless-mode").onchange=()=>{profile.endless=$("endless-mode").checked;Campaign.saveProfile(profile);updateModeSummary()};
 $("fast-mode").onchange=()=>{profile.fast=$("fast-mode").checked;Campaign.saveProfile(profile);select()};
+$("doctrine-button").onclick=openDoctrinePicker;
+$("doctrine-picker-close").onclick=closeDoctrinePicker;
+$("doctrine-picker").onclick=e=>{if(e.target===$("doctrine-picker"))closeDoctrinePicker()};
+document.addEventListener("keydown",e=>{if(!$("doctrine-picker").hidden&&e.key==="Escape"){e.preventDefault();closeDoctrinePicker()}});
 select();
 menuView(!Coop.guest);
 if(sound&&profile.music)MenuMusic.start();
@@ -432,6 +492,9 @@ function start(restored=null){stopInquisitorOutro();renderQuality=1;renderQualit
     run.forceRecall=profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
     const account=Campaign.bank();run.equip(account.ranks,account.sealed);
+    run.inverse=profile.inverse===true;
+    run.endless=profile.endless===true;
+    run.setDoctrines(Doctrine.chosen(profile,run.inverse===true));
   }
   if(!testing){
     const receipt=Campaign.bank().merchant;
@@ -440,7 +503,7 @@ function start(restored=null){stopInquisitorOutro();renderQuality=1;renderQualit
     }
     run.draftUnlocks??=[...new Set([...(profile.journal.draftUnlocks||[]),...(restored?.cards||[])])];
     run.vaultUnlocked=run.vaultUnlocked||!!profile.journal.vaultUnlocked;
-    run.knownRelics=profile.journal.relics.slice();run.seedFieldUpgrades();
+    run.knownRelics=profile.journal.relics.slice();run.knownDoctrines=profile.journal.doctrines.slice();run.seedFieldUpgrades();
   }
   if(!testing)run.beginRescue(profile.recruits);finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();TerrainArt.prepare(run);previous=performance.now();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
@@ -1093,9 +1156,10 @@ const crystalSprites=[0,1,2].map(i=>{
   Art.poly(g,"#efffff",[0,-r,-1,1,-r*.66,-1]);return sprite;
 });
 let pauseMapFrame=0;
+const doctrineNames=Object.fromEntries(Doctrine.list.map(d=>[d.id,d.name]));
 const pauseMapObserver=typeof ResizeObserver==="function"?new ResizeObserver(schedulePauseOverview):null;
 function pauseMapPoints(){
-  return PauseMap.collect(run,{gear,pilots,wingmate:Coop.other(),rareSupplies:Galaxy.rareSupplies,landmark:Galaxy.landmarks[Galaxy.sectorTheme(run.world)]});
+  return PauseMap.collect(run,{gear,pilots,wingmate:Coop.other(),rareSupplies:Galaxy.rareSupplies,doctrines:doctrineNames,landmark:Galaxy.landmarks[Galaxy.sectorTheme(run.world)]});
 }
 const pausePickupIcons=new Map();
 const pausePickupImages=new WeakMap();
@@ -1208,7 +1272,7 @@ function draw(){
   frozenDraft=drafting?run:null;draftWidth=arena.width;draftHeight=arena.height;
   TerrainArt.prepare(run);
   const g=ctx,cw=viewWidth,ch=viewHeight,s=cameraScale(),W=cw/s,H=ch/s,ox=run.x-W/2,oy=run.y-H/2;
-  g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);
+  g.setTransform(renderRatio*s,0,0,renderRatio*s,-ox*s*renderRatio,-oy*s*renderRatio);g.imageSmoothingEnabled=false;ground(g,W,H,ox,oy,s);if(run.inverse){g.fillStyle="rgba(10,8,34,.38)";g.fillRect(ox,oy,W,H)}Splatter.draw(g,run,ox,oy,W,H,false,reducedMotion);
   for(const f of run.fx)if(f.k==="forceDominion"&&effectVisible(f,ox,oy,W,H))CombatArt.effect(g,f,pilots[pilot].color,reducedMotion);
   TerrainArt.draw(g,run,ox,oy,W,H);
   const drowner=world===9&&run.enemies.find(e=>e.drowner&&e.hp>0);
@@ -1272,7 +1336,7 @@ function draw(){
       const dist=(d.x-run.x)**2+(d.y-run.y)**2;
       if(dist<chestDistance){chestDistance=dist;nearestChest=d}
     }
-    if(d.kind==="relic"||(showItems&&d.kind==="fieldUpgrade"))itemGuides.push(d);
+    if(d.kind==="relic"||d.kind==="doctrine"||(showItems&&d.kind==="fieldUpgrade"))itemGuides.push(d);
     if(d.x<ox-20||d.x>ox+W+20||d.y<oy-24||d.y>oy+H+24)continue;
     if(d.v<0){
       g.fillStyle="#ffe09726";g.beginPath();g.ellipse(d.x,d.y+4,15,6,0,0,7);g.fill();
@@ -1291,6 +1355,11 @@ function draw(){
     }else if(d.kind==="relic"){
       Art.poly(g,"#e9cf83",[d.x,d.y-11,d.x+10,d.y,d.x,d.y+11,d.x-10,d.y]);
       g.fillStyle="#fcebc4";g.textAlign="center";g.font="bold 11px monospace";g.fillText(Galaxy.relicNames[d.relic],d.x,d.y-17);
+    }else if(d.kind==="doctrine"){
+      const info=Doctrine.byId.get(d.doctrine);
+      DoctrineArt.draw(g,d.x,d.y,13,d.doctrine,run.t);
+      g.fillStyle="#efe2ff";g.textAlign="center";g.font="bold 11px monospace";g.fillText(info?.name||"Doctrine",d.x,d.y-20);
+      g.fillStyle="#b79ae0";g.font="10px monospace";g.fillText(info?.subtitle||"",d.x,d.y+24);
     }else if(d.kind==="fieldUpgrade"){
       g.drawImage(pausePickupIcon({category:"upgrade",kind:d.id}),d.x-32,d.y-32,64,64);
       g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 11px monospace";
@@ -1540,7 +1609,7 @@ function draw(){
       else x=Math.max(cw/2-halfX,Math.min(cw/2+halfX,cw/2+dx*factor+offset));
     }
     occupied.push({x,y});
-    const glyph=powerGlyphs[item.id],color=glyph?.[0]||"#8fffae";
+    const glyph=powerGlyphs[item.id],color=item.kind==="doctrine"?"#c7a6ff":glyph?.[0]||"#8fffae";
     g.save();g.translate(x,y);g.save();g.rotate(Math.atan2(dy,dx));Art.poly(g,color,[13,0,6,-4,6,4]);g.restore();
     g.fillStyle="#13212a";g.fillRect(-7,-7,14,14);g.strokeStyle=color;
     if(glyph){
@@ -1548,6 +1617,15 @@ function draw(){
       g.translate(-7,-7);g.scale(.58,.58);g.lineWidth=2;g.stroke(guidePaths.get(item.id));
     }else Art.poly(g,color,[0,-6,5,0,0,6,-5,0]);
     g.restore();
+    if(item.kind==="doctrine"){
+      const name=Doctrine.byId.get(item.doctrine)?.name||"Doctrine";
+      const text=name+" · "+Math.round(Math.hypot(item.x-run.x,item.y-run.y));
+      g.save();g.font="bold 12px monospace";g.textAlign="center";g.fillStyle=color;g.lineWidth=3;g.strokeStyle="#192027";
+      const margin=Math.min(cw/2,g.measureText(text).width/2+4),tx=Math.max(margin,Math.min(cw-margin,x));
+      let ty=y+22;
+      if(lastMarkerLabel&&Math.abs(tx-lastMarkerLabel.x)<120&&Math.abs(ty-lastMarkerLabel.y)<17)ty=lastMarkerLabel.y-19;
+      g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
+    }
   }
   if(run.courier)marker(run.courier,"Courier","#ffcf69",8);
   if(run.reviveChest)marker(run.reviveChest,"Revive chest","#83ffc3",24);

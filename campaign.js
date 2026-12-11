@@ -1,4 +1,5 @@
 const Campaign=(()=>{
+  const Doc=typeof Doctrine!=="undefined"?Doctrine:null;
   const host=globalThis.location?.hostname||"";
   const localBuild=globalThis.location?.protocol==="file:"||["localhost","[::1]","nas","nas-tailscale","100.101.114.119"].includes(host)||host.endsWith(".localhost")||host.endsWith(".local")||/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
   const profileKey="outerrim.campaign.v2",missionKey="outerrim.mission.v2";
@@ -128,7 +129,7 @@ const Campaign=(()=>{
   const sectorHints=["Starting sector","Reach level 20 on Tatooine or Naboo","Reach level 40 on Hoth or Death Star","Reach level 60 on Endor","Reach level 80 on Geonosis","Reach level 20 on Tatooine or Naboo","Starting sector",...["one","two","three","four","all five"].map((count,i)=>"Defeat the 25-minute boss in "+count+" campaign stage group"+(i===0?"":"s")),"Defeat the eclipse sentinel on Kamino","Collect all eleven launch relics","Reach level 80 on Geonosis"];
   const relicNames=Galaxy.relicNames;
   function freshJournal(){
-    return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],totals:[0,0,0,0],missions:{}};
+    return {owned:[0],maps:[0,6],eligible:[0,3,4,6],hypers:[],relics:[],collection:[],doctrines:[],inverseClears:[],cycles:{},totals:[0,0,0,0],missions:{}};
   }
   function grant(list,id){if(list.includes(id))return false;list.push(id);return true}
   function unlockHint(id,p,preview=localBuild){
@@ -172,7 +173,7 @@ const Campaign=(()=>{
   }
   function evidence(run){
     const pod=[run.rescue,run.secondRescue].find(c=>c?.state==="rescued"&&c.pilot===[14,null,9,null,12][run.world]);
-    return {fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(run.world)&&run.reaperTime===true,singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,consumedGear:run.consumedGear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],maul:run.world===6&&run.mode==="won"};
+    return {fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(run.world)&&run.reaperTime===true,singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,consumedGear:run.consumedGear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],doctrines:run.foundDoctrines||[],inverse:run.inverse===true,cycle:run.cycle||1,maul:run.world===6&&run.mode==="won"};
   }
   function record(p,id,world,v){
     if(!id||!v||!p.journal)return false;
@@ -216,6 +217,15 @@ const Campaign=(()=>{
     const stage=campaignStages[world];
     if(stage<4&&v.level>=[20,40,60,80][stage]){add(j.maps,stage+1);if(stage===0)add(j.maps,5)}
     if(world===3&&v.level>=80)add(j.maps,14);
+    for(const id of v.doctrines||[])if(Doc?.byId.has(id))add(j.doctrines??=[],id);
+    if(v.inverse===true&&v.cleared===true){
+      const clears=j.inverseClears??=[];
+      if(!clears.includes(world)){
+        clears.push(world);changed=true;
+        const account=bank();account.credits+=1000;write(bankKey,account,"wingcredits");
+      }
+    }
+    if(Number.isInteger(v.cycle)&&v.cycle>1){j.cycles??={};if(v.cycle>(j.cycles[world]||1)){j.cycles[world]=v.cycle;changed=true}}
     if(v.hyper&&stage!==undefined)add(j.hypers,stage);
     for(let i=0;i<j.hypers.length;i++)add(j.maps,7+i);
     if(v.eclipse)add(j.maps,12);
@@ -250,6 +260,12 @@ const Campaign=(()=>{
     const recruit={0:14,2:9,4:12,5:19,6:13,11:18}[id];
     if(recruit!==undefined)add(Galaxy.pilots[recruit].name,j.owned.includes(recruit)||account.crew.includes(recruit)||j.eligible.includes(recruit),pilotHints[recruit]);
     for(const relic of ({1:[0],5:[0],2:[1,2],3:[3,4],8:[5],9:[8],12:[7],4:[9]}[id]||[]))add(relicNames[relic],j.relics.includes(relic),relic===8?"Defeat the ossuary guardian":relic===9?"Defeat the testament keeper with the Kyber Signet":"Recover the marked relic","relic");
+    const doctrines=(Doc?.list||[]).filter(d=>d.world===id);
+    if(doctrines.length){
+      const pending=doctrines.filter(d=>!j.doctrines.includes(d.id));
+      if(pending.length)entries.push({name:"Doctrines · "+pending.length+" to find",done:false,kind:"doctrine",hint:"Recovered far from spawn",steps:pending.map(d=>({text:d.name+" · "+d.subtitle,done:false}))});
+      else entries.push({name:"Doctrines · all recovered",done:true,kind:"doctrine"});
+    }
     const stage=campaignStages[id];
     if(stage<4)for(const next of stage===0?[1,5]:[stage+1])add(Galaxy.worlds[next][0],j.maps.includes(next),sectorHints[next]);
     if(id===3)add(Galaxy.worlds[14][0],j.maps.includes(14),sectorHints[14]);
@@ -277,6 +293,8 @@ const Campaign=(()=>{
     }
     if(p.wins.includes(id)&&!entries.some(e=>e.done&&e.name.includes("clear")))entries.push({name:"Earlier clear · mode not recorded",done:true});
     if(stage!==undefined&&j.hypers.includes(stage)&&!entries.some(e=>e.done&&e.name.includes("boss")))entries.push({name:"Shared 25-min boss record · planet/mode unknown",done:true});
+    if(j.inverseClears?.includes(id))entries.push({name:"Inverse victory",done:true});
+    if((j.cycles?.[id]||1)>1)entries.push({name:"Best cycle · "+j.cycles[id],done:true});
     return entries;
   }
   function sectorProgress(id,journal){return id===12&&journal.relics.includes(7)?"Completed · Kyber Signet recovered":journal.maps.includes(id)?"Unlocked":sectorHints[id]}
@@ -315,8 +333,11 @@ const Campaign=(()=>{
     let sector=wins.includes(4)&&!routes.includes(5)?5:ids([data.sector],0,5)[0]||0;
     while(routes.includes(sector+1))sector++;
     const log=data.journal||freshJournal();
+    if(log.doctrines===undefined)log.doctrines=[];
+    if(log.inverseClears===undefined)log.inverseClears=[];
+    if(log.cycles===undefined)log.cycles={};
     if(log.maps.includes(4))grant(log.maps,14);
-    const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,itemGuides:data.itemGuides!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true};
+    const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,itemGuides:data.itemGuides!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true,inverse:data.inverse===true,endless:data.endless===true,doctrines:(Array.isArray(data.doctrines)?data.doctrines:[]).filter(id=>Doc?.byId.has(id)&&log.doctrines.includes(id))};
     profileBases.set(result,{journal:JSON.parse(JSON.stringify(log)),ref:log,reset:resetStamp()});
     return result;
   }
@@ -324,6 +345,8 @@ const Campaign=(()=>{
     const merged={...previous,...local};
     for(const key of new Set([...Object.keys(previous),...Object.keys(local)]))if(Array.isArray(previous[key])||Array.isArray(local[key]))merged[key]=[...new Set([...(previous[key]||[]),...(local[key]||[])])];
     merged.vaultUnlocked=!!(local.vaultUnlocked||previous.vaultUnlocked);
+    merged.cycles={...(previous.cycles||{})};
+    for(const [world,cycle] of Object.entries(local.cycles||{}))merged.cycles[world]=Math.max(merged.cycles[world]||1,cycle);
     const missions={...previous.missions};
     for(const [id,counts] of Object.entries(local.missions||{})){
       const before=base?.missions?.[id]||[];
@@ -427,6 +450,7 @@ const Campaign=(()=>{
       if(!Galaxy.phases[s.phaseIndex]||!s.gear||!s.timer||!Array.isArray(s.banned)||!Array.isArray(s.crateDamage)||Object.keys(s.gear).some(k=>!Galaxy.gear[k]))return null;
       const {crateDamage,banned,shots,...state}=s;
       for(const [key,value] of Object.entries(state))if(!(key in Object.prototype)&&!["cells","crates","events","random","region","fx","training"].includes(key))r[key]=value;
+      if(r.setDoctrines&&Array.isArray(r.doctrineSelection))r.setDoctrines(r.doctrineSelection);
       if(r.survivor)for(const drop of r.drops)if(drop.kind==="purge")drop.kind=r.seismicPickup;
       r.credits=Math.round(r.credits*100)/100;
       if(!s.scorecard&&s.t>0)r.partialScore=true;

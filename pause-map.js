@@ -2,7 +2,7 @@
   if(typeof module==="object"&&module.exports)module.exports=factory();
   else root.PauseMap=factory();
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
-  const CATEGORY_ORDER=["player","operative","chest","upgrade","item","credits","supply","rescue","duel","landmark"];
+  const CATEGORY_ORDER=["player","operative","chest","upgrade","item","credits","supply","rescue","doctrine","duel","landmark"];
   const LEGEND={
     player:{label:"You",plural:"You",glyph:"▲",color:"#ffffff"},
     operative:{label:"Ally",plural:"Allies",glyph:"●",color:"#7fe7ff"},
@@ -12,6 +12,7 @@
     credits:{label:"Credit pickup",plural:"Credit pickups",glyph:"●",color:"#ffcf69"},
     supply:{label:"Supply",plural:"Supplies",glyph:"▣",color:"#f3b76b"},
     rescue:{label:"Rescue",plural:"Rescues",glyph:"R",color:"#8fffe1"},
+    doctrine:{label:"Doctrine",plural:"Doctrines",glyph:"✦",color:"#c7a6ff"},
     duel:{label:"Duel",plural:"Duels",glyph:"V",color:"#ff9382"},
     landmark:{label:"Landmark",plural:"Landmarks",glyph:"◇",color:"#9fc4ff"}
   };
@@ -38,6 +39,7 @@
       if(drop.v>0||drop.kind==="xp")continue;
       if(drop.v<0)pushPoint(points,"chest",drop.x,drop.y,(drop.rewards?drop.rewards+"-reward chest":"Chest"),"chest");
       else if(drop.kind==="fieldUpgrade")pushPoint(points,"upgrade",drop.x,drop.y,gear[drop.id]?.[0]||drop.id||"Field upgrade",drop.id);
+      else if(drop.kind==="doctrine")pushPoint(points,"doctrine",drop.x,drop.y,context.doctrines?.[drop.doctrine]||"Doctrine",drop.doctrine);
       else if(drop.kind==="credits")pushPoint(points,"credits",drop.x,drop.y,"Credit pickup","credits");
       else if(drop.kind)pushPoint(points,"item",drop.x,drop.y,itemName(drop.kind),drop.kind);
     }
@@ -181,6 +183,9 @@
     }
     if(category==="duel"){
       diamond(g,x,y,r+2,"#2a1110",color);glyph(g,"V",x,y,color,r+2);return;
+    }
+    if(category==="doctrine"){
+      diamond(g,x,y,r+2,"#1a1026",color);glyph(g,"✦",x,y,color,r+2);return;
     }
     diamond(g,x,y,r,"#0d1a24",color);glyph(g,"◇",x,y,color,r+2);
   }
