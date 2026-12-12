@@ -591,7 +591,7 @@ function syncCampaign(force=false){
   if(changed)Campaign.saveProfile(profile);
   if(run.mode==="lost"||run.mode==="won"){
     if(!Campaign.settle(run))return;
-    if(!run.leaderboardSubmitted){run.leaderboardSubmitted=true;window.Leaderboard?.submit(run)}
+    if(!run.leaderboardSubmitted)window.Leaderboard?.submit(run)
     finished=true;Campaign.clear(run.missionId);savedMission=Campaign.restore();window.dispatchEvent(new Event("missionchange"));
     if(world===10&&run.eclipseCleared&&run.mode==="won"){Coop.selectNext("planet",12);Coop.redeploy()}
   }

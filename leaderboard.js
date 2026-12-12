@@ -66,12 +66,13 @@
     if(binding()===null)return false;
     const world=Number(run.world);
     if(!Number.isInteger(world)||world<0||world>=MAX_WORLD)return false;
+    const entry=entryOf(run);
     run.leaderboardSubmitted=true;
     try{
       const {auth,dbSdk,ref}=await connection();
       const user=auth.currentUser;
       if(!user||user.isAnonymous)return false;
-      const entry=entryOf(run),path=ref("leaderboards/"+world+"/"+entry.mode+"/"+user.uid);
+      const path=ref("leaderboards/"+world+"/"+entry.mode+"/"+user.uid);
       await dbSdk.runTransaction(path,current=>{
         if(current&&Number(current.score)>=entry.score)return;
         return entry;
