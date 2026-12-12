@@ -62,6 +62,13 @@ test('4K screens keep full render scale',()=>{
   assert.equal(t.resizes(),0);
 });
 
+test('4K viewports keep full render scale without screen detection',()=>{
+  const t=tuner({ultraHDScreen:()=>false,viewWidth:3840,viewHeight:2160,window:{devicePixelRatio:1},ultraHDRender:()=>true});
+  for(let i=0;i<30;i++)t.context.tuneRenderQuality(40,10000+i*500);
+  assert.equal(t.context.renderQuality,1);
+  assert.equal(t.resizes(),0);
+});
+
 test('sustained long frames lower the render scale and respect the dwell',()=>{
   const t=tuner();
   t.context.tuneRenderQuality(40,10000);

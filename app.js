@@ -1925,7 +1925,8 @@ function updateMissionAudio(){
 }
 function renderQualityTarget(avg){return Math.max(.6,Math.min(1,Math.sqrt(16.7/avg)))}
 function tuneRenderQuality(ms,now){
-  if(ultraHDScreen()||!(ms>0&&ms<120))return;
+  const nativeView=typeof window!=="undefined"&&typeof viewWidth==="number"&&typeof viewHeight==="number"&&ultraHDRender(viewWidth,viewHeight,window.devicePixelRatio||1);
+  if(nativeView||ultraHDScreen()||!(ms>0&&ms<120))return;
   renderQualityAvg=renderQualityAvg?renderQualityAvg+(ms-renderQualityAvg)*.06:ms;
   if(now-renderQualityAt<5000||renderQualityAvg<=19)return;
   const target=Math.floor(renderQualityTarget(renderQualityAvg)*20)/20;
