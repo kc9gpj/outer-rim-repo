@@ -143,6 +143,7 @@ function navStep(scope,dx,dy){
     const r=el.getBoundingClientRect(),ex=r.left+r.width/2,ey=r.top+r.height/2;
     const forward=dx?(ex-cx)*dx:(ey-cy)*dy;
     if(forward<=1)continue;
+    if(dx&&Math.abs(ey-cy)>Math.max(9,Math.min(box.height,r.height)*.6))continue;
     const across=dx?Math.abs(ey-cy):Math.abs(ex-cx);
     const score=forward+across*2.5;
     if(!best||score<best.score)best={el,score};
@@ -167,6 +168,8 @@ function navMove(scope,dx,dy){
     active.scrollTop+=dy*Math.max(40,Math.floor(active.clientHeight*.7));
     if(active.scrollTop!==top)return active;
   }
+  const region=active?.closest?.("[data-nav-region]");
+  if(region&&scope.contains(region))return navStep(region,dx,dy)||(navFlat(region,dx?"x":"y")?navLinear(region,dx||dy):null);
   return navStep(scope,dx,dy)||(navFlat(scope,dx?"x":"y")?navLinear(scope,dx||dy):null);
 }
 function screenKey(e,k,scope,back){
@@ -285,7 +288,7 @@ for(const id of rosterOrder){
   $("trait").append(panel);
 }
 function showOperativeIntel(id){
-  Art.portrait($("operative-portrait"),id);
+  Art.portrait($("operative-portrait"),id,true);
   for(const panel of $("trait").children)panel.setAttribute("aria-hidden",String(panel.dataset.id!==String(id)));
   $("intel-preview").textContent=id!==pilot?"Preview only · "+pilots[pilot].name+" is selected":"";
 }
@@ -410,7 +413,7 @@ function select(){
   const p=pilots[pilot],viewedSector=sectorPreview??world;
   $("target").textContent=worlds[viewedSector][0].toUpperCase();Art.banner($("space"),viewedSector);
   [...$("pilots").children].forEach((b,index)=>{const i=rosterOrder[index];b.tabIndex=i===pilot?0:-1;b.classList.toggle("on",i===pilot);b.setAttribute("aria-pressed",i===pilot)});
-  Art.portrait($("title-portrait"),pilot);$("title-pilot").textContent=p.name;
+  Art.portrait($("title-portrait"),pilot,true);$("title-pilot").textContent=p.name;
   $("new-mission").className=savedMission?"secondary":"primary";
   for(const panel of $("trait").children){
     const hint=Campaign.unlockHint(Number(panel.dataset.id),profile)||"";
@@ -710,7 +713,7 @@ function characterStats(kind="pause"){
   return '<section class="'+kind+'-stats" aria-labelledby="'+kind+'-stats-title"><h3 id="'+kind+'-stats-title">'+title+'</h3><dl>'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join("")+'</dl></section>';
 }
 function pauseLoadout(){
-  return '<section class="pause-loadout" aria-label="Equipped weapons and passives">'+loadout(true)+'</section>';
+  return '<section class="pause-loadout" data-nav-region aria-label="Equipped weapons and passives">'+loadout(true)+'</section>';
 }
 function recipe(k){
   if(run.survivor){
@@ -903,7 +906,7 @@ function dialog(){
     title=merchant?"Merchant":"Mission paused";tag=merchant?worlds[world][0]+" · TRADE":worlds[world][0]+" · "+pilots[run.pilot].name+" · Lv "+run.level+" · "+missionTime(run.stageTime);
     body=merchant?vendor.credits.toLocaleString()+" CR available · Resuming ends this visit.":"";
     const controls=run.survivor?"Move with WASD, arrow keys, either stick, or drag on mobile. Collect crystals from fallen enemies. Break supply containers for health and credits.":"Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
-    let extras="",purchaseButtons="",details="",pausedBody="";
+    let extras="",purchaseButtons="",coop="",details="",pausedBody="";
     if(hasItemAtlas())purchaseButtons+='<button class="secondary" data-act="guides" aria-pressed="'+profile.itemGuides+'">'+(profile.itemGuides?"Hide":"Show")+' item guides</button>';
     if(!testing&&!Coop.guest){
       if(merchant){
@@ -911,7 +914,7 @@ function dialog(){
       }
       if(world===10&&merchant&&!vendor.transponder)purchaseButtons+='<button class="secondary" data-act="transponder" '+(vendor.credits<10000?"disabled":"")+'>Buy merchant transponder · 10,000 CR</button>';
       if(purchaseButtons)extras='<div class="pause-extras actions">'+purchaseButtons+'</div>';
-      extras+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
+      coop='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
       const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
       pausedBody=run.survivor?waveHint():(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
@@ -922,13 +925,13 @@ function dialog(){
       }).join("")+'</section>';
     }
     details+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section>';
-    const map='<section class="pause-map" aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul><div class="pause-pickup-key" id="pause-pickup-key" role="group" aria-label="Pickup key" hidden></div></section>';
-    buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details" tabindex="0" data-scroll>'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section>'+
-      '<div class="pause-controls"><div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button>'+fullscreenButton()+'<div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div></div>'+
-      '<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details>'+extras+'<div class="pause-exit">'+(testing?'':'<button class="secondary" data-act="restart-pause">Restart mission</button>')+'<button class="secondary" data-act="home">Return to briefing</button></div></div></div>';
+    const map='<section class="pause-map" data-nav-region aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul><div class="pause-pickup-key" id="pause-pickup-key" role="group" aria-label="Pickup key" hidden></div></section>';
+    const primary='<div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button>'+fullscreenButton()+'<div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div><details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details></div>';
+    const secondary='<div class="pause-secondary" role="group" aria-label="Mission actions">'+coop+(testing?'':'<button class="secondary" data-act="restart-pause">Restart mission</button>')+'<button class="secondary" data-act="home">Return to briefing</button></div>';
+    buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details" tabindex="0" data-scroll>'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section><div class="pause-controls" data-nav-region>'+primary+extras+secondary+'</div></div>';
     if(Coop.guest){
       body="The host paused the mission.";
-      buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<div class="pause-controls"><div class="pause-primary">'+fullscreenButton()+'</div><div class="pause-exit"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
+      buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<div class="pause-controls"><div class="pause-primary">'+fullscreenButton()+'</div><div class="pause-secondary"><button class="secondary" data-act="home">Leave mission</button></div></div></div>';
     }
     buttons+='<div class="pause-icon-tooltip" id="pause-icon-tooltip" aria-hidden="true" hidden></div>';
   }else{

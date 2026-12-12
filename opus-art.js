@@ -519,11 +519,11 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=obi-blue-saber1";
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=han-outline1";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105,1.051];
 const operativeMotion=typeof Image==="function"?new Image():null;
 const operativeWalk=typeof Image==="function"?new Image():null;
-if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=obi-blue-saber1";
+if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=han-outline1";
 const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6,12:7,15:8};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=saber-hands1";
@@ -608,22 +608,23 @@ const portraitTiles=[0,1,6,8,3,5,7,9,11,2,13,10,12,4];
 const portraitAtlases=[];
 const pendingPortrait=new WeakMap();
 let revanPortrait;
-function portrait(canvas,id){
+function portrait(canvas,id,large){
+  const target=large?468:156;
   if(id===20){
     pendingPortrait.set(canvas,id);
     if(!revanPortrait){revanPortrait=new Image();revanPortrait.src="media/revan-portrait.webp"}
     const paint=()=>{
       if(pendingPortrait.get(canvas)!==id||!revanPortrait.naturalWidth)return;
-      canvas.width=canvas.height=144;const g=canvas.getContext("2d");g.fillStyle="#182331";g.fillRect(0,0,144,144);
-      g.drawImage(revanPortrait,400,20,390,390,0,0,144,144);
+      canvas.width=canvas.height=target;const g=canvas.getContext("2d");g.fillStyle="#182331";g.fillRect(0,0,target,target);
+      g.drawImage(revanPortrait,400,20,390,390,0,0,target,target);
     };
     if(revanPortrait.complete)paint();else revanPortrait.addEventListener("load",paint,{once:true});
     return;
   }
   if(id===18){
-    canvas.width=canvas.height=144;const g=canvas.getContext("2d");
-    g.fillStyle="#233347";g.fillRect(0,0,144,144);
-    bobaFett(g,72,178,6,{},true,true);
+    canvas.width=canvas.height=target;const g=canvas.getContext("2d");
+    g.fillStyle="#233347";g.fillRect(0,0,target,target);
+    g.scale(target/144,target/144);bobaFett(g,72,178,6,{},true,true);
   }else spritePortrait(canvas,id);
   pendingPortrait.set(canvas,id);
   const expansion=id>=portraitTiles.length;
@@ -631,14 +632,14 @@ function portrait(canvas,id){
   const index=Number(expansion);
   if(!portraitAtlases[index]){
     const image=portraitAtlases[index]=new Image();
-    image.src=expansion?"media/operative-portraits-expansion.webp":"media/operative-portraits.webp";
+    image.src=expansion?"media/operative-portraits-expansion.webp?v=portraits3x1":"media/operative-portraits.webp?v=portraits3x1";
   }
   const image=portraitAtlases[index];
   const paint=()=>{
     if(pendingPortrait.get(canvas)!==id||!image.naturalWidth)return;
     const size=image.naturalWidth/columns;
-    canvas.width=canvas.height=size;
-    canvas.getContext("2d").drawImage(image,(tile%columns)*size,Math.floor(tile/columns)*size,size,size,0,0,size,size);
+    canvas.width=canvas.height=target;
+    canvas.getContext("2d").drawImage(image,(tile%columns)*size,Math.floor(tile/columns)*size,size,size,0,0,target,target);
   };
   if(image.complete)paint();else image.addEventListener("load",paint,{once:true});
 }
