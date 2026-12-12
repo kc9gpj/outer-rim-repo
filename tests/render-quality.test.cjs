@@ -1,8 +1,8 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
-function tuner(){
+function tuner(extra={}){
   const src=fs.readFileSync(require.resolve("../app.js"),"utf8");
   let resizes=0;
-  const context=vm.createContext({renderQuality:1,renderQualityAvg:0,renderQualityAt:0,resize:()=>resizes++});
+  const context=vm.createContext({renderQuality:1,renderQualityAvg:0,renderQualityAt:0,resize:()=>resizes++,ultraHDScreen:()=>false,...extra});
   vm.runInContext(src.slice(src.indexOf("function renderQualityTarget("),src.indexOf("const soloRenderFrames=")),context);
   return {context,resizes:()=>resizes};
 }
@@ -16,16 +16,19 @@ const pixels=(context,w,h,dpr,coarse,quality)=>w*h*context.viewportRenderRatio(w
 
 test('every display renders into the same fixed internal pixel budget',()=>{
   const context=ratio(),budget=context.renderPixelBudget.desktop;
-  for(const [w,h,dpr] of [[1280,720,1],[1440,900,1],[1920,1080,1],[2560,1440,2],[3840,2160,1],[3840,2160,2]]){
+  for(const [w,h,dpr] of [[1280,720,1],[1440,900,1],[1920,1080,1],[2560,1440,1],[3440,1440,1]]){
     const total=pixels(context,w,h,dpr,false,1);
     assert.ok(total<=budget*1.002,`${w}x${h}@${dpr} rendered ${Math.round(total)} pixels`);
     assert.ok(total>budget*.75,`${w}x${h}@${dpr} under-used the budget at ${Math.round(total)} pixels`);
   }
 });
 
-test('4K and 1080p draw the same internal resolution, and quality scales below it',()=>{
+test('4K and 5K screens render at full device resolution',()=>{
   const context=ratio();
-  assert.ok(Math.abs(pixels(context,3840,2160,1,false,1)-pixels(context,1920,1080,1,false,1))<2000);
+  for(const [w,h,dpr] of [[3840,2160,1],[1920,1080,2],[2560,1440,2]]){
+    assert.equal(context.viewportRenderRatio(w,h,dpr,false,1),Math.min(2,dpr),`${w}x${h}@${dpr}`);
+  }
+  assert.ok(pixels(context,1920,1080,1,false,1)<=context.renderPixelBudget.desktop*1.002);
   const scaled=context.viewportRenderRatio(1920,1080,1,false,.6);
   assert.ok(Math.abs(scaled-context.internalRenderRatio(1920,1080,1,false)*.6)<1e-9);
 });
@@ -48,6 +51,13 @@ test('render scale targets the frame budget and never exceeds full resolution',(
 test('frames inside the budget keep full render resolution',()=>{
   const t=tuner();
   for(let i=0;i<20;i++)t.context.tuneRenderQuality(16.7,10000+i*500);
+  assert.equal(t.context.renderQuality,1);
+  assert.equal(t.resizes(),0);
+});
+
+test('4K screens keep full render scale',()=>{
+  const t=tuner({ultraHDScreen:()=>true});
+  for(let i=0;i<30;i++)t.context.tuneRenderQuality(40,10000+i*500);
   assert.equal(t.context.renderQuality,1);
   assert.equal(t.resizes(),0);
 });

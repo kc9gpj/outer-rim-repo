@@ -1139,11 +1139,20 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)stopInquisi
 window.addEventListener("pagehide",stopInquisitorOutro);
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
 const renderPixelBudget={desktop:920000,coarse:450000};
+function ultraHDScreen(){
+  if(typeof window==="undefined")return false;
+  const dpr=window.devicePixelRatio||1,screen=window.screen;
+  return !!screen&&(screen.width||0)*dpr>=3800&&(screen.height||0)*dpr>=2000;
+}
+function ultraHDRender(width,height,dpr){
+  return ultraHDScreen()||(width*dpr>=3800&&height*dpr>=2000);
+}
 function internalRenderRatio(width,height,dpr,coarse){
   const fit=Math.sqrt((coarse?renderPixelBudget.coarse:renderPixelBudget.desktop)/Math.max(1,width*height));
   return Math.max(.25,Math.min(2,dpr,fit));
 }
 function viewportRenderRatio(width,height,dpr,coarse,quality){
+  if(ultraHDRender(width,height,dpr))return Math.min(2,dpr);
   return Math.max(.15,internalRenderRatio(width,height,dpr,coarse)*quality);
 }
 function resize(){
@@ -1916,7 +1925,7 @@ function updateMissionAudio(){
 }
 function renderQualityTarget(avg){return Math.max(.6,Math.min(1,Math.sqrt(16.7/avg)))}
 function tuneRenderQuality(ms,now){
-  if(!(ms>0&&ms<120))return;
+  if(ultraHDScreen()||!(ms>0&&ms<120))return;
   renderQualityAvg=renderQualityAvg?renderQualityAvg+(ms-renderQualityAvg)*.06:ms;
   if(now-renderQualityAt<5000||renderQualityAvg<=19)return;
   const target=Math.floor(renderQualityTarget(renderQualityAvg)*20)/20;
