@@ -5,7 +5,7 @@
   const MODES=["normal","hurry","inverse","endless"];
   const MODE_LABEL={normal:"Normal",hurry:"Hurry",inverse:"Inverse",endless:"Endless"};
   const MAX_WORLD=15;
-  let cloud=null,panel=null,mapSelect=null,modeButtons=[],list=null,own=null,signed=false,watching=false,boardWorld=0,boardMode="normal",request=0;
+  let cloud=null,panel=null,mapSelect=null,modeButtons=[],list=null,own=null,signed=false,watching=false,boardWorld=0,boardMode="normal",request=0,topUnsub=null,ownUnsub=null,topRows=[],ownRow=null,currentUid="";
 
   function modeOf(run){
     if(run.endless)return "endless";
@@ -112,21 +112,36 @@
       own.textContent=ownRow?("Your best: "+Number(ownRow.score||0).toLocaleString()+" · "+heroName(ownRow.pilot)+" · "+clock(ownRow.time)):"Your best: none yet";
     }
   }
+  function titleVisible(){
+    const menu=document.getElementById("menu");
+    return !!menu&&menu.classList.contains("at-title");
+  }
+  function stop(){
+    request++;
+    if(topUnsub){try{topUnsub()}catch{}topUnsub=null}
+    if(ownUnsub){try{ownUnsub()}catch{}ownUnsub=null}
+  }
   async function load(){
-    if(!signed||!panel||panel.hidden)return;
-    const token=++request;
+    if(!signed||!panel||panel.hidden||!titleVisible())return;
+    stop();
+    const token=request;
     try{
       const {auth,dbSdk,ref}=await connection();
+      if(token!==request)return;
       const user=auth.currentUser;
       if(!user||user.isAnonymous){signed=false;panel.hidden=true;return}
+      currentUid=user.uid;
       const base="leaderboards/"+boardWorld+"/"+boardMode;
-      const [topSnap,mineSnap]=await Promise.all([
-        dbSdk.get(dbSdk.query(ref(base),dbSdk.orderByChild("score"),dbSdk.limitToLast(5))),
-        dbSdk.get(ref(base+"/"+user.uid))
-      ]);
-      if(token!==request)return;
-      const rows=Object.entries(topSnap.val()||{}).map(([uid,value])=>({uid,...value})).sort((a,b)=>Number(b.score)-Number(a.score));
-      render(rows,mineSnap.val()||null,user.uid);
+      topUnsub=dbSdk.onValue(dbSdk.query(ref(base),dbSdk.orderByChild("score"),dbSdk.limitToLast(5)),snap=>{
+        if(token!==request)return;
+        topRows=Object.entries(snap.val()||{}).map(([uid,value])=>({uid,...value})).sort((a,b)=>Number(b.score)-Number(a.score));
+        render(topRows,ownRow,currentUid);
+      },()=>{if(token===request)clearList("Leaderboard unavailable. Try again later.")});
+      ownUnsub=dbSdk.onValue(ref(base+"/"+user.uid),snap=>{
+        if(token!==request)return;
+        ownRow=snap.val()||null;
+        render(topRows,ownRow,currentUid);
+      },()=>{});
     }catch{
       if(token===request)clearList("Leaderboard unavailable. Try again later.");
     }
@@ -139,11 +154,11 @@
       const update=()=>{
         signed=!!auth.currentUser&&!auth.currentUser.isAnonymous;
         panel.hidden=!signed;
-        if(signed)load();
-        else{request++;clearList("Sign in with Google to join the sector leaders.");if(own)own.textContent=""}
+        if(signed&&titleVisible())load();
+        else stop();
+        if(!signed){clearList("Sign in with Google to join the sector leaders.");if(own)own.textContent=""}
       };
       auth.onAuthStateChanged(update);
-      update();
     }).catch(()=>{watching=false;panel.hidden=true});
   }
   function init(){
@@ -176,9 +191,11 @@
       };
     }
     panel.hidden=true;
-    window.addEventListener("leaderboardchange",()=>{if(signed)load()});
     window.addEventListener("cloudconnected",watch);
-    window.addEventListener("clouddisconnected",()=>{signed=false;panel.hidden=true;request++;clearList("Sign in with Google to join the sector leaders.");if(own)own.textContent=""});
+    window.addEventListener("clouddisconnected",()=>{stop();signed=false;panel.hidden=true;clearList("Sign in with Google to join the sector leaders.");if(own)own.textContent=""});
+    window.addEventListener("menuview",()=>{if(signed&&titleVisible())load();else stop()});
+    window.addEventListener("pagehide",stop);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(signed&&titleVisible())load()});
     if(binding()!==null)watch();
   }
   if(typeof document!=="undefined"){

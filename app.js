@@ -70,7 +70,7 @@ window.addEventListener("storage",event=>{
   if(!run)select();
 });
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadX=0,previousPadY=0,padMoveAt=0;
-let renderQuality=1,renderQualityAvg=0,renderQualityAt=0;
+let renderQuality=1,renderQualityMax=1,renderQualityInitialized=false,renderQualityAvg=0,renderQualityAt=0,resolutionMode="auto";
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
 function menuCue(cue="navigation"){if(sound&&audio)CombatAudio.play(audio,cue,run)}
 function pilotCue(id){
@@ -231,6 +231,7 @@ function menuView(title){
   if(title)refreshPlayersOnline();
   const button=title?($("continue").hidden?$("new-mission"):$("continue")):$("pilots").children[rosterOrder.indexOf(pilot)];
   button.focus({preventScroll:true});
+  window.dispatchEvent(new Event("menuview"));
 }
 $("new-mission").onclick=()=>menuView(false);
 $("menu-back").onclick=()=>menuView(true);
@@ -550,7 +551,7 @@ async function toggleFullscreen(){
 function start(restored=null){stopInquisitorOutro();
   const restart=!restored&&run?.restartSolo?run:null;
   const settings=restart||profile;
-  renderQuality=1;renderQualityAvg=0;renderQualityAt=performance.now();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&settings.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
+  renderQuality=1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&settings.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
   if(!restored&&!testing){
     run.forceRecall=restart?restart.forceRecall:profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -1140,6 +1141,18 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)stopInquisi
 window.addEventListener("pagehide",stopInquisitorOutro);
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
 const renderPixelBudget={desktop:920000,coarse:450000};
+const RESOLUTION_KEY="outerrim.videoResolution";
+const RESOLUTION_MODES=["auto","high","low"];
+function storedResolutionMode(){try{const value=localStorage.getItem(RESOLUTION_KEY);return RESOLUTION_MODES.includes(value)?value:"auto"}catch{return "auto"}}
+function setResolutionMode(mode){
+  if(!RESOLUTION_MODES.includes(mode))mode="auto";
+  resolutionMode=mode;
+  try{localStorage.setItem(RESOLUTION_KEY,mode)}catch{}
+  renderQuality=1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();
+  resize();
+  const select=$("resolution-select");if(select)select.value=resolutionMode;
+}
+function nativeRenderRatio(dpr){return Math.min(2,dpr)}
 function ultraHDScreen(){
   if(typeof window==="undefined")return false;
   const dpr=window.devicePixelRatio||1,screen=window.screen;
@@ -1152,8 +1165,14 @@ function internalRenderRatio(width,height,dpr,coarse){
   const fit=Math.sqrt((coarse?renderPixelBudget.coarse:renderPixelBudget.desktop)/Math.max(1,width*height));
   return Math.max(.25,Math.min(2,dpr,fit));
 }
+function renderQualityCeiling(width,height,dpr,coarse){
+  if(resolutionMode!=="auto"||ultraHDRender(width,height,dpr))return 1;
+  return Math.max(1,nativeRenderRatio(dpr)/internalRenderRatio(width,height,dpr,coarse));
+}
 function viewportRenderRatio(width,height,dpr,coarse,quality){
-  if(ultraHDRender(width,height,dpr))return Math.min(2,dpr);
+  if(resolutionMode==="high")return nativeRenderRatio(dpr);
+  if(resolutionMode==="low")return Math.max(.15,internalRenderRatio(width,height,dpr,coarse)*quality);
+  if(ultraHDRender(width,height,dpr))return nativeRenderRatio(dpr);
   return Math.max(.15,internalRenderRatio(width,height,dpr,coarse)*quality);
 }
 function resize(){
@@ -1165,7 +1184,11 @@ function resize(){
   viewWidth=arena.clientWidth||(rotated?height:width);
   viewHeight=arena.clientHeight||(rotated?width:height);
   if(viewWidth!==oldWidth||viewHeight!==oldHeight)stick=null;
-  renderRatio=viewportRenderRatio(viewWidth,viewHeight,window.devicePixelRatio||1,touchScreen.matches,renderQuality);
+  const dpr=window.devicePixelRatio||1;
+  renderQualityMax=renderQualityCeiling(viewWidth,viewHeight,dpr,touchScreen.matches);
+  if(!renderQualityInitialized){renderQualityInitialized=true;if(resolutionMode==="auto")renderQuality=renderQualityMax}
+  else if(renderQuality>renderQualityMax)renderQuality=renderQualityMax;
+  renderRatio=viewportRenderRatio(viewWidth,viewHeight,dpr,touchScreen.matches,renderQuality);
   const pixelsWide=Math.round(viewWidth*renderRatio),pixelsHigh=Math.round(viewHeight*renderRatio);
   if(arena.width!==pixelsWide||arena.height!==pixelsHigh){
     arena.width=pixelsWide;arena.height=pixelsHigh;
@@ -1186,6 +1209,9 @@ document.addEventListener("fullscreenchange",restorePhone);
 document.addEventListener("webkitfullscreenchange",restorePhone);
 window.screen?.orientation?.addEventListener("change",resize);
 document.addEventListener("pointerdown",()=>{document.body.classList.remove("pad-nav");resumeMissionAudio()});
+resolutionMode=storedResolutionMode();
+const resolutionSelect=$("resolution-select");
+if(resolutionSelect){resolutionSelect.value=resolutionMode;resolutionSelect.onchange=()=>setResolutionMode(resolutionSelect.value)}
 resize();
 function ground(g,W,H,ox,oy,s){
   if(world===14){TerrainArt.starForgeFloor(g,run,ox,oy,W,H);return}
@@ -1924,14 +1950,19 @@ function updateMissionAudio(){
   CombatAudio.syncSabers(audio,[run,run.wingmate,Coop.guest?run.partner:null,run.ally,run.secondAlly],playing&&!seismicQuiet);
   SectorMusic.update(audio,playing&&profile.music&&!testing&&!seismicQuiet?run.world:null,run.boss);
 }
-function renderQualityTarget(avg){return Math.max(.6,Math.min(1,Math.sqrt(16.7/avg)))}
 function tuneRenderQuality(ms,now){
+  if(resolutionMode==="high")return;
   const nativeView=typeof window!=="undefined"&&typeof viewWidth==="number"&&typeof viewHeight==="number"&&ultraHDRender(viewWidth,viewHeight,window.devicePixelRatio||1);
-  if(nativeView||ultraHDScreen()||!(ms>0&&ms<120))return;
+  if(resolutionMode==="auto"&&(nativeView||ultraHDScreen()))return;
+  if(!(ms>0&&ms<120))return;
   renderQualityAvg=renderQualityAvg?renderQualityAvg+(ms-renderQualityAvg)*.06:ms;
-  if(now-renderQualityAt<5000||renderQualityAvg<=19)return;
-  const target=Math.floor(renderQualityTarget(renderQualityAvg)*20)/20;
-  if(target>=renderQuality-.04)return;
+  const down=renderQualityAvg>20,up=resolutionMode==="auto"&&renderQualityAvg<14;
+  if(!down&&!up)return;
+  if(now-renderQualityAt<(down?2500:5000))return;
+  const low=resolutionMode==="low"?.6:1,max=resolutionMode==="auto"?renderQualityMax:1;
+  let target=down?Math.max(low,renderQuality-.15):Math.min(max,renderQuality+.05);
+  target=Math.floor(target*20)/20;
+  if(Math.abs(target-renderQuality)<.04)return;
   renderQuality=target;renderQualityAt=now;resize();
 }
 const soloRenderFrames=new WeakMap();

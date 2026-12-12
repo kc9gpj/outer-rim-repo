@@ -1448,3 +1448,7 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
   #menu.at-title #title-screen:has(#leaderboard:not([hidden])) #space { display:none; }
   #leaderboard { max-width:min(100%,340px); }
 }
+
+.title-resolution { display:flex;align-items:center;gap:8px;max-width:360px;margin-top:10px;color:#9fb1bd;font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase; }
+.title-resolution label { flex:none; }
+.title-resolution select { flex:1;min-height:30px;padding:3px 6px;border:1px solid #465b66;border-radius:2px;background:#0e1921;color:#d7e4ec;font:11px ui-monospace,monospace; }
