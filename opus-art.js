@@ -519,11 +519,11 @@ const operativeFrames=[
   [1.86, 1.46, 16.5]
 ];
 const operativeAtlas=typeof Image==="function"?new Image():null;
-if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=obi-blue-saber1";
+if(operativeAtlas)operativeAtlas.src="media/field-sprites/operatives.webp?v=han-outline2";
 const operativeScale=[1.084,1.127,1.1,1.2,1.054,1.136,1.103,1.141,1.051,1.098,1.076,1.078,1.189,1.132,1.2,1.189,1.236,1.178,1.176,1.105,1.051];
 const operativeMotion=typeof Image==="function"?new Image():null;
 const operativeWalk=typeof Image==="function"?new Image():null;
-if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=obi-blue-saber1";
+if(operativeWalk)operativeWalk.src="media/field-sprites/operative-walk.webp?v=han-outline2";
 const walkRows={0:0,6:1,7:2,8:3,14:4,16:5,20:6,12:7,15:8};
 const enemyMotion=typeof Image==="function"?new Image():null;
 if(operativeMotion)operativeMotion.src="media/field-sprites/operative-motion.webp?v=saber-hands1";
