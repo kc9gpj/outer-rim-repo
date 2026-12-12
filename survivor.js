@@ -574,6 +574,7 @@ function createSurvivorRules(Galaxy,data){
         this.notice=Galaxy.gear[next][0]+" evolved";return next;
       }
       if(id){for(const p of recipe(id))if(weaponIDs[p])this.consumeWeapon(p);this.gear[id]=9;
+        if(this.doctrine("empty"))this.refreshStats();
         if(Object.keys(weaponIDs).filter(key=>this.gear[key]&&evolvedWeapon(key,this.gear[key])).length>=6)this.vaultUnlocked=true;
         this.notice=Galaxy.gear[id][3]+" evolved";return id}
       const owned=Object.keys(this.gear).filter(k=>this.canUpgrade(k)&&(elite!=="EXISTING_WEAPON"||weaponIDs[k]));

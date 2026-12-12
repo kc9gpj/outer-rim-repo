@@ -98,3 +98,26 @@ test('a cloud restore resets the live app timer before more active time accrues'
   assert.equal(elements.get('play-time').textContent,'1m 02s');
   assert.equal(vm.runInContext('Campaign.progress().playTime',context),62000);
 });
+
+test('ending a mission preserves a different tab’s checkpoint',()=>{
+  const [a,b]=tabs(),run=new Galaxy.Survivor(0,0);
+  run.missionId='second';run.mode='paused';
+  assert.ok(b.checkpoint(run));
+  assert.ok(a.clear('first'));
+  assert.equal(b.restore()?.missionId,'second');
+  assert.ok(b.clear('second'));
+  assert.equal(a.restore(),null);
+});
+
+test('an idle menu tracks checkpoint creation and removal in another tab',()=>{
+  const [a,b]=tabs(),app=fs.readFileSync(require.resolve('../app.js'),'utf8');
+  let change,visible;
+  const context=vm.createContext({Campaign:b,run:null,window:{addEventListener:(name,fn)=>{if(name==='storage')change=fn}}});
+  context.select=()=>{visible=vm.runInContext('savedMission?.missionId',context)};
+  vm.runInContext(app.slice(app.indexOf('let savedMission='),app.indexOf('let pilot=profile.pilot')),context);
+  const run=new Galaxy.Survivor(0,0);run.missionId='shared';
+  a.checkpoint(run);change({key:'outerrim.mission.v2'});
+  assert.equal(visible,'shared');
+  a.clear();change({key:'outerrim.mission.v2'});
+  assert.equal(visible,undefined);
+});

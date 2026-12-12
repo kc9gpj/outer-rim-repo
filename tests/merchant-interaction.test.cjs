@@ -119,6 +119,7 @@ test('recovering a paid merchant weapon into an older checkpoint refreshes its d
   const source=fs.readFileSync(require.resolve('../app.js'),'utf8');
   vm.runInContext(source.slice(source.indexOf('function start(restored='),source.indexOf('$("launch").onclick='))+';start(restored)',context);
   assert.equal(context.run.gear.disc,1);
+  assert.equal(context.run.merchantClosed,true);
   assert.equal(context.run.stats.power,1.8);
   assert.equal(context.run.skips,1);
   assert.equal(c.bank().credits,0);

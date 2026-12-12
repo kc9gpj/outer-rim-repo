@@ -218,3 +218,70 @@ test('the guest HUD receives the shared XP pickup and level flash',async()=>{
   await deliver(g,h.frame());
   for(const key of ['pickupXP','lastPickup','levelAt'])assert.equal(g.context.run[key],run[key],key);
 });
+
+test('starting level choices arrive on join and stay ahead of shared levels',async()=>{
+  for(const pilot of [15,20]){
+    const h=peer(),g=peer(true),run=h.context.run;
+    h.socket.onmessage({data:JSON.stringify({type:'join',pilot,id:'starter'})});
+    const mate=h.context.Coop.other();
+    for(const level of [2,3]){
+      h.tick(110);await deliver(g,h.frame());
+      assert.equal(g.context.run.mode,'choice');
+      if(level===2)assert.equal(g.context.run.levelGoal,5);
+      assert.equal(g.context.run.level,level);
+      mate.choose(0);
+      h.tick(110);await deliver(g,h.frame());
+      assert.equal(g.context.run.mode,'play');
+      assert.equal(g.context.run.level,level);
+      run.level++;
+    }
+  }
+});
+
+test('a downed wingmate earns timed unlocks on the shared mission clock',()=>{
+  const h=host(),run=h.context.run,mate=h.context.Coop.other();
+  mate.downed=true;run.t=30;run.fast=true;
+  h.context.Campaign.evidence=r=>({counts:[],time:r.stageTime});
+  assert.equal(h.frame().world.d.reward.evidence.time,60);
+});
+
+test('a downed host keeps a completed sector if the wingmate leaves',()=>{
+  for(const cleared of [false,true]){
+    const h=host(),run=h.context.run;
+    Object.assign(run,{endless:true,cycle:cleared?2:1,reaperTime:cleared});
+    run.hurt(1000);
+    assert.ok(run.downed);
+    h.socket.onleft();
+    assert.equal(run.mode,cleared?'won':'lost');
+    assert.ok(!run.inquisitorCaught);
+  }
+});
+
+test('final wing rewards include progress since the last periodic update',()=>{
+  const h=host(),{run,Coop}=h.context;
+  run.t=58;h.frame();
+  run.t=61;run.kills=11;run.mode='paused';
+  Coop.disconnect();
+  const {evidence}=h.sent.at(-1).reward;
+  assert.equal(evidence.time,61);
+  assert.equal(evidence.counts[0],11);
+});
+
+test('co-op status clears on both result screens and returns during play',()=>{
+  const {context:{run,Coop,document}}=host(),bar=document.getElementById('coop-status');
+  for(const mode of ['won','lost']){
+    run.mode='play';Coop.status('Spectating');
+    assert.equal(bar.hidden,false);
+    run.mode=mode;Coop.status('Spectating');
+    assert.equal(bar.hidden,true);
+    assert.equal(bar.textContent,'');
+  }
+});
+
+test('pause hides the active crew label but keeps invitation feedback',()=>{
+  const h=host(),{run,Coop,document}=h.context,bar=document.getElementById('coop-status');
+  run.mode='paused';Coop.status('Crew');
+  assert.equal(bar.hidden,true);
+  Coop.disconnect();Coop.status('Invite ready');
+  assert.equal(bar.hidden,false);
+});

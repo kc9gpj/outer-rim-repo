@@ -63,6 +63,7 @@ const Coop=(()=>{
   }
   const send=data=>{connection?.send(JSON.stringify(data))};
   function status(message){
+    if(run?.mode==="won"||run?.mode==="lost"||run?.mode==="paused"&&other())message="";
     const bar=document.getElementById("coop-status");
     if(bar.textContent!==message){bar.hidden=!message;bar.textContent=message}
   }
@@ -71,12 +72,12 @@ const Coop=(()=>{
     for(const entry of r.returningEnemies||[])r.scaleEnemy(entry.enemy,active);
   }
   function detach(){
-    if(mate&&run){delete run.onCredit;if(run.downed&&run.mode!=="won")run.mode="lost";delete run.downed;delete run.reviveChest;delete run.outsideArena;scale(run,false);delete run.wingmate;delete run.coopActive}
+    if(mate&&run){delete run.onCredit;if(run.downed&&run.mode!=="won")run.mode=run.reaperTime?"won":"lost";delete run.downed;delete run.reviveChest;delete run.outsideArena;scale(run,false);delete run.wingmate;delete run.coopActive}
     for(const actor of rewardTimers.keys())clearRewardTimer(actor);
     encode=CoopSync.encoder();decode=CoopSync.decoder();
     nextPlanet=nextPilot=wingPilot=null;pendingFrame=null;networkEvents.clear();motionHistory=[];inputStamp=appliedSeconds=0;receivedAt=0;movingActors.length=0;correctionX=correctionY=0;guestSeconds=0;mate=null;partner=null;mx=my=0;ui="";screen="";
   }
-  function rewards(){
+  function rewards(force=false){
     const share=mate.share;
     share.credits=Math.floor(mate.creditCents/100);
     for(const camp of [run.rescue,run.secondRescue]){
@@ -85,13 +86,13 @@ const Coop=(()=>{
         if(crewRecruits&&!crewRecruits.includes(camp.pilot))crewRecruits.push(camp.pilot);
       }
     }
-    if(run.survivor&&(run.t>=(mate.nextEvidence||0)||!share.evidence||run.mode==="won"||run.mode==="lost")){
+    if(run.survivor&&(force||run.t>=(mate.nextEvidence||0)||!share.evidence||run.mode==="won"||run.mode==="lost")){
       mate.nextEvidence=run.t+5;
       const personal=Campaign.evidence(mate);
       personal.credits=share.credits;
       personal.counts[0]=run.kills;
       personal.counts[2]=run.trooperKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
-      share.evidence={...personal,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,inverse:run.inverse===true,cycle:run.cycle||1,doctrines:run.foundDoctrines||[],vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
+      share.evidence={...personal,time:run.stageTime,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,inverse:run.inverse===true,cycle:run.cycle||1,doctrines:run.foundDoctrines||[],vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
     }
     share.won=run.mode==="won";
     share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
@@ -120,6 +121,7 @@ const Coop=(()=>{
     if(run.survivor)mate.lightSources=run.lightSources;
     mate.region="";mate.cells=run.cells;mate.rubble=run.rubble;mate.updateRegion();
     mate.t=run.t;mate.fast=run.fast;mate.stageOffset=run.stageOffset;
+    if(!resume&&mate.survivor)mate.checkLevel();
     advanceGuestLevel();
     mate.scoreOwner="P2/"+mate.pilot;
     mate.damage=(enemy,damage,angle,push,weapon,visual)=>run.damage(enemy,damage,angle,push,weapon,visual,mate.scoreOwner);
@@ -131,7 +133,7 @@ const Coop=(()=>{
   function redeploy(){
     const {planet:destination,pilot:operative}=nextCrew();
     if(!mate){disconnect();world=destination;pilot=operative;start();return}
-    send({type:"rewards",reward:rewards()});
+    send({type:"rewards",reward:rewards(true)});
     const redraw=mate.perks?.redraw||0,nextWing=wingPilot??mate.pilot,vaultUnlocked=mate.vaultUnlocked,draftUnlocks=mate.nextDraftUnlocks||mate.draftUnlocks,doctrines=mate.doctrineSelection;
     detach();returning=null;mission++;
     world=destination;pilot=operative;start();
@@ -150,7 +152,7 @@ const Coop=(()=>{
     return {planet:guest?(run?.nextPlanet??world):Campaign.playableSector(nextPlanet??world,profile),pilot:nextPilot??pilot,wing:wingPilot??other()?.pilot};
   }
   function disconnect(){
-    if(mate&&run)send({type:"rewards",reward:rewards()});
+    if(mate&&run)send({type:"rewards",reward:rewards(true)});
     const old=connection;connection=null;listing=null;retryAt=0;requestedInvite=false;old?.close();detach();returning=null;url="";status("");
   }
   function advertise(now){
@@ -272,8 +274,9 @@ const Coop=(()=>{
     advanceGuestLevel();
   }
   function advanceGuestLevel(){
-    if(mate.level>=run.level||mate.mode!=="play"||["lost","won"].includes(run.mode))return;
-    mate.level=mate.downed?run.level:mate.level+1;
+    const target=run.level+Number(!!mate.character?.[0].exLevels&&!run.character?.[0].exLevels);
+    if(mate.level>=target||mate.mode!=="play"||["lost","won"].includes(run.mode))return;
+    mate.level=mate.downed?target:mate.level+1;
     if(mate.survivor)mate.refreshStats();
     if(!mate.downed)mate.roll();
     round++;
@@ -294,9 +297,10 @@ const Coop=(()=>{
     if(pendingFrame||now-lastFrame<105||connection.bufferedAmount>32768)return;
     lastFrame=now;
     const state={reward:rewards()};
-    for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","pickupXP","lastPickup","levelAt","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
-    for(const k of ["stats","doctrineSelection","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
+    for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","pickupXP","lastPickup","levelAt","need","kills","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
+    for(const k of ["level","stats","doctrineSelection","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     state.credits=state.reward.credits;
+    if(mate.mode==="choice"&&!state.levelGoal)state.levelGoal=mate.levelGoal;
     state.shots=run.shots;state.fields=mate.fields.length?run.fields.concat(mate.fields):run.fields;state.fx=run.fx;
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}
@@ -304,7 +308,6 @@ const Coop=(()=>{
     state.mode=["lost","won"].includes(run.mode)?run.mode:run.mode==="paused"?"paused":mate.mode==="choice"?"choice":"play";
     state.inquisitorCaught=run.inquisitorCaught===true;
     if(["won","lost"].includes(state.mode)){state.nextPlanet=nextCrew().planet;state.nextHost=nextPilot??pilot;state.scorecard=run.scorecard;state.partialScore=!!run.partialScore;state.missionCredits=state.reward.credits}
-    if(mate.mode==="choice")state.level=mate.level;
     state.chestReveals=mate.chestReveals||[];
     const wait=state.mode==="play"&&!state.chestReveals.length&&(run.mode==="choice"||!!run.chestReveals?.length);
     state.partnerReward=mate.downed?visibleReward(run):null;

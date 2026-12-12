@@ -82,3 +82,29 @@ test('the fourth draft shortcut selects the last card once',()=>{
   m.press('4');m.press('4',{repeat:true});
   assert.deepEqual(picks,[3]);
 });
+
+test('browsing a recruit previews the pilot and only Enter buys it',()=>{
+  const m=menu(),next=m.controls[2];
+  let purchases=0,preview;
+  Object.assign(m.context,{atTitle:()=>false,rosterOrder:[0,1,4,5],showOperativeIntel:id=>{preview=id},phoneSetup(){},sectorOrder:[0],world:0});
+  m.$('pilots').children=m.controls;
+  m.$('sectors').querySelectorAll=()=>[{focus(){}}];
+  next.classList={contains:()=>!purchases};
+  next.click=()=>purchases++;
+  m.press('s');
+  assert.equal(m.document.activeElement,next);
+  assert.equal(purchases,0);
+  assert.equal(preview,4);
+  m.press('Enter');
+  assert.equal(purchases,1);
+});
+
+test('refunding upgrades returns keyboard focus to the shop back button',()=>{
+  const m=menu(),src=fs.readFileSync(require.resolve('../app.js'),'utf8');
+  m.context.Campaign={refund:()=>true};
+  m.context.shop=()=>{m.$('refund').disabled=true};
+  m.$('shop-back').focus=()=>{m.document.activeElement=m.$('shop-back')};
+  vm.runInContext(src.slice(src.indexOf('$("refund").onclick='),src.indexOf('const sectorGroups=')),m.context);
+  m.$('refund').onclick();
+  assert.equal(m.document.activeElement,m.$('shop-back'));
+});

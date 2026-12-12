@@ -172,3 +172,31 @@ test('locked sectors identify the missing boss groups and launch relics',()=>{
   assert.match(mortis.steps[0],/Imperial testament.*Mustafar/i);
   assert.match(mortis.steps[1],/Memory prism.*50/i);
 });
+
+test('Hurry shows the same half minutes in setup and sector objectives',()=>{
+  const app=fs.readFileSync(require.resolve('../app.js'),'utf8'),summary={};
+  const update=vm.runInNewContext(app.slice(app.indexOf('function updateModeSummary()'),app.indexOf('function select(){'))+';updateModeSummary',{Galaxy,world:7,sectorPreview:null,profile:{fast:true},$:()=>summary});
+  update();
+  assert.equal(summary.textContent,'Hurry · 7.5 min');
+});
+
+test('Endless clock only wraps once the director advances the cycle',()=>{
+  const app=fs.readFileSync(require.resolve('../app.js'),'utf8'),clock={},zone={},run=new Galaxy.Survivor(0,10);
+  const context={Galaxy,run,world:10,worlds:Galaxy.worlds,testing:false,$:id=>id==='clock'?clock:id==='zone'?zone:{style:{},classList:{toggle(){}},setAttribute(){}},kitKey:'',loadout:()=>''};
+  const hud=vm.runInNewContext(app.slice(app.indexOf('function missionTime('),app.indexOf('let choiceReadyAt'))+';hud',context);
+  run.endless=true;run.t=899;run.director();run.t=901;run.director();hud();
+  assert.equal(clock.textContent,'15:01 / 15:00');
+  assert.equal(zone.textContent,'Kamino / Wave 15');
+  run.enemies=[];run.director();hud();
+  assert.equal(clock.textContent,'00:01 / 15:00 · CYCLE 2');
+  assert.equal(zone.textContent,'Kamino / Wave 1');
+});
+
+test('pause details only promise a next wave during active waves',()=>{
+  const app=fs.readFileSync(require.resolve('../app.js'),'utf8'),run=new Galaxy.Survivor(0,7);
+  const hint=vm.runInNewContext(app.slice(app.indexOf('function missionTime('),app.indexOf('let lastVitals='))+';waveHint',{run});
+  run.t=901;run.director();
+  assert.doesNotMatch(hint(),/Next wave/);
+  run.endless=true;run.director();
+  assert.equal(hint(),'Next wave at 16:00.');
+});

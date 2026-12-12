@@ -64,6 +64,11 @@ function resetPlayTime(){
 window.addEventListener("playtimerestore",resetPlayTime);
 window.addEventListener("storage",event=>{if(event.key==="outerrim.v2.playtime.cloud")resetPlayTime()});
 let savedMission=Campaign.restore(),finished=false;
+window.addEventListener("storage",event=>{
+  if(event.key!=="outerrim.mission.v2")return;
+  savedMission=Campaign.restore();
+  if(!run)select();
+});
 let pilot=profile.pilot,world=profile.world,run=null,screen="",sound=profile.sound,audio=null,stick=null,previous=0,carry=0,previousPadButtons=[],previousPadX=0,previousPadY=0,padMoveAt=0;
 let renderQuality=1,renderQualityAvg=0,renderQualityAt=0;
 const keys=new Set(), arena=$("arena"),ctx=arena.getContext("2d");
@@ -250,7 +255,7 @@ function closeShop(){
 }
 $("shop-launch").onclick=openShop;
 $("shop-back").onclick=closeShop;
-$("refund").onclick=()=>{Campaign.refund();shop()};
+$("refund").onclick=()=>{Campaign.refund();shop();if($("refund").disabled)$("shop-back").focus({preventScroll:true})};
 const sectorGroups=[["Campaign",[0,6,1,5,2,3,4]],["Bonus",[7,10]],["Challenge",[8,9,11,14]],["Hidden",[12]],["Special",[13]]];
 const sectorOrder=sectorGroups.flatMap(([,ids])=>ids);
 const rosterOrder=[0,1,9,4,13,5,2,6,3,7,11,8,12,10,14,15,16,17,18,19,20];
@@ -379,7 +384,7 @@ function closeDoctrinePicker(){
 }
 function updateModeSummary(){
   const limit=Galaxy.data.stages[Galaxy.data.stageIDs[sectorPreview??world]]?.mods.TimeLimit||1800;
-  const parts=[profile.fast?"Hurry · "+Math.round(limit/120)+" min":"Standard · "+Math.round(limit/60)+" min"];
+  const parts=[profile.fast?"Hurry · "+limit/120+" min":"Standard · "+limit/60+" min"];
   if(profile.inverse)parts.push("Inverse · 3× credits, +20% luck, triple enemy HP");
   if(profile.endless)parts.push("Endless · waves cycle after the finale");
   $("mode-summary").textContent=parts.join(" · ");
@@ -539,6 +544,7 @@ function start(restored=null){stopInquisitorOutro();renderQuality=1;renderQualit
   }
   if(!testing){
     const receipt=Campaign.bank().merchant;
+    if(restored&&run.merchantVisited)run.merchantClosed=true;
     if(restored&&receipt.mission===run.missionId){
       for(const id of receipt.items||[])if(!run.gear[id])run.gear[id]=1;
       run.refreshStats?.();
@@ -568,15 +574,15 @@ function syncCampaign(force=false){
   if(changed)Campaign.saveProfile(profile);
   if(run.mode==="lost"||run.mode==="won"){
     if(!Campaign.settle(run))return;
-    finished=true;Campaign.clear();savedMission=null;window.dispatchEvent(new Event("missionchange"));
+    finished=true;Campaign.clear(run.missionId);savedMission=Campaign.restore();window.dispatchEvent(new Event("missionchange"));
     if(world===10&&run.eclipseCleared&&run.mode==="won"){Coop.selectNext("planet",12);Coop.redeploy()}
   }
 }
 function restartPausedMission(){
   if(!run||run.mode!=="paused"||testing||Coop.guest)return;
   syncCampaign(true);
-  if(!Campaign.clear())return;
-  savedMission=null;window.dispatchEvent(new Event("missionchange"));Coop.redeploy();
+  if(!Campaign.settle(run)||!Campaign.clear(run.missionId))return;
+  savedMission=Campaign.restore();window.dispatchEvent(new Event("missionchange"));Coop.redeploy();
 }
 function checkpointMission(){
   if(testing||Coop.guest||!["choice","paused"].includes(run.mode)||!run.missionId)return;
@@ -594,6 +600,14 @@ function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
+function waveHint(){
+  if(run.world===6)return "Challenge Maul in the eastern generator.";
+  if(run.world===13)return "Defeat the Son at the altar.";
+  if(run.world===12)return "Follow the passage east and recover the Kyber Signet.";
+  const limit=run.stage.mods.TimeLimit,base=run.endless?(run.cycle-1)*limit:0,time=run.stageTime-base;
+  if(time>=limit)return run.reaperTime?"Sector cleared · Imperial Inquisitors inbound.":"Defeat the remaining boss.";
+  return "Next wave at "+missionTime(base+Math.min(limit,(Math.floor(time/60)+1)*60))+".";
+}
 let lastVitals="";
 function hudLabel(id,value){
   const node=$(id);
@@ -601,9 +615,10 @@ function hudLabel(id,value){
 }
 function hud(){
   const limit=Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit;
-  const cycle=run.endless?Math.floor(run.stageTime/limit):0,shown=run.endless?run.stageTime-cycle*limit:run.stageTime;
+  const cycle=run.endless?(run.cycle||1)-1:0,shown=run.stageTime-cycle*limit;
   hudLabel("clock",testing?"Test Run":missionTime(shown)+" / "+missionTime(limit)+(run.fast?" · HURRY":"")+(cycle?" · CYCLE "+(cycle+1):""));
-  if(!testing)hudLabel("zone",worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor((run.endless?run.stageTime%limit:run.stageTime)/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name));
+  const waveTime=world===6&&run.endless?run.stageTime%limit:Math.min(shown,limit-1);
+  if(!testing)hudLabel("zone",worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor(waveTime/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name));
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
   const levelGlow=choosing||run.t-run.levelAt<.65,practiceXP=run.training&&!run.previewXP;
@@ -883,8 +898,7 @@ function dialog(){
       if(purchaseButtons)extras='<div class="pause-extras actions">'+purchaseButtons+'</div>';
       extras+='<fieldset class="pause-group"><legend>Co-op</legend><div class="actions coop-actions"><button class="secondary" data-act="visibility">'+(profile.publicGame?"Public game · Make private":"Private game · Make public")+'</button>'+(Coop.other()?'':'<button class="secondary" data-act="invite">Invite player</button>')+'</div></fieldset>';
       const next=Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex+1];
-      const pauseLimit=run.stage.mods.TimeLimit,pauseBase=run.endless?Math.floor(run.stageTime/pauseLimit)*pauseLimit:0,pauseTime=run.stageTime-pauseBase;
-      pausedBody=run.survivor?(world===6?"Challenge Maul in the eastern generator.":"Next wave at "+missionTime(pauseBase+Math.min(pauseLimit,(Math.floor(pauseTime/60)+1)*60))+"."):(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
+      pausedBody=run.survivor?waveHint():(world===6&&!run.boss?"Challenge Maul in the eastern generator whenever you’re ready.":run.boss?"Defeat all remaining bosses and minibosses to secure the sector.":next&&Number.isFinite(run.phaseAt(run.phaseIndex+1))?"Next wave at "+missionTime(run.phaseAt(run.phaseIndex+1))+" · "+next.name+".":"Final boss at "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit)+".");
       const entries=Object.keys(run.gear).filter(k=>Galaxy.partners[k]);
       details+='<section class="evolutionlog pause-recipes"><strong>Weapon evolutions</strong>'+entries.map(k=>{
         const pair=Galaxy.partners[k].some(p=>run.gear[p]),rank=run.gear[k];
@@ -1031,7 +1045,11 @@ function operativeKey(e,k){
     return;
   }
   const next=navMove($("pilots"),dx,dy);
-  if(next){if(next!==current)next.click();next.focus()}
+  if(next){
+    if(next.classList.contains("unrecruited"))showOperativeIntel(rosterOrder[cards.indexOf(next)]);
+    else if(next!==current)next.click();
+    next.focus();
+  }
 }
 $("modal").addEventListener("keydown",e=>{
   if(e.key!=="Tab"||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -1107,13 +1125,14 @@ function resize(){
   if(!width||!height)return;
   document.documentElement.style.setProperty("--screen-width","min("+width+"px, 100dvw)");
   document.documentElement.style.setProperty("--screen-height","min("+height+"px, 100dvh)");
-  const rotated=rotatedPhone();
+  const rotated=rotatedPhone(),oldWidth=viewWidth,oldHeight=viewHeight;
   viewWidth=arena.clientWidth||(rotated?height:width);
   viewHeight=arena.clientHeight||(rotated?width:height);
+  if(viewWidth!==oldWidth||viewHeight!==oldHeight)stick=null;
   renderRatio=viewportRenderRatio(viewWidth,viewHeight,window.devicePixelRatio||1,touchScreen.matches,renderQuality);
   const pixelsWide=Math.round(viewWidth*renderRatio),pixelsHigh=Math.round(viewHeight*renderRatio);
   if(arena.width!==pixelsWide||arena.height!==pixelsHigh){
-    arena.width=pixelsWide;arena.height=pixelsHigh;stick=null;
+    arena.width=pixelsWide;arena.height=pixelsHigh;
   }
   syncViewport();
   if(run?.mode==="paused"&&!$("modal").hidden)schedulePauseOverview();

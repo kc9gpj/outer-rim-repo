@@ -76,3 +76,14 @@ test('a mission that has already reduced quality does not raise it again',()=>{
   for(let i=0;i<10;i++)t.context.tuneRenderQuality(12,20000+i*5000);
   assert.equal(t.context.renderQuality,.65);
 });
+
+test('lowering canvas resolution keeps the active drag until the viewport changes',()=>{
+  const src=fs.readFileSync(require.resolve("../app.js"),"utf8"),stick={dx:45,dy:0};
+  const context=vm.createContext({stick,viewWidth:1,viewHeight:1,run:null,arena:{},window:{innerWidth:844,innerHeight:390},document:{documentElement:{style:{setProperty(){}}}},rotatedPhone:()=>false,touchScreen:{matches:true},renderQuality:1,syncViewport(){}});
+  vm.runInContext(src.slice(src.indexOf('const renderPixelBudget='),src.indexOf('window.addEventListener("resize",resize)')),context);
+  context.resize();
+  context.stick=stick;context.renderQuality=.6;context.resize();
+  assert.equal(context.stick,stick);
+  context.window.innerWidth=720;context.resize();
+  assert.equal(context.stick,null);
+});

@@ -432,6 +432,11 @@ const Campaign=(()=>{
     globalThis.dispatchEvent?.(new Event("campaignchange"));
     globalThis.dispatchEvent?.(new Event("playtimerestore"));
   }
+  function clear(id){
+    const current=id&&read(missionKey)?.state?.missionId;
+    if(current&&current!==id)return true;
+    return write(missionKey,null);
+  }
   function checkpoint(run){
     if(run.downed)return false;
     const {random,cells,crates,region,events,fx,halfW,halfH,recycleAt,downed,reviveChest,outsideArena,...state}=run;
@@ -533,5 +538,5 @@ const Campaign=(()=>{
       return r;
     }catch{return null}
   }
-  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorObjectives,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear:()=>write(missionKey,null)};
+  return {banishMilestones,merchantOpen,merchantWeapon,shopCap,shopRequirement,progress,freshProgress,restoreProgress,clearProgress,playTime,savePlayTime,buyTransponder,recruit,crewPrice,sectorCompletion,sectorObjectives,sectorRewards,sectorProgress,sectorType,sectorUnlockPlan,forceRecallSteps,playableSector,sectorHints,relicNames,evidence,record,unlockHint,sectorUnlocked,upgrades,bank,settle,openRoute,guestRewards,cost,buy,seal,refund,profile,saveProfile,checkpoint,restore,missionSave,replaceMission:data=>write(missionKey,data),clear};
 })();

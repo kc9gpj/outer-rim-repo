@@ -423,3 +423,27 @@ test('ranking up Rebel Air Wing keeps the consumed beacon out of the loadout',()
     assert.equal(restored.airWingRank,3);
   }
 });
+
+test('corridor doctrines share the starting lane between solid walls',()=>{
+  for(const world of [1,3,5]){
+    const run=new Galaxy.Survivor(0,world),horizontal=run.stage.axis==='HORIZONTAL';
+    run.seedDoctrines();
+    const lane=p=>horizontal?run.tileRow(p.y):run.tileColumn(p.x);
+    for(const site of run.doctrineSites){
+      assert.ok(Math.hypot(site.x,site.y)>1500);
+      for(let i=Math.min(lane(run),lane(site));i<=Math.max(lane(run),lane(site));i++){
+        const wall=Array.from({length:64},(_,j)=>horizontal?run.wallAt(j,i):run.wallAt(i,j));
+        assert.ok(wall.includes(0),site.name);
+      }
+    }
+  }
+});
+
+test('Niman counts the slot freed by a chest union immediately',()=>{
+  const run=new Galaxy.Survivor(0,0);
+  run.gear={sundering:8,saber:9};run.setDoctrines(['niman']);
+  assert.equal(run.stats.power,1.8);
+  assert.equal(run.chest(true,true),'sundering');
+  assert.equal(run.stats.power,2);
+  assert.equal(run.stats.cooldown,.6);
+});
