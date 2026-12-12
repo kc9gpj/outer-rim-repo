@@ -41,7 +41,7 @@ test('4K and 5K screens render at full device resolution',()=>{
   }
 });
 
-test('high forces native and low keeps the performance budget',()=>{
+test('native forces full resolution and low keeps the performance budget',()=>{
   const context=ratio();
   context.resolutionMode="high";
   assert.equal(context.viewportRenderRatio(1920,1080,1,false,1),1);
@@ -49,6 +49,18 @@ test('high forces native and low keeps the performance budget',()=>{
   context.resolutionMode="low";
   assert.equal(context.viewportRenderRatio(1920,1080,1,false,1),context.internalRenderRatio(1920,1080,1,false));
   assert.equal(context.viewportRenderRatio(2560,1440,1,false,1),context.internalRenderRatio(2560,1440,1,false));
+});
+
+test('low caps small windows at 75% of native per axis',()=>{
+  const context=ratio();
+  context.resolutionMode="low";
+  for(const [w,h,dpr] of [[1280,800,1],[1440,900,1],[800,600,1]]){
+    assert.ok(Math.abs(context.viewportRenderRatio(w,h,dpr,false,1)-.75)<1e-9,`${w}x${h}@${dpr}`);
+  }
+  assert.equal(context.viewportRenderRatio(1280,800,1,false,1)*1280,960);
+  assert.equal(context.viewportRenderRatio(1280,800,1,false,1)*800,600);
+  context.resolutionMode="auto";
+  assert.equal(context.viewportRenderRatio(1280,800,1,false,1),context.internalRenderRatio(1280,800,1,false));
 });
 
 test('coarse pointers keep a smaller budget but may exceed one CSS pixel',()=>{

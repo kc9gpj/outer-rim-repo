@@ -530,7 +530,7 @@ function fullscreenButton(){
   return '<button class="secondary" data-act="fullscreen" aria-pressed="'+active+'"'+(available?'':' disabled')+'>'+(available?(active?"Exit":"Enter")+' full screen':'Full screen unavailable')+'</button>';
 }
 function resolutionPicker(){
-  return '<label class="pause-resolution" title="Auto adapts to frame rate. High forces native resolution. Low saves performance."><span>Resolution</span><select id="pause-resolution">'+RESOLUTION_MODES.map(mode=>'<option value="'+mode+'"'+(mode===resolutionMode?' selected':'')+'>'+mode[0].toUpperCase()+mode.slice(1)+'</option>').join("")+'</select></label>';
+  return '<label class="pause-resolution" title="Auto adapts to frame rate. Native renders at full resolution. Low saves performance."><span>Resolution</span><select id="pause-resolution">'+RESOLUTION_MODES.map(mode=>'<option value="'+mode+'"'+(mode===resolutionMode?' selected':'')+'>'+RESOLUTION_LABEL[mode]+'</option>').join("")+'</select></label>';
 }
 function syncFullscreenButton(){
   const button=$("modal").querySelector('[data-act="fullscreen"]');
@@ -1145,6 +1145,7 @@ function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/
 const renderPixelBudget={desktop:920000,coarse:450000};
 const RESOLUTION_KEY="outerrim.videoResolution";
 const RESOLUTION_MODES=["auto","high","low"];
+const RESOLUTION_LABEL={auto:"Auto",high:"Native",low:"Low"};
 function storedResolutionMode(){try{const value=localStorage.getItem(RESOLUTION_KEY);return RESOLUTION_MODES.includes(value)?value:"auto"}catch{return "auto"}}
 function setResolutionMode(mode){
   if(!RESOLUTION_MODES.includes(mode))mode="auto";
@@ -1173,7 +1174,7 @@ function renderQualityCeiling(width,height,dpr,coarse){
 }
 function viewportRenderRatio(width,height,dpr,coarse,quality){
   if(resolutionMode==="high")return nativeRenderRatio(dpr);
-  if(resolutionMode==="low")return Math.max(.15,internalRenderRatio(width,height,dpr,coarse)*quality);
+  if(resolutionMode==="low")return Math.max(.15,Math.min(internalRenderRatio(width,height,dpr,coarse),nativeRenderRatio(dpr)*.75)*quality);
   if(ultraHDRender(width,height,dpr))return nativeRenderRatio(dpr);
   return Math.max(.15,internalRenderRatio(width,height,dpr,coarse)*quality);
 }
