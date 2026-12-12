@@ -2,6 +2,8 @@ const CoopSync=(()=>{
   const visualKeys="role form rank mini chestLeader phase r speed facingLeft guard guardPilot vader aat boar ewok fambaa walker action lock clock aim windup strikeAt strikeRadius strikeX strikeY swingAt grasp frozen frozenAt gripUntil brandUntil hit hitAngle hp maxHp specialist mara drowner species eclipse testamentKeeper archiveKeeper stasisUntil reaper".split(" ");
   const commonKeys=visualKeys.filter(k=>!["facingLeft","hit","hitAngle","species","eclipse","testamentKeeper","archiveKeeper","reaper"].includes(k));
   const bossOnlyKeys=visualKeys.filter(k=>!commonKeys.includes(k));
+  const ringKeys=["refID","contact","bodyX","bodyY","bodyR"];
+  const ringBossKeys=visualKeys.concat(ringKeys),ringCommonKeys=commonKeys.concat(ringKeys);
   const rounded=(k,v)=>typeof v==="number"&&Number.isFinite(v)?Math.round(v*100)/100:v;
   function encoder(){
     const enemies=new Map(),properties=new Map(),scalars=new Map(),effects=new Map();
@@ -17,7 +19,9 @@ const CoopSync=(()=>{
         const old=enemies.get(e.id),boss=!!e.rank||e.mini!==undefined;
         const meta=old?.meta||{};
         let patch;
-        for(const k of boss?visualKeys:commonKeys){
+        const ring=e.refID&&e.contact>=40;
+        const keys=ring?(boss?ringBossKeys:ringCommonKeys):(boss?visualKeys:commonKeys);
+        for(const k of keys){
           let v=e[k];
           if(!boss&&(k==="hp"||k==="maxHp"))v=1;
           if(k==="phase"&&Number.isFinite(v))v=Math.round(v);
@@ -28,6 +32,7 @@ const CoopSync=(()=>{
           if(v===undefined)delete meta[k];else meta[k]=v;
           if(old)(patch??={})[k]=v??null;
         }
+        if(!ring&&meta.refID)for(const k of ringKeys)if(k in meta){delete meta[k];(patch??={})[k]=null}
         if(old?.boss&&!boss)for(const k of bossOnlyKeys)if(k in meta){delete meta[k];(patch??={})[k]=null}
         const x=Math.round(e.x),y=Math.round(e.y);
         if(!e.rank&&e.mini===undefined&&Number.isFinite(e.lastHitAt)&&e.lastHitAt!==old?.lastHitAt&&(old||t-e.lastHitAt<=.12))struck.push(e.id);

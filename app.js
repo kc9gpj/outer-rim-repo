@@ -818,9 +818,9 @@ function dialog(){
     const prizes=watched?.prizes||run.chestReveals[0];
     keys.clear();stick=null;carry=0;syncCampaign(true);
     tag="SUPPLY RECOVERY";title=prizes[0]?.bonusPartner?"Evolution partner recovered":"Upgrade chest";body=prizes[0]?.bonusPartner?"Equipped in a bonus passive slot.":"";
-    buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits},i)=>{
+    buttons='<div class="chest-reveal" data-tier="'+prizes.length+'">'+chestFlyby(prizes.length)+'<ul>'+prizes.map(({id,rank,credits,airWingRank},i)=>{
       const evolved=run.survivor?Galaxy.evolvedWeapon(id,rank):!!Galaxy.partners[id]&&rank===7,label=gear[id]?.[evolved&&(!run.survivor||rank===9)?3:0]||(id==="heal"?"Bacta recovered":"+"+Number((credits||0).toFixed(2))+" Galactic Credits");
-      return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(evolved&&(!run.survivor||rank===9||rank===1)?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
+      return '<li style="--i:'+i+'">'+(gear[id]?powerIcon(id,evolved):'<b aria-hidden="true">✦</b>')+'<span>'+label+'</span>'+(gear[id]?'<small>'+(airWingRank?'Rank '+airWingRank:evolved&&(!run.survivor||rank===9||rank===1)?'Evolved':'Rank '+Number(rank))+'</small>':'')+'</li>';
     }).join("")+'</ul>'+(watched?"":'<button class="primary" data-act="close-chest" disabled>Continue</button>')+'</div>';
     if(watched){tag="SPECTATING · "+pilots[watched.pilot].name;body="Your wingmate opened this chest."}
     if(sound)CombatAudio.play(audio,"r2d2-chest",run);
@@ -983,7 +983,7 @@ for(const event of ["pointerover","focusin","pointerout","focusout"]){
 }
 function draftKey(e,k){
   if(run.mode!=="choice")return false;
-  if(!["arrowup","arrowdown","arrowleft","arrowright","tab","enter","1","2","3","escape"].includes(k))return false;
+  if(!["arrowup","arrowdown","arrowleft","arrowright","tab","enter","1","2","3","4","escape"].includes(k))return false;
   e.preventDefault();
   const list=[...$("modal").querySelectorAll("button:not(:disabled),summary")].filter(el=>el.getClientRects().length),index=list.indexOf(document.activeElement);
   if(k.startsWith("arrow")||k==="tab"){

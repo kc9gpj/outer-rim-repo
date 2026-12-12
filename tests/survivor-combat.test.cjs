@@ -484,3 +484,38 @@ test("the Dathomir ossuary guardian pursues the operative while keeping its inte
     }
   }
 });
+
+test("a chest distinguishes Rebel Air Wing evolution from subsequent ranks",()=>{
+  for(const id of ["goldWing","redWing"]){
+    const run=new Survivor();
+    run.gear=id==="goldWing"?{goldWing:8,redWing:8}:{redWing:8,goldWing:8};
+    run.openChest(3,true,true);
+    assert.deepEqual(run.chestReveals[0].map(p=>p.airWingRank),[undefined,2,3]);
+    assert.equal(run.notice,"Upgrade chest · Rebel Air Wing evolved / Rebel Air Wing upgraded / Rebel Air Wing upgraded");
+  }
+});
+
+test("an exploding shade hits the wingmate who triggered it",()=>{
+  for(const world of [1,5]){
+    const run=new Survivor(0,world),mate=run.wingmate=new Survivor(1,world);
+    mate.x=300;
+    run.waveEvent({eventType:"SHADE_BOMB_RED",moreX:1},{});
+    const shade=run.enemies.find(e=>e.explosive);
+    Object.assign(shade,{x:mate.x+20,y:mate.y});
+    run.step(1/60);
+    assert.equal(shade.hp,0);
+    assert.equal(run.hp,run.maxHp);
+    assert.ok(mate.hp<mate.maxHp);
+  }
+});
+
+test("the wingmate can encounter the ossuary guardian while the host is at spawn",()=>{
+  const run=new Survivor(0,9),mate=run.wingmate=new Survivor(1,9);
+  mate.y=1400;
+  run.step(1/60);
+  const keeper=run.enemies.find(e=>e.archiveKeeper);
+  assert.ok(keeper);
+  assert.ok(keeper.y<1600&&keeper.y>mate.y);
+  run.y=1500;run.step(1/60);
+  assert.equal(run.enemies.filter(e=>e.archiveKeeper).length,1);
+});

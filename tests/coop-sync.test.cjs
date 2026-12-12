@@ -204,3 +204,20 @@ test("final scorecards retain exact damage totals and weapon breakdowns across t
     assert.equal(next.weapons.saber,row.weapons.saber);
   }
 });
+
+test("guests see the same red contact rings as the host",()=>{
+  const {Survivor}=require("../engine.js");
+  const run=new Survivor(),encode=encoder(),decode=decoder();
+  for(const id of ["BOSS_XLDEATH","SKETAMARI","BAT1"])run.spawnUnit(id,true);
+  const frame=()=>decode(JSON.parse(JSON.stringify(encode({t:run.t,enemies:run.enemies}))));
+  const view=frame();
+  for(const [i,enemy] of run.enemies.entries()){
+    const guest=view.enemies[i];
+    if(enemy.contact<40){assert.equal(guest.refID,undefined);continue}
+    assert.equal(guest.refID,enemy.refID);
+    assert.equal(guest.contact,enemy.contact);
+    assert.ok(Math.abs(guest.bodyR-enemy.bodyR)<.01);
+  }
+  run.enemies[1].contact=18;
+  assert.equal(frame().enemies[1].refID,undefined);
+});

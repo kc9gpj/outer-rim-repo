@@ -234,3 +234,16 @@ test("crowded XP piles conserve their value without merging pickups or losing ch
     assert.ok(run.drops.filter(d=>!d.kind&&d.v>0).length<=Math.max(401,count));
   }
 });
+
+test("wingmate pickup range follows the collector's magnet",()=>{
+  for(const upgraded of [true,false]){
+    const run=new Survivor(),mate=run.wingmate=new Survivor();
+    mate.x=run.x+400;
+    const owner=upgraded?mate:run;
+    owner.gear.magnet=3;owner.refreshStats();
+    const drop={x:mate.x+80,y:mate.y,v:1};
+    run.drops.push(drop);
+    run.step(1/60);
+    assert.equal(!!drop.pull,upgraded);
+  }
+});

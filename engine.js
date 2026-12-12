@@ -1459,7 +1459,9 @@ const Galaxy = (() => {
       const prizes=[],names=[];
       for(let i=0;i<count;i++){
         const before=this.credits,id=this.chest(miniboss,Array.isArray(elite)?elite[i]:elite);
-        prizes.push({id,rank:this.gear[id]||0,credits:this.credits-before});
+        const prize={id,rank:this.gear[id]||0,credits:this.credits-before};
+        if(this.airWingRank&&(id==="goldWing"||id==="redWing"))prize.airWingRank=this.airWingRank;
+        prizes.push(prize);
         names.push(this.notice);
       }
       (this.chestReveals??=[]).push(prizes);
@@ -2182,6 +2184,7 @@ const Galaxy = (() => {
       advanceGait(this,dt,travelled,strideLength(this.pilot));
       if(this.walking&&Math.abs(mx)>.08)this.walkLeft=mx<0;
     }
+    get pickupRange(){return this.survivor?(150/.825)*.30*(1+this.stats.magnet):(73+(this.perks?.pull||0)*16+(this.gear.magnet||0)*32)*(this.pilot===1?1.45:1)}
     step(dt,mx=0,my=0,clockOverflow=0){
       if(this.mode!=="play")return;
       const previousTime=this.stageTime;
@@ -2228,7 +2231,9 @@ const Galaxy = (() => {
         let dx=this.x-e.x,dy=this.y-e.y,d=Math.hypot(dx,dy)||1;
         const mate=this.wingmate;
         if(mate)this.scaleEnemy(e,true);
-        if(mate&&!mate.downed&&!e.rank&&!e.guard&&!e.skirmisher&&Math.hypot(mate.x-e.x,mate.y-e.y)<d){
+        let target=this;
+        if(mate&&!mate.downed&&(!e.rank||e.archiveKeeper)&&!e.guard&&!e.skirmisher&&(this.downed||Math.hypot(mate.x-e.x,mate.y-e.y)<d)){
+          target=mate;
           dx=mate.x-e.x;dy=mate.y-e.y;d=Math.hypot(dx,dy)||1;
         }
         if(this.world!==6&&e.rank===2&&e.hp<=e.maxHp*.5){
@@ -2267,7 +2272,7 @@ const Galaxy = (() => {
           e.x+=rx/(len||1)*move;e.y+=ry/(len||1)*move;
           if(move>=len)e.route.shift();
         }else if(e.mini!==undefined)this.miniMove(e,dx,dy,d,dt);
-        else this.advanceEnemy(e,dx,dy,d,dt);e.hit=Math.max(0,e.hit-dt);
+        else this.advanceEnemy(e,dx,dy,d,dt,target);e.hit=Math.max(0,e.hit-dt);
         const blocked=this.resolveTerrain(e,e.r*.7);
         if(this.walkerKind(e))this.walkerStep(e,Math.hypot(e.x-startX,e.y-startY));
         if(e.action&&Number.isFinite(e.lock))e.facingLeft=Math.cos(e.lock)<0;
@@ -2298,11 +2303,11 @@ const Galaxy = (() => {
       if(!this.downed)this.advanceWeapons(dt);
       this.enemies=this.enemies.filter(e=>e.hp>0);
       for(const f of this.fx)f.life-=dt;this.fx=this.fx.filter(f=>f.life>0);
-      const reach=this.survivor?(150/.825)*.30*(1+this.stats.magnet):(73+(this.perks?.pull||0)*16+(this.gear.magnet||0)*32)*(this.pilot===1?1.45:1);
       for(const g of this.drops){
         if(g.wake>this.t)continue;
         const mate=this.wingmate;
         const collector=this.downed?mate:mate&&!mate.downed&&Math.hypot(mate.x-g.x,mate.y-g.y)<Math.hypot(this.x-g.x,this.y-g.y)?mate:this;
+        const reach=collector.pickupRange;
         if(!this.survivor&&g.kind==="bacta"&&collector.hp>=collector.maxHp){g.pull=false;continue}
         const dx=collector.x-g.x,dy=collector.y-g.y;
         if(!g.pull&&(Math.abs(dx)>=reach||Math.abs(dy)>=reach))continue;

@@ -211,3 +211,10 @@ test('the guest sees and records all credits earned since joining, not only pers
     assert.ok(campaign.profile().journal.eligible.includes(8));
   }
 });
+
+test('the guest HUD receives the shared XP pickup and level flash',async()=>{
+  const h=host(),g=peer(true),run=h.context.run;
+  run.t=12;run.collectXP(run.need);run.checkLevel();
+  await deliver(g,h.frame());
+  for(const key of ['pickupXP','lastPickup','levelAt'])assert.equal(g.context.run[key],run[key],key);
+});

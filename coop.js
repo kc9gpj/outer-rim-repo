@@ -294,7 +294,7 @@ const Coop=(()=>{
     if(pendingFrame||now-lastFrame<105||connection.bufferedAmount>32768)return;
     lastFrame=now;
     const state={reward:rewards()};
-    for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
+    for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","pickupXP","lastPickup","levelAt","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
     for(const k of ["stats","doctrineSelection","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     state.credits=state.reward.credits;
     state.shots=run.shots;state.fields=mate.fields.length?run.fields.concat(mate.fields):run.fields;state.fx=run.fx;

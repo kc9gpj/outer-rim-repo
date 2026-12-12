@@ -406,3 +406,20 @@ test('Shien bounces projectiles off enemies and stops after three bounces',()=>{
   }
   assert.equal(bounces,3,'wall bounces stop at three');
 });
+
+test('ranking up Rebel Air Wing keeps the consumed beacon out of the loadout',()=>{
+  for(const [first,second] of [['goldWing','redWing'],['redWing','goldWing']]){
+    const run=new Galaxy.Survivor();
+    run.missionId='wing-ranks';run.setDoctrines(['twins']);
+    run.gear={[first]:8,[second]:8};
+    run.openChest(3,true,true);
+    assert.equal(run.airWingRank,3);
+    assert.equal(run.gear[second],undefined);
+    assert.equal(run.consumedGear[second],8);
+    const c=campaign();
+    assert.ok(c.checkpoint(run));
+    const restored=c.restore();
+    assert.equal(restored.gear[second],undefined);
+    assert.equal(restored.airWingRank,3);
+  }
+});

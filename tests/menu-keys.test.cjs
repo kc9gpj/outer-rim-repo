@@ -74,3 +74,11 @@ test('typing and browser modifier shortcuts do not become menu navigation',()=>{
     assert.equal(m.press('s',extra).prevented,undefined);assert.equal(m.document.activeElement,m.controls[1]);
   }
 });
+
+test('the fourth draft shortcut selects the last card once',()=>{
+  const m=menu(),picks=[];
+  m.context.run={mode:'choice',cards:['heal','credits','autoHeal','autoCredits']};
+  m.context.pickCard=i=>picks.push(i);
+  m.press('4');m.press('4',{repeat:true});
+  assert.deepEqual(picks,[3]);
+});
