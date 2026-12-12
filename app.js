@@ -529,6 +529,9 @@ function fullscreenButton(){
   const active=fullscreenActive(),available=fullscreenSupported();
   return '<button class="secondary" data-act="fullscreen" aria-pressed="'+active+'"'+(available?'':' disabled')+'>'+(available?(active?"Exit":"Enter")+' full screen':'Full screen unavailable')+'</button>';
 }
+function resolutionPicker(){
+  return '<label class="pause-resolution" title="Auto adapts to frame rate. High forces native resolution. Low saves performance."><span>Resolution</span><select id="pause-resolution">'+RESOLUTION_MODES.map(mode=>'<option value="'+mode+'"'+(mode===resolutionMode?' selected':'')+'>'+mode[0].toUpperCase()+mode.slice(1)+'</option>').join("")+'</select></label>';
+}
 function syncFullscreenButton(){
   const button=$("modal").querySelector('[data-act="fullscreen"]');
   if(!button)return;
@@ -909,7 +912,6 @@ function dialog(){
     body=merchant?vendor.credits.toLocaleString()+" CR available · Resuming ends this visit.":"";
     const controls=run.survivor?"Move with WASD, arrow keys, either stick, or drag on mobile. Collect crystals from fallen enemies. Break supply containers for health and credits.":"Move with WASD, arrow keys, either controller stick, or drag anywhere on the battlefield. Weapons fire automatically. Walk into striped containers or hit them with a weapon to collect supplies. "+Galaxy.sectors[world].site+" block movement. "+["Loose dunes slow movement.","Packed ice speeds movement.","Fern beds slow movement.","Shale beds slow movement.","Hot slag slows and damages you.","Use the catwalks to cross the reactor shafts.","The blue diamond marks the generator arena."][world];
     let extras="",purchaseButtons="",coop="",details="",pausedBody="";
-    if(hasItemAtlas())purchaseButtons+='<button class="secondary" data-act="guides" aria-pressed="'+profile.itemGuides+'">'+(profile.itemGuides?"Hide":"Show")+' item guides</button>';
     if(!testing&&!Coop.guest){
       if(merchant){
         for(const id of ["disc","booma"])if(!run.gear[id])purchaseButtons+='<button class="secondary" data-act="merchant" data-weapon="'+id+'" '+(vendor.credits<1000||run.slotCount(true)>=6||run.banned.has(id)?"disabled":"")+'>Buy '+gear[id][0]+' · 1,000 CR</button>';
@@ -928,7 +930,7 @@ function dialog(){
     }
     details+='<section class="evolutionlog"><strong>Controls and terrain</strong><p>'+controls+'</p></section>';
     const map='<section class="pause-map" data-nav-region aria-labelledby="pause-map-title"><div class="pause-map-head"><h3 id="pause-map-title">Sector overview</h3><button class="secondary" data-act="map-range" aria-pressed="false">Zoom in</button></div><canvas id="pause-map-canvas" role="img" aria-label="Sector overview of live objectives" aria-describedby="pause-map-desc"></canvas><p class="sr-only" id="pause-map-desc"></p><ul class="pause-map-legend" id="pause-map-legend" aria-label="Map legend"></ul><div class="pause-pickup-key" id="pause-pickup-key" role="group" aria-label="Pickup key" hidden></div></section>';
-    const primary='<div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button>'+fullscreenButton()+'<div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div><details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details></div>';
+    const primary='<div class="pause-primary"><button class="primary" data-act="resume">Resume mission</button>'+fullscreenButton()+'<div class="pause-audio" role="group" aria-label="Audio"><button class="secondary" data-act="audio" aria-pressed="'+sound+'">Sound '+(sound?"on":"off")+'</button><button class="secondary" data-act="music" aria-pressed="'+profile.music+'">Music '+(profile.music?"on":"off")+'</button></div>'+resolutionPicker()+'<details class="pause-more"><summary aria-controls="pause-detail-sheet">Mission details</summary></details></div>';
     const secondary='<div class="pause-secondary" role="group" aria-label="Mission actions">'+coop+(testing?'':'<button class="secondary" data-act="restart-pause">Restart mission</button>')+'<button class="secondary" data-act="home">Return to briefing</button></div>';
     buttons='<div class="pause-layout">'+pauseLoadout()+map+characterStats()+'<section class="pause-detail-sheet" id="pause-detail-sheet" aria-label="Mission details" tabindex="0" data-scroll>'+(pausedBody?'<p>'+pausedBody+'</p>':'')+details+'</section><div class="pause-controls" data-nav-region>'+primary+extras+secondary+'</div></div>';
     if(Coop.guest){
@@ -967,6 +969,9 @@ function dialog(){
   const focus=banishMode?modal.querySelector('[data-act="cancel-banish"]'):(modal.querySelector('[data-act="resume"],[data-act="restart"]')||modal.querySelector("[data-card],.redeploy-options summary")||modal.querySelector("button:not([data-pause-tip])"));
   focus?.focus({preventScroll:true});
 }
+$("modal").onchange=e=>{
+  if(e.target.closest?.("#pause-resolution"))setResolutionMode(e.target.value);
+};
 $("modal").onclick=e=>{
   const b=e.target.closest("button");if(b?.dataset.act==="close-chest"){closeChest();return}
   if(b?.hasAttribute("data-pause-tip")){b.focus({preventScroll:true});showPauseIconTip(b);return}
@@ -986,10 +991,7 @@ $("modal").onclick=e=>{
   else if(action==="banish-mode"||action==="cancel-banish"){banishMode=action==="banish-mode";drawChoiceMenu()}
   else if(action==="redraw"&&Coop.guest){Coop.redraw();b.disabled=true}
   else if(action==="redraw"||action==="skip"){run.draftAction(action);if(action==="redraw")choiceReadyAt=performance.now()+350;drawChoiceMenu()}
-  else if(action==="guides"){
-    profile.itemGuides=!profile.itemGuides;Campaign.saveProfile(profile);
-    b.setAttribute("aria-pressed",profile.itemGuides);b.textContent=(profile.itemGuides?"Hide":"Show")+" item guides";
-  }else if(action==="music"||action==="audio"){
+  else if(action==="music"||action==="audio"){
     if(action==="audio")toggleSound();
     else{profile.music=!profile.music;if(!profile.music)MenuMusic.stop();Campaign.saveProfile(profile)}
     const on=action==="audio"?sound:profile.music;
@@ -1150,7 +1152,7 @@ function setResolutionMode(mode){
   try{localStorage.setItem(RESOLUTION_KEY,mode)}catch{}
   renderQuality=1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();
   resize();
-  const select=$("resolution-select");if(select)select.value=resolutionMode;
+  for(const id of ["resolution-select","pause-resolution"]){const select=$(id);if(select)select.value=resolutionMode}
 }
 function nativeRenderRatio(dpr){return Math.min(2,dpr)}
 function ultraHDScreen(){
@@ -1447,7 +1449,7 @@ function draw(){
   if(run.fields.some(f=>f.k==="orbital"))Art.destroyer(g,ox+W*.71,oy+H*.15,2.4);
   for(const f of run.fields)if(f.k!=="gunship")CombatArt.field(g,f,run.t,reducedMotion,H/2);
   if(!reducedMotion)Splatter.draw(g,run,ox,oy,W,H,true);
-  const itemGuides=[],showItems=profile.itemGuides&&hasItemAtlas();
+  const itemGuides=[],showItems=hasItemAtlas();
   let nearestChest=null,chestDistance=Infinity;
   for(const d of run.drops){
     if(d.v<0){

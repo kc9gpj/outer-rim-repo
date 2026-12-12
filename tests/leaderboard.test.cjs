@@ -30,6 +30,7 @@ test("entry stores the leaderboard fields and combined flags",()=>{
   const entry=Leaderboard.entry(run({inverse:true,endless:true,cycle:2,mode:"lost"}));
   assert.equal(entry.mode,"endless");
   assert.equal(entry.pilot,14);
+  assert.equal(entry.world,4);
   assert.equal(entry.bosses,2);
   assert.equal(entry.damage,80000);
   assert.equal(entry.cleared,false);
@@ -58,8 +59,9 @@ test("submitting writes one best entry for a signed-in solo run",async()=>{
   })};
   const LB=fresh(),value=run();
   assert.equal(await LB.submit(value),true);
-  assert.equal(captured.path,"leaderboards/4/normal/user-1");
+  assert.equal(captured.path,"leaderboards/normal/user-1");
   assert.equal(captured.entry.score,29300);
+  assert.equal(captured.entry.world,4);
   assert.equal(captured.entry.cleared,true);
   assert.equal(await LB.submit(value),false);
   delete globalThis.testing;delete globalThis.Coop;delete globalThis.window;delete globalThis.localStorage;delete globalThis.FirebaseGame;

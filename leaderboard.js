@@ -5,7 +5,7 @@
   const MODES=["normal","hurry","inverse","endless"];
   const MODE_LABEL={normal:"Normal",hurry:"Hurry",inverse:"Inverse",endless:"Endless"};
   const MAX_WORLD=15;
-  let cloud=null,panel=null,mapSelect=null,modeButtons=[],list=null,own=null,signed=false,watching=false,boardWorld=0,boardMode="normal",request=0,topUnsub=null,ownUnsub=null,topRows=[],ownRow=null,currentUid="";
+  let cloud=null,panel=null,modeButtons=[],list=null,own=null,signed=false,watching=false,boardMode="normal",request=0,topUnsub=null,ownUnsub=null,topRows=[],ownRow=null,currentUid="";
 
   function modeOf(run){
     if(run.endless)return "endless";
@@ -30,7 +30,7 @@
   function entryOf(run){
     const {bosses,damage}=totals(run);
     return {
-      score:scoreOf(run),pilot:Number(run.pilot)||0,mode:modeOf(run),
+      score:scoreOf(run),pilot:Number(run.pilot)||0,world:Number(run.world)||0,mode:modeOf(run),
       fast:!!run.fast,inverse:!!run.inverse,endless:!!run.endless,
       cycle:run.endless?Math.max(1,Number(run.cycle)||1):0,
       time:Math.floor(Number(run.stageTime)||0),level:Math.max(1,Number(run.level)||1),
@@ -45,6 +45,10 @@
   function heroName(id){
     const roster=(typeof Galaxy!=="undefined"&&Galaxy.pilots)||(typeof pilots!=="undefined"&&pilots)||[];
     return roster[id]?.name||"Unknown";
+  }
+  function planetName(id){
+    const worlds=(typeof Galaxy!=="undefined"&&Galaxy.worlds)||[];
+    return worlds[id]?.[0]||"Unknown sector";
   }
   function heroColor(id){
     const roster=(typeof Galaxy!=="undefined"&&Galaxy.pilots)||(typeof pilots!=="undefined"&&pilots)||[];
@@ -72,7 +76,7 @@
       const {auth,dbSdk,ref}=await connection();
       const user=auth.currentUser;
       if(!user||user.isAnonymous)return false;
-      const path=ref("leaderboards/"+world+"/"+entry.mode+"/"+user.uid);
+      const path=ref("leaderboards/"+entry.mode+"/"+user.uid);
       await dbSdk.runTransaction(path,current=>{
         if(current&&Number(current.score)>=entry.score)return;
         return entry;
@@ -100,16 +104,19 @@
       const rank=document.createElement("span"),who=document.createElement("span"),points=document.createElement("span");
       rank.className="lb-rank";rank.textContent=String(index+1);
       who.className="lb-hero";
-      const dot=document.createElement("i");dot.style.background=heroColor(row.pilot);who.append(dot,document.createTextNode(heroName(row.pilot)));
+      const dot=document.createElement("i"),name=document.createElement("span"),map=document.createElement("small");
+      dot.style.background=heroColor(row.pilot);name.className="lb-name";name.textContent=heroName(row.pilot);
+      map.className="lb-map";map.textContent=" · "+planetName(row.world);
+      who.append(dot,name,map);
       points.className="lb-score";points.textContent=Number(row.score||0).toLocaleString();
       const label=MODE_LABEL[row.mode]||boardMode;
-      li.title=heroName(row.pilot)+" · "+label+" · "+clock(row.time)+" · Level "+row.level+(row.cleared?" · Cleared":"");
+      li.title=heroName(row.pilot)+" · "+planetName(row.world)+" · "+label+" · "+clock(row.time)+" · Level "+row.level+(row.cleared?" · Cleared":"");
       if(row.uid===uid)li.classList.add("own");
       li.append(rank,who,points);
       list.append(li);
     });
     if(own){
-      own.textContent=ownRow?("Your best: "+Number(ownRow.score||0).toLocaleString()+" · "+heroName(ownRow.pilot)+" · "+clock(ownRow.time)):"Your best: none yet";
+      own.textContent=ownRow?("Your best: "+Number(ownRow.score||0).toLocaleString()+" · "+heroName(ownRow.pilot)+" · "+planetName(ownRow.world)+" · "+clock(ownRow.time)):"Your best: none yet";
     }
   }
   function titleVisible(){
@@ -131,7 +138,7 @@
       const user=auth.currentUser;
       if(!user||user.isAnonymous){signed=false;panel.hidden=true;return}
       currentUid=user.uid;
-      const base="leaderboards/"+boardWorld+"/"+boardMode;
+      const base="leaderboards/"+boardMode;
       topUnsub=dbSdk.onValue(dbSdk.query(ref(base),dbSdk.orderByChild("score"),dbSdk.limitToLast(5)),snap=>{
         if(token!==request)return;
         topRows=Object.entries(snap.val()||{}).map(([uid,value])=>({uid,...value})).sort((a,b)=>Number(b.score)-Number(a.score));
@@ -165,21 +172,9 @@
     if(panel)return;
     panel=document.getElementById("leaderboard");
     if(!panel)return;
-    mapSelect=document.getElementById("leaderboard-map");
     modeButtons=[...panel.querySelectorAll("[data-mode]")];
     list=document.getElementById("leaderboard-list");
     own=document.getElementById("leaderboard-own");
-    const worlds=(typeof Galaxy!=="undefined"&&Galaxy.worlds)||[];
-    if(mapSelect){
-      mapSelect.replaceChildren(...worlds.map((planet,id)=>{
-        const option=document.createElement("option");
-        option.value=String(id);option.textContent=planet[0];
-        return option;
-      }));
-      const current=typeof world==="number"&&worlds[world]?world:0;
-      mapSelect.value=String(current);boardWorld=current;
-      mapSelect.onchange=()=>{boardWorld=Number(mapSelect.value)||0;load()};
-    }
     const preferred=typeof profile!=="undefined"&&profile?(profile.endless?"endless":profile.inverse?"inverse":profile.fast?"hurry":"normal"):"normal";
     boardMode=MODES.includes(preferred)?preferred:"normal";
     for(const button of modeButtons){

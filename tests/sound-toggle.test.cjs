@@ -41,12 +41,29 @@ test("the sound control updates the combat audio mute state in both directions",
 
 test("changing pause preferences keeps the current zoom, details and focus",()=>{
   const app=fs.readFileSync(require.resolve("../app.js"),"utf8"),modal={};
-  const context={run:{mode:"paused"},$:()=>modal,profile:{music:true,itemGuides:true},sound:true,choiceLocked:()=>false,Campaign:{saveProfile(){}},MenuMusic:{stop(){}},toggleSound(){context.sound=false},dialog(){assert.fail("replacing the dialog resets the map and details")}};
+  const context={run:{mode:"paused"},$:()=>modal,profile:{music:true},sound:true,choiceLocked:()=>false,Campaign:{saveProfile(){}},MenuMusic:{stop(){}},toggleSound(){context.sound=false},dialog(){assert.fail("replacing the dialog resets the map and details")}};
   vm.runInNewContext(app.slice(app.indexOf('$("modal").onclick='),app.indexOf('function showPauseIconTip')),context);
-  for(const [act,label] of [["audio","Sound off"],["music","Music off"],["guides","Show item guides"]]){
+  for(const [act,label] of [["audio","Sound off"],["music","Music off"]]){
     const b={dataset:{act},closest(){return this},hasAttribute:()=>false,setAttribute(k,v){this[k]=String(v)}};
     modal.onclick({target:b});
     assert.equal(b.textContent,label);
     assert.equal(b["aria-pressed"],"false");
   }
+});
+
+test("the pause resolution picker applies the selected mode",()=>{
+  const app=fs.readFileSync(require.resolve("../app.js"),"utf8"),modal={};
+  let mode=null;
+  const context={run:{mode:"paused"},$:()=>modal,profile:{music:true},sound:true,choiceLocked:()=>false,Campaign:{saveProfile(){}},MenuMusic:{stop(){}},toggleSound(){},setResolutionMode:value=>{mode=value},dialog(){}};
+  vm.runInNewContext(app.slice(app.indexOf('$("modal").onchange='),app.indexOf('function showPauseIconTip')),context);
+  modal.onchange({target:{value:"low",closest:selector=>selector==="#pause-resolution"?{}:null}});
+  assert.equal(mode,"low");
+  modal.onchange({target:{value:"high",closest:()=>null}});
+  assert.equal(mode,"low");
+});
+
+test("item guides have no hide control and follow the atlas unlock",()=>{
+  const app=fs.readFileSync(require.resolve("../app.js"),"utf8");
+  assert.ok(!app.includes('data-act="guides"'));
+  assert.ok(app.includes("showItems=hasItemAtlas()"));
 });
