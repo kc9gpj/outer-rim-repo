@@ -1152,7 +1152,7 @@ body:has(#menu:not([hidden]),#shop:not([hidden]),#unlocks:not([hidden]),#lobby:n
 #menu .pilot .role,#menu .pilot strong { overflow-wrap:anywhere; }
 #menu .pilot[data-recruit=true] .role,.intel-unlock { color:#ffd08b; }
 #menu .roster-body #operative-intel { display:flex; flex-direction:column; align-items:stretch; padding:16px; gap:12px; border-left-color:#d9aa67; }
-#operative-portrait { display:block; width:100%; height:clamp(90px,18vh,165px); object-fit:cover; object-position:50% 35%; image-rendering:pixelated; }
+#operative-portrait { display:block; flex:none; width:auto; height:clamp(150px,23vh,196px); aspect-ratio:1; margin:0 auto; object-fit:contain; border:1px solid #384b57; border-radius:4px; }
 #trait > [aria-hidden=true] { display:none; }
 #trait .intel-name { font-size:20px; line-height:1.2; margin-bottom:10px; }
 #trait .intel-base { padding-bottom:10px; border-bottom:1px solid #3c4c57; }
