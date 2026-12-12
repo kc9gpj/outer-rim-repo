@@ -9,7 +9,9 @@
     },
     "publicRooms": {
       ".read": "auth != null",
-      ".indexOn": ["updated"],
+      ".indexOn": [
+        "updated"
+      ],
       "$room": {
         ".write": "auth != null && (root.child('rooms').child($room).child('owner').val() === auth.uid || (data.child('owner').val() === auth.uid && !newData.exists()))",
         ".validate": "newData.hasChildren(['owner','ticket','world','fast','elapsed','updated']) && newData.child('owner').val() === auth.uid && newData.child('ticket').isString() && newData.child('world').isNumber() && newData.child('world').val() >= 0 && newData.child('world').val() < 15 && newData.child('fast').isBoolean() && newData.child('elapsed').isNumber() && newData.child('updated').val() === now"
@@ -25,6 +27,20 @@
         },
         "answer": {
           ".read": "auth != null && data.parent().child('seat').child('uid').val() === auth.uid"
+        }
+      }
+    },
+    "leaderboards": {
+      "$world": {
+        "$mode": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+          ".indexOn": [
+            "score"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+            ".validate": "newData.hasChildren(['score','pilot','mode','time','level','kills','bosses','damage','cleared','at','fast','inverse','endless','cycle']) && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('pilot').isNumber() && newData.child('pilot').val() >= 0 && newData.child('pilot').val() < 21 && newData.child('mode').isString() && newData.child('mode').val() === $mode && newData.child('time').isNumber() && newData.child('time').val() >= 0 && newData.child('level').isNumber() && newData.child('level').val() >= 1 && newData.child('kills').isNumber() && newData.child('kills').val() >= 0 && newData.child('bosses').isNumber() && newData.child('bosses').val() >= 0 && newData.child('damage').isNumber() && newData.child('damage').val() >= 0 && newData.child('cleared').isBoolean() && newData.child('at').isNumber() && newData.child('fast').isBoolean() && newData.child('inverse').isBoolean() && newData.child('endless').isBoolean() && newData.child('cycle').isNumber() && newData.child('cycle').val() >= 0"
+          }
         }
       }
     }

@@ -68,7 +68,7 @@
     finally{busy=false;if(pending){pending=false;schedule()}}
   }
   async function load(){return cloud=await FirebaseGame.init()}
-  function connected(){if(!localStorage.getItem(key))localStorage.setItem(key,"null");button.textContent="Sign out";schedule()}
+  function connected(){if(!localStorage.getItem(key))localStorage.setItem(key,"null");button.textContent="Sign out";window.dispatchEvent(new Event("cloudconnected"));schedule()}
   function reloadAfterReset(){
     run=null;activeSince=null;sessionMs=lastTimeSave=0;
     location.reload();
@@ -80,7 +80,7 @@
       const {auth,authSdk}=await load();
       if(auth.currentUser&&!auth.currentUser.isAnonymous){
         await authSdk.signOut(auth);await authSdk.signInAnonymously(auth);
-        button.textContent="Sign in with Google";status.textContent="Signed out.";return;
+        button.textContent="Sign in with Google";status.textContent="Signed out.";window.dispatchEvent(new Event("clouddisconnected"));return;
       }
       await authSdk.signInWithPopup(auth,new authSdk.GoogleAuthProvider());
       connected();
