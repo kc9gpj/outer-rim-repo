@@ -2,6 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
+globalThis.Doctrine=require('../doctrines.js');
 const Galaxy=require('../engine.js');
 
 const appSource=fs.readFileSync(require.resolve('../app.js'),'utf8');
@@ -72,4 +73,20 @@ test('restart is ignored outside a host paused mission',()=>{
     restart();
     assert.deepEqual(calls,[]);assert.deepEqual(events,[]);
   }
+});
+
+test('restarting a resumed solo run keeps its modes and doctrines without changing the briefing',()=>{
+  const {context, restart}=restartContext();
+  const run=new Galaxy.Survivor(0,0),profile={fast:false,inverse:false,endless:false,doctrines:[],journal:{relics:[],doctrines:['niman']}};
+  Object.assign(run,{mode:'paused',fast:true,inverse:true,endless:true,forceRecall:true,doctrineSelection:['niman']});
+  const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id)};
+  Object.assign(context,{run,profile,Galaxy,Doctrine:globalThis.Doctrine,Campaign:{...context.Campaign,playableSector:()=>0,bank:()=>({merchant:{}})},worlds:Galaxy.worlds,world:0,pilot:0,performance,crypto,MenuMusic:{stop(){}},SectorMusic:{stop(){}},TerrainArt:{prepare(){}},document:{},keys:new Set(),$,stopInquisitorOutro(){},unlockAudio(){},merchantLocation(){},resize(){},hud(){},menuCue(){}});
+  vm.runInContext(appSource.slice(appSource.indexOf('function start(restored='),appSource.indexOf('$("launch").onclick=')),context);
+  context.Coop.redeploy=()=>context.start();
+  restart();
+  assert.notEqual(context.run,run);
+  assert.deepEqual([context.run.fast,context.run.inverse,context.run.endless,context.run.forceRecall],[true,true,true,true]);
+  assert.deepEqual(context.run.doctrineSelection,['niman']);
+  assert.equal(profile.fast,false);
+  assert.deepEqual(profile.doctrines,[]);
 });

@@ -113,3 +113,14 @@ test("all sectors render pickups on an aspect-correct overview and support a clo
     assert.ok(!PauseMap.collect(run).some(p=>p.x===20&&p.y===40&&p.category==="item"));
   }
 });
+
+test("the Bacta map tooltip matches healing with and without Soresu",()=>{
+  const app=require("node:fs").readFileSync(require.resolve("../app.js"),"utf8");
+  const run=new Galaxy.Survivor(0,0);
+  const effect=require("node:vm").runInNewContext(app.slice(app.indexOf("const pausePickupEffects="),app.indexOf("function pausePickupIcon("))+";pausePickupEffect",{run});
+  for(const active of [false,true]){
+    run.doctrineEffects=active?new Set(["heal"]):new Set();
+    run.hp=1;run.collectBacta();
+    assert.ok(effect("bacta").includes((run.hp-1)+" HP"));
+  }
+});

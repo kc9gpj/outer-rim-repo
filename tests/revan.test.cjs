@@ -67,3 +67,11 @@ test('Force Dominion halves custom duel and walker health without legacy damage 
     assert.equal(e.hp,before*.5,kind);assert.equal(r.kills,0);
   }
 });
+
+test('the weapon tracker explains how to find Force Stasis before its first pickup',()=>{
+  const source=fs.readFileSync(require.resolve('../unlocks.js'),'utf8');
+  const rows=vm.runInNewContext(source.slice(source.indexOf('function rows('),source.indexOf('function render('))+';rows',{Galaxy,gear:Galaxy.gear,Campaign:campaign()});
+  const weapons=rows('Weapons');
+  assert.ok(weapons.every(([,done,hint])=>done||hint));
+  assert.match(weapons.find(([name])=>name===Galaxy.gear.stasisBeam[0])[2],/ion charge/i);
+});

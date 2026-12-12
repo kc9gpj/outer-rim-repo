@@ -68,3 +68,14 @@ test("crowded-cell fallback retains the original list and exact ordered piercing
   const ordered=[enemies[89].id,enemies[87].id,enemies[88].id,enemies[86].id];
   assert.deepEqual(hits,Array.from({length:8},()=>ordered).flat());
 });
+
+test("successive candidate queries preserve order across word boundaries and a crowded fallback",()=>{
+  const run=new Survivor(),targets=Array.from({length:101},(_,id)=>({id,x:600,y:0,r:1,hp:1}));
+  const near=[0,31,32,63,64,100];
+  for(const id of near)targets[id].x=id%2?-1:1;
+  const grid=run.shotGrid(targets),query=x=>run.shotCandidates(grid,x,0,{x,y:0,radius:2,size:1});
+  assert.deepEqual(query(0).map(e=>e.id),near);
+  assert.equal(query(600),targets);
+  assert.deepEqual(query(300),[]);
+  assert.deepEqual(query(0).map(e=>e.id),near);
+});

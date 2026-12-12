@@ -447,3 +447,20 @@ test('Niman counts the slot freed by a chest union immediately',()=>{
   assert.equal(run.stats.power,2);
   assert.equal(run.stats.cooldown,.6);
 });
+
+test('Twin Blades never re-equips a banished or sealed counterpart',()=>{
+  for(const [first,other] of [['dl44','holdout'],['redWing','goldWing']]){
+    const run=new Galaxy.Survivor(0,0);
+    run.draftUnlocks=[first,other];
+    run.setDoctrines(['twins','niman']);
+    if(other==='goldWing')run.equip({},[other]);
+    else{
+      run.mode='choice';run.cards=[other];
+      run.draftAction('banish',other);
+    }
+    run.upgrade(first);
+    assert.equal(run.gear[first],1);
+    assert.ok(run.banned.has(other));
+    assert.equal(run.gear[other],undefined);
+  }
+});

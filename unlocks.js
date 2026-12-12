@@ -30,7 +30,7 @@
       return rows.map(([name,earned,hint])=>[name,earned,earned?"Unlocked":hint]);
     }
     const hints={
-      throw:"Find a seismic charge or a Geonosis gunship pickup",pulse:counter(j.totals[5],5,"bacta pickups"),rockets:counter(j.totals[4],20,"caches opened"),lightning:counter(j.totals[0],5000,"enemies defeated"),disc:counter(j.totals[2],3000,"troopers defeated"),booma:counter(j.totals[3],3000,"horned sentries defeated"),
+      stasisBeam:"Find an Ion charge",throw:"Find a seismic charge or a Geonosis gunship pickup",pulse:counter(j.totals[5],5,"bacta pickups"),rockets:counter(j.totals[4],20,"caches opened"),lightning:counter(j.totals[0],5000,"enemies defeated"),disc:counter(j.totals[2],3000,"troopers defeated"),booma:counter(j.totals[3],3000,"horned sentries defeated"),
       mind:"Survive 20 minutes",goldWing:"Survive 10 minutes",redWing:"Reach Gold Squadron VII",caster:"Survive 5 minutes with Chewbacca",fault:"Survive 15 minutes with Kit Fisto",staff:"Survive 15 minutes with Maul",sundering:"Survive 15 minutes with Anakin",dl44:"Survive 10 minutes with Han",holdout:"Survive 15 minutes with Han",
       core:"Survive 1 minute",bacta:"Survive 5 minutes with Ahsoka",cell:"Hold six different weapons",emitter:"Reach Incendiary Grenade IV",accelerator:"Reach Voltaic Orbit IV",stasis:"Reach Bowcaster VII",splitter:"Reach E-11 VII",boots:"Reach operative level 5",archive:"Reach operative level 10",magnet:"Find a tractor beacon",luck:"Find a lucky clover",ration:"Find a Salvage Contract",beacon:"Survive 30 minutes with Grievous",rescue:"Survive 20 minutes with Luke",vault:"Hold six evolved weapons"
     };
@@ -46,15 +46,25 @@
     });
   }
   function render(){
-    const entries=rows(current);
-    $("unlock-count").textContent=entries.filter(([,done])=>done).length+" / "+entries.length;
-    $("unlock-list").replaceChildren(...entries.map(([name,done,hint])=>{
+    const entries=rows(current),earned=entries.filter(([,done])=>done).length;
+    const remaining=$("remaining-only").getAttribute("aria-pressed")==="true";
+    $("unlock-count").textContent=earned+" / "+entries.length+" unlocked";
+    $("unlock-progress").max=entries.length;$("unlock-progress").value=earned;
+    $("unlock-list").replaceChildren(...entries.filter(([,done])=>!remaining||!done).map(([name,done,hint])=>{
       const li=document.createElement("li"),label=document.createElement("strong"),detail=document.createElement("small");
       label.textContent=name;detail.textContent=hint;
       li.classList.toggle("earned",done);li.append(label,detail);return li;
     }));
+    if(!$("unlock-list").children.length){
+      const li=document.createElement("li");li.textContent="All "+current.toLowerCase()+" unlocked.";$("unlock-list").append(li);
+    }
+    $("unlock-space").scrollTop=0;
     for(const b of $("unlock-groups").children)b.setAttribute("aria-pressed",String(b.textContent===current));
   }
+  $("remaining-only").onclick=()=>{
+    const button=$("remaining-only");
+    button.setAttribute("aria-pressed",button.getAttribute("aria-pressed")!=="true");render();
+  };
   for(const group of groups){
     const b=document.createElement("button");b.className="secondary";b.textContent=group;
     b.onclick=()=>{current=group;render()};$("unlock-groups").append(b);

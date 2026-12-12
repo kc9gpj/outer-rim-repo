@@ -34,6 +34,17 @@ test('WASD remains movement input during active gameplay',()=>{
   assert.deepEqual([...m.context.keys],['w','a','s','d']);assert.equal(m.document.activeElement,m.controls[1]);
 });
 
+test('arrow keys scroll a long unlock list before moving focus',()=>{
+  const m=menu(),list=m.controls[1];
+  Object.assign(m.$('unlocks'),{hidden:false,contains:el=>el===list});
+  Object.assign(list,{hasAttribute:key=>key==='data-scroll',clientHeight:100,scrollHeight:400,scrollTop:0});
+  m.press('ArrowDown');
+  assert.ok(list.scrollTop>0);
+  assert.equal(m.document.activeElement,list);
+  m.press('ArrowUp');
+  assert.equal(list.scrollTop,0);
+});
+
 test('arrow keys move by row and column through grids',()=>{
   const cells=Array.from({length:9},(_,i)=>({id:i,getClientRects:()=>[{}],getBoundingClientRect:()=>({left:(i%3)*100,top:Math.floor(i/3)*50,width:100,height:40,right:(i%3)*100+100,bottom:Math.floor(i/3)*50+40})}));
   const document={activeElement:cells[4]};

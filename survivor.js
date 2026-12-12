@@ -492,7 +492,7 @@ function createSurvivorRules(Galaxy,data){
       if(this.gear[k]===9)this.airWingRank=(this.airWingRank||1)+1;else this.gear[k]=this.nextRank(k);this.lastUpgrade=k;if(this.slotCount(true)>1)this.usedMultipleWeapons=true;
       if(this.doctrine("pairs")){
         const pair={dl44:"holdout",holdout:"dl44",goldWing:"redWing",redWing:"goldWing"}[k];
-        if(pair&&!this.gear[pair]&&!this.consumedGear?.[pair])this.gear[pair]=1;
+        if(pair&&!this.gear[pair]&&!this.banned.has(pair)&&!this.consumedGear?.[pair])this.gear[pair]=1;
       }
       this.refreshStats();
     }
@@ -1350,26 +1350,34 @@ function createSurvivorRules(Galaxy,data){
         const cell=column.get(y);
         if(cell)cell.push(i);else column.set(y,[i]);
       }
-      return {cells,size,targets,radius};
+      return {cells,size,targets,radius,mask:new Uint32Array(Math.ceil(targets.length/32))};
     }
     shotCandidates(grid,fromX,fromY,s){
-      const {cells,size,targets}=grid;
+      const {cells,size,targets,mask}=grid;
       if(!cells)return targets;
       const r=(s.radius||7)*s.size+grid.radius;
       const minX=Math.floor((Math.min(fromX,s.x)-r)/size),maxX=Math.floor((Math.max(fromX,s.x)+r)/size);
       const minY=Math.floor((Math.min(fromY,s.y)-r)/size),maxY=Math.floor((Math.max(fromY,s.y)+r)/size);
       if((maxX-minX+1)*(maxY-minY+1)>targets.length)return targets;
-      const indices=[];
+      mask.fill(0);
+      let count=0;
       for(let x=minX;x<=maxX;x++){
         const column=cells.get(x);if(!column)continue;
         for(let y=minY;y<=maxY;y++){
           const cell=column.get(y);
           if(!cell)continue;
-          if(indices.length+cell.length>targets.length/3)return targets;
-          indices.push(...cell);
+          if((count+=cell.length)>targets.length/3)return targets;
+          for(const i of cell)mask[i>>>5]|=1<<(i&31);
         }
       }
-      return indices.sort((a,b)=>a-b).map(i=>targets[i]);
+      const candidates=[];
+      for(let i=0;i<mask.length;i++){
+        for(let bits=mask[i];bits;bits&=bits-1){
+          const lowest=31-Math.clz32(bits&-bits);
+          candidates.push(targets[i*32+lowest]);
+        }
+      }
+      return candidates;
     }
     advanceWeapons(dt){
       this.tickDoctrines();
