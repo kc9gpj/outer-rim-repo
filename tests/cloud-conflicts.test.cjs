@@ -6,10 +6,11 @@ const Galaxy=require('../engine.js');
 
 function device(box){
   const data=new Map(),elements=new Map();
-  const localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size}};
+  const localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>{if(k===box.failKey)throw Error('quota');data.set(k,v)},removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size}};
   const $=id=>{if(!elements.has(id))elements.set(id,{hidden:true,textContent:''});return elements.get(id)};
   const context=vm.createContext({Galaxy,localStorage,crypto:require('node:crypto').webcrypto,Event,structuredClone,$,run:null,savedMission:null,pilot:0,world:0,worlds:Galaxy.worlds,pilots:Galaxy.pilots,missionTime:String,select(){},setTimeout:()=>1,clearTimeout(){},window:{addEventListener(){}},location:{reload(){}},CoopSync:{pack:async s=>s,unpack:async s=>s}});
   vm.runInContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';globalThis.Campaign=Campaign;globalThis.profile=Campaign.profile()',context);
+  context.document={getElementById:$};
   context.FirebaseGame={init:async()=>({auth:{currentUser:{uid:'test-player',isAnonymous:false}},ref:p=>p,dbSdk:{get:async()=>{if(box.offline)throw Error('offline');return {val:()=>structuredClone(box.remote)}},runTransaction:async(p,change)=>{const value=change(structuredClone(box.remote));if(value===undefined)return {committed:false};box.remote=structuredClone(value);return {committed:true}}}})};
   vm.runInContext(fs.readFileSync(require.resolve('../cloud-save.js'),'utf8').replace(/\}\)\(\);\s*$/,'globalThis.cloudTest={sync,load};})();'),context);
   return {context,Campaign:context.Campaign,$};
@@ -129,4 +130,92 @@ test('sector boss and mode-specific clears survive the cloud sync path on anothe
   assert.equal(b.Campaign.sectorCompletion(0,restored).find(e=>e.name.startsWith('Hurry clear')).done,false);
   assert.equal(b.Campaign.sectorCompletion(5,restored).find(e=>e.name.startsWith('Hurry 25-min')).done,true);
   assert.equal(b.Campaign.sectorCompletion(1,restored).find(e=>e.name.startsWith('Hurry 25-min')).done,false);
+});
+
+test('malformed cloud journals cannot replace a usable local campaign',async()=>{
+  for(const key of ['maps','totals']){
+    const box={remote:null},a=device(box);
+    await a.context.cloudTest.load();
+    a.Campaign.settle({missionId:'safe-local',credits:800});
+    await a.context.cloudTest.sync();
+    const before=JSON.stringify(a.Campaign.progress()),corrupt=JSON.parse(box.remote.data);
+    corrupt.journal[key]=null;
+    box.remote={revision:box.remote.revision+1,data:JSON.stringify(corrupt)};
+    await a.context.cloudTest.sync();
+    assert.equal(JSON.stringify(a.Campaign.progress()),before);
+    assert.match(a.$('cloud-status').textContent,/unavailable/);
+  }
+});
+
+test('restoring invalid campaign structure fails before changing local storage',()=>{
+  for(const corrupt of [
+    data=>data.journal.owned={},
+    data=>data.journal.missions=[],
+    data=>data.journal.draftUnlocks='saber',
+    data=>data.journal.collection=[{}],
+    data=>data.journal.totals=['invalid',0,0,0],
+    data=>data.journal.missions={broken:'invalid'},
+    data=>data.bank.credits='800',
+    data=>data.bank.ranks=[],
+    data=>data.bank.paid=null,
+    data=>data.bank.spent={redraw:'800'},
+    data=>data.bank.merchant={mission:'old',items:['missing']}
+  ]){
+    const a=device({remote:null});
+    a.Campaign.settle({missionId:'safe-local',credits:800});
+    const before=JSON.stringify(a.Campaign.progress()),data=JSON.parse(before);
+    corrupt(data);
+    assert.throws(()=>a.Campaign.restoreProgress(data),/Invalid campaign save/);
+    assert.equal(JSON.stringify(a.Campaign.progress()),before);
+  }
+});
+
+test('cloud restore accepts historical empty counter slots without counting old pickups again',()=>{
+  const a=device({remote:null}),data=a.Campaign.freshProgress();
+  data.journal.totals=[0,0,0,0,null,5];
+  data.journal.missions.recent=[0,0,0,0,null,5];
+  a.Campaign.restoreProgress(data);
+  const p=a.Campaign.profile();
+  a.Campaign.record(p,'recent',0,{counts:[0,0,0,0,0,6]});
+  a.Campaign.saveProfile(p);
+  assert.equal(a.Campaign.profile().journal.totals[5],6);
+});
+
+test('corrupt checkpoint containers cannot poison campaign cloud sync',async()=>{
+  for(const [key,value] of [['timer','invalid'],['timer',[]],['gear',[]],['shots',{}]]){
+    const box={remote:null},a=device(box);
+    await a.context.cloudTest.load();
+    a.Campaign.settle({missionId:'safe-local',credits:800});
+    const run=new Galaxy.Survivor(0,0);run.missionId='bad-checkpoint';run.mode='paused';
+    assert.ok(a.Campaign.checkpoint(run));
+    const data=a.Campaign.missionSave();
+    data.state[key]=value;
+    assert.ok(a.Campaign.replaceMission(data));
+    assert.equal(a.Campaign.restore(),null);
+    assert.equal(a.Campaign.missionSave(),null);
+    await a.context.cloudTest.sync();
+    assert.equal(a.Campaign.bank().credits,800);
+    assert.equal(JSON.parse(box.remote.data).bank.credits,800);
+    assert.equal(box.remote.mission,undefined);
+    assert.ok(a.context.localStorage.getItem('outerrim.mission.v2'));
+  }
+});
+
+test('a failed cloud restore preserves the previous profile, bank and play-time records',()=>{
+  for(const failKey of ['outerrim.quartermaster.v2','outerrim.v2.playtime.cloud']){
+    const box={remote:null},a=device(box),p=a.Campaign.profile();
+    p.journal.maps.push(1);p.journal.totals[0]=500;
+    a.Campaign.saveProfile(p);a.Campaign.settle({missionId:'safe-local',credits:800});a.Campaign.savePlayTime(12000);
+    const before=JSON.stringify(a.Campaign.progress()),remote=a.Campaign.freshProgress();remote.bank.credits=100;remote.playTime=60000;
+    const changed=[];
+    a.context.dispatchEvent=event=>{if(event.type==='campaignchange')changed.push(JSON.stringify(a.Campaign.progress()))};
+    box.failKey=failKey;
+    assert.throws(()=>a.Campaign.restoreProgress(remote),/Local saving unavailable/);
+    box.failKey=null;
+    assert.equal(JSON.stringify(a.Campaign.progress()),before);
+    assert.deepEqual(changed,[]);
+    a.Campaign.restoreProgress(remote);
+    assert.equal(changed.length,1);
+    assert.equal(JSON.parse(changed[0]).bank.credits,100);
+  }
 });

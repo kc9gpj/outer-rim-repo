@@ -78,6 +78,7 @@ const Coop=(()=>{
   }
   function rewards(){
     const share=mate.share;
+    share.credits=Math.floor(mate.creditCents/100);
     for(const camp of [run.rescue,run.secondRescue]){
       if(camp?.state==="rescued"&&!mate.priorRescues.has(camp.pilot)&&!share.recruits.includes(camp.pilot)){
         share.recruits.push(camp.pilot);
@@ -87,13 +88,13 @@ const Coop=(()=>{
     if(run.survivor&&(run.t>=(mate.nextEvidence||0)||!share.evidence||run.mode==="won"||run.mode==="lost")){
       mate.nextEvidence=run.t+5;
       const personal=Campaign.evidence(mate);
+      personal.credits=share.credits;
       personal.counts[0]=run.kills;
       personal.counts[2]=run.trooperKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
       share.evidence={...personal,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,inverse:run.inverse===true,cycle:run.cycle||1,doctrines:run.foundDoctrines||[],vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
     }
     share.won=run.mode==="won";
     share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
-    share.credits=Math.floor(mate.creditCents/100);
     return share;
   }
   function attach(resume,redraw=0,doctrines=[],doctrineSlots=null){
@@ -295,6 +296,7 @@ const Coop=(()=>{
     const state={reward:rewards()};
     for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","need","kills","level","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
     for(const k of ["stats","doctrineSelection","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
+    state.credits=state.reward.credits;
     state.shots=run.shots;state.fields=mate.fields.length?run.fields.concat(mate.fields):run.fields;state.fx=run.fx;
     state.cacheDamage=run.survivor?[]:(mate.downed?run.crates:mate.crates).filter(c=>c.hp<c.maxHp).map(c=>[c.id,c.hp]);
     if(mate.downed){state.x=run.x;state.y=run.y}

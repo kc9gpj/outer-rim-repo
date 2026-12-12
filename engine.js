@@ -47,7 +47,7 @@ const Galaxy = (() => {
     else if(!actor.walkWeight)actor.walkCycle=0;
   }
   const relicNames=["Field manual","Quartermaster cipher","Galactic atlas","Force chronometer","Jedi star chart","Signal amplifier","Merchant transponder","Kyber signet","Forbidden archive","Imperial testament","Memory prism"];
-  const sectorTheme=id=>[2,5,4,5,3,1,6,5][id-7]??id;
+  const sectorTheme=id=>id<7?id:[2,5,4,5,3,1,6,5][id-7]??id;
   const enemyVoices=[
     ["womprat","raider","droid","droid"],
     ["trooper","wampa","droid","droid"],
@@ -894,7 +894,7 @@ const Galaxy = (() => {
     updateCoopRevival(){
       const mate=this.wingmate;
       if(!mate||this.mode==="won"||this.mode==="lost")return;
-      if(this.downed&&mate.downed){this.mode=this.reaperTime?"won":"lost";if(this.mode==="won")this.inquisitorCaught=true;this.reviveChest=null;return}
+      if(this.downed&&mate.downed){this.mode=this.reaperTime?"won":"lost";if(this.mode==="won"&&!this.endless)this.inquisitorCaught=true;this.reviveChest=null;return}
       if(!this.downed&&!mate.downed)return;
       const survivor=this.downed?mate:this, fallen=this.downed?this:mate;
       if(!this.reviveChest){
@@ -2212,7 +2212,7 @@ const Galaxy = (() => {
       if(!this.survivor&&!(this.world===6&&this.boss)&&this.combatTime>=this.nextElite&&this.stageTime<duration){for(let i=0;i<(this.world===1?1:2);i++)this.spawn(this.world===6?i:1,1);this.nextElite=120+180*(1+Math.floor((this.combatTime-120)/180))}
       if(this.world===6&&!this.training&&!this.boss){
         if(Math.hypot(this.x-1920,this.y)<=225){
-          this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=140*this.enemyPace;maul.hp=maul.maxHp=39000*this.threat;this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
+          this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=140*this.enemyPace;maul.hp=maul.maxHp=39000*this.threat*(this.survivor?this.enemyHealthMultiplier:1);this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
         }
       }
 

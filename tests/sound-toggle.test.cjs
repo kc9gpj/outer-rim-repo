@@ -1,0 +1,40 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+
+test("sound off stops existing media clips and silences Web Audio without undoing seismic quiet",()=>{
+  const players=[];
+  class Audio{
+    constructor(src){this.src=src;this.paused=true;this.muted=false;players.push(this)}
+    pause(){this.paused=true}
+    play(){this.paused=false;return Promise.resolve()}
+  }
+  const api=vm.runInNewContext(fs.readFileSync(require.resolve("../feedback.js"),"utf8")+";CombatAudio",{Audio});
+  const audio={currentTime:1,destination:{},createGain:()=>({gain:{value:1},connect(){}})},run={events:new Set()};
+  const master=api.output(audio);
+  api.play(audio,"vaderBreath",run);api.play(audio,"atatFire",run);
+  const voice=players.find(p=>p.src.includes("vader-breath")),map=players.find(p=>p.src.includes("atat-fire"));
+  assert.equal(voice.paused,false);
+  assert.equal(map.paused,false);
+  api.setQuiet(true);
+  assert.equal(map.muted,true);
+  api.setMuted(true);
+  assert.equal(master.gain.value,0);
+  assert.ok(players.every(p=>p.paused&&p.muted));
+  api.setQuiet(false);
+  assert.ok(players.every(p=>p.muted));
+  const count=players.length;
+  api.play(audio,"sidiousCackle",run);
+  assert.equal(players.length,count);
+  api.setQuiet(true);api.setMuted(false);
+  assert.equal(master.gain.value,1);
+  assert.equal(voice.paused,true);
+  assert.equal(voice.muted,false);
+  assert.equal(map.muted,true);
+});
+
+test("the sound control updates the combat audio mute state in both directions",()=>{
+  const states=[];
+  const context=vm.createContext({sound:true,profile:{sound:true},SectorMusic:{stop(){}},MenuMusic:{stop(){}},CombatAudio:{setMuted:value=>states.push(value)},Campaign:{saveProfile(){}},stopInquisitorOutro(){},unlockAudio(){},menuCue(){}});
+  const app=fs.readFileSync(require.resolve("../app.js"),"utf8");
+  vm.runInContext(app.match(/function toggleSound\(\)\{[^\n]+/)[0]+";toggleSound();toggleSound()",context);
+  assert.deepEqual(states,[true,false]);
+});

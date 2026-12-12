@@ -19,7 +19,7 @@ const CombatAudio=(()=>{
     revive:["triangle",250,980,.5,.11,2600],
     evolve:["triangle",330,1320,.65,.105,3000]
   };
-  let bus,mapBus,noise,master,context,quiet=false,mapPlayback=false;
+  let bus,mapBus,noise,master,context,quiet=false,muted=false,mapPlayback=false;
   const clipLUFS={
     "saber-sith-flight":-12.2,"saber-sith-swing1":-13.4,"saber-sith-swing2":-12.5,"saber-sith-swing3":-11.1,"saber-catch":-25.6,
     "atat-step-1":-18.4,"atat-step-2":-18.9,"atat-step-3":-18.9,"atat-destroy":-18.4,"atst-step-1":-19.8,"atst-step-2":-19.1,"atst-step-3":-19.2,"atst-destroy":-18.4,"atat-fire":-18.4,"atst-fire-2":-20.3,"atst-fire-3":-18.4,
@@ -79,15 +79,24 @@ const CombatAudio=(()=>{
   const gainFor=(name,level)=>Math.min(4,10**((level-(clipLUFS[name]??-18))/20));
   const mapEvents=new Set(["atatStep","atstStep","atatFire","atstFire","atatDestroy","atstDestroy","enemyBolt","stationCannon","iceStomp","roar","elite","aatCannon","fambaaShield","boomaLaunch","boomaImpact","gunganCall","oomCommand","battleBlaster","maulIgnition","mouseCourier","tavion-arrival","desann-arrival"]);
   function output(audio){
-    if(!master){master=audio.createGain();master.connect(audio.destination)}
+    if(!master){master=audio.createGain();master.gain.value=muted?0:1;master.connect(audio.destination)}
     return master;
+  }
+  function setMuted(value){
+    muted=value;
+    if(master)master.gain.value=value?0:1;
+    for(const list of Object.values(clips))for(const el of list){
+      el.muted=value||quiet&&el.mapEffect;
+      if(value)el.pause();
+      if(el.route)el.route.gain.value=el.muted?0:el.level;
+    }
   }
   function setQuiet(value){
     if(value===quiet)return;
     quiet=value;
     if(mapBus)mapBus.gain.value=value?0:1;
     if(value)pool("seismic");
-    for(const list of Object.values(clips))for(const el of list)if(el.mapEffect){el.muted=value;if(el.route)el.route.gain.value=value?0:el.level}
+    for(const list of Object.values(clips))for(const el of list)if(el.mapEffect){el.muted=muted||value;if(el.route)el.route.gain.value=el.muted?0:el.level}
   }
   const lightningClips=["lightning-impact","lightning-storm"];
   const lightningSamples=[],lightningLoads=[];
@@ -317,7 +326,7 @@ const CombatAudio=(()=>{
     const list=pool(name);
     let el=list.find(node=>node.paused||node.ended);
     if(!el)el=list[Math.floor(Math.random()*list.length)];
-    el.mapEffect=mapPlayback;el.muted=quiet&&mapPlayback;el.level=gainFor(name,targetLoudness);
+    el.mapEffect=mapPlayback;el.muted=muted||quiet&&mapPlayback;el.level=gainFor(name,targetLoudness);
     if(!el.route&&context?.createMediaElementSource&&(el.level>1.122||position)){
       el.route=context.createGain();el.pan=context.createStereoPanner?.();
       context.createMediaElementSource(el).connect(el.route).connect(el.pan||output(context));
@@ -382,7 +391,7 @@ const CombatAudio=(()=>{
   };
   const battleTake={};
   function play(audio,id,run){
-    if(!audio)return;
+    if(!audio||muted)return;
     context=audio;
     const isMap=mapEvents.has(id)||id.startsWith("enemy-");
     if(quiet&&isMap)return;
@@ -568,7 +577,7 @@ const CombatAudio=(()=>{
     if(id==="blast"||id==="break")voice(audio,"sine",125,33,.31,.17,1200);
     if(id==="evolve"||id==="echo"||id==="revive")voice(audio,"sine",480,980,.28,.053,1900,.12);
   }
-  return {play,output,setQuiet,loadLightning,syncLightning,saberMix,syncSabers};
+  return {play,output,setQuiet,setMuted,loadLightning,syncLightning,saberMix,syncSabers};
 })();
 const CombatArt=(()=>{
  const tints={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",throw:"#5dff98",twins:"#b8f4ff",handBlades:"#a65cff",rotors:"#6dff9c",staff:"#ff2e4c",rockets:"#ff8a2a",disc:"#8fdcff",booma:"#b7d94f",darts:"#4fd2ff",flechettes:"#ffbb52",plasmaDarts:"#9c86ff",echo:"#6cc2ff",choke:"#ff1f3d"};

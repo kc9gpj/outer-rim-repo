@@ -1052,6 +1052,15 @@ test("a co-op Inquisitor double knockout marks the shared finale for both player
   assert.equal(host.inquisitorCaught,true);
 });
 
+test("an Endless co-op double knockout ends the run without inventing an Inquisitor catch",()=>{
+  const host=new Run(0,0),mate=new Run(1,0);
+  host.wingmate=mate;host.coopActive=mate.coopActive=true;
+  host.endless=true;host.cycle=2;host.reaperTime=true;host.downed=mate.downed=true;
+  host.updateCoopRevival();
+  assert.equal(host.mode,"won");
+  assert.notEqual(host.inquisitorCaught,true);
+});
+
 test("only the timed wave leader carries a chest, regardless of kill order",()=>{
   for(const fast of [false,true])for(const reverse of [false,true]){
     const run=new Run(0,0,()=>.5);

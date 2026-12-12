@@ -160,7 +160,7 @@ const Campaign=(()=>{
       account.merchant={mission:run.missionId,items:[...(receipt.mission===run.missionId?receipt.items:[]),id]};
       if(!write(bankKey,account))return false;
     }
-    run.gear[id]=1;run.usedMultipleWeapons=true;
+    run.gear[id]=1;run.usedMultipleWeapons=true;run.refreshStats();
     return true;
   }
   function buyTransponder(p){
@@ -338,6 +338,8 @@ const Campaign=(()=>{
     log.doctrines=Array.isArray(log.doctrines)?log.doctrines.filter(id=>Doc?.byId.has(id)):[];
     log.inverseClears=Array.isArray(log.inverseClears)?log.inverseClears.filter(id=>Number.isInteger(id)&&Galaxy.worlds[id]):[];
     log.cycles=log.cycles&&typeof log.cycles==="object"?Object.fromEntries(Object.entries(log.cycles).filter(([id,n])=>Galaxy.worlds[id]&&Number.isInteger(n)&&n>1)):{};
+    if(bank().transponder)grant(log.relics,6);
+    if(log.relics.length===11)grant(log.maps,13);
     if(log.maps.includes(4))grant(log.maps,14);
     const result={journal:log,sector,routes,recruits,wins,legacySidious,pilot:ids([data.pilot],0,Galaxy.pilots.length-1).filter(i=>!unlockHint(i,{wins,recruits,legacySidious,journal:log}))[0]||0,world:Number.isInteger(data.world)&&sectorUnlocked(data.world,{sector,wins,routes,journal:log})?data.world:0,publicGame:data.publicGame!==false,itemGuides:data.itemGuides!==false,sound:data.sound!==false,music:data.music!==false,recall:data.recall===true,fast:data.fast===true,inverse:data.inverse===true,endless:data.endless===true,doctrines:(Array.isArray(data.doctrines)?data.doctrines:[]).filter(id=>Doc?.byId.has(id)&&log.doctrines.includes(id))};
     profileBases.set(result,{journal:JSON.parse(JSON.stringify(log)),ref:log,reset:resetStamp()});
@@ -400,14 +402,34 @@ const Campaign=(()=>{
     return {journal:freshJournal(),sector:0,recruits:[],wins:[],legacySidious:false,bank:{credits:0,ranks:{},spent:{},paid:{}},playTime:0};
   }
   function restoreProgress(data){
-    if(!data?.journal||!Array.isArray(data.wins)||!Array.isArray(data.recruits)||!data.bank||!Number.isInteger(data.sector))throw Error("Invalid campaign save");
-    const p=profile();
-    if(!write(profileKey,{...p,journal:data.journal,sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious})||!write(bankKey,data.bank))throw Error("Local saving unavailable");
-    for(let i=localStorage.length-1;i>=0;i--){
-      const key=localStorage.key(i);if(key?.startsWith(timePrefix))localStorage.removeItem(key);
-    }
+    const object=value=>value&&typeof value==="object"&&!Array.isArray(value),j=data?.journal,account=data?.bank;
+    const required=["owned","maps","eligible","hypers","relics","collection","totals"];
+    const optional=["doctrines","inverseClears","shopHonors","draftUnlocks","bossClears","stageClears"];
+    if(!object(j)||!required.every(key=>Array.isArray(j[key]))||!optional.every(key=>j[key]===undefined||Array.isArray(j[key]))||
+      !object(j.missions)||j.cycles!==undefined&&!object(j.cycles)||!Array.isArray(data.wins)||!Array.isArray(data.recruits)||
+      !object(account)||!Number.isFinite(account.credits)||account.credits<0||!["ranks","spent","paid"].every(key=>account[key]===undefined||object(account[key]))||
+      !Number.isInteger(data.sector))throw Error("Invalid campaign save");
+    const count=value=>value==null||Number.isSafeInteger(value)&&value>=0,id=value=>Number.isSafeInteger(value)&&value>=0;
+    const ids=["owned","maps","eligible","hypers","relics","inverseClears"],strings=["collection","doctrines","shopHonors","draftUnlocks","bossClears","stageClears"];
+    if(!ids.every(key=>j[key]===undefined||j[key].every(id))||!strings.every(key=>j[key]===undefined||j[key].every(value=>typeof value==="string"))||
+      !j.totals.every(count)||!Object.values(j.missions).every(value=>Array.isArray(value)&&value.every(count))||
+      j.cycles!==undefined&&!Object.values(j.cycles).every(value=>Number.isSafeInteger(value)&&value>=1)||
+      !data.wins.every(id)||!data.recruits.every(id)||!["ranks","spent","paid"].every(key=>Object.values(account[key]||{}).every(value=>Number.isFinite(value)&&value>=0))||
+      account.merchant!==undefined&&(!object(account.merchant)||account.merchant.items!==undefined&&(!Array.isArray(account.merchant.items)||!account.merchant.items.every(value=>value==="disc"||value==="booma"))))throw Error("Invalid campaign save");
+    const p=profile(),times=[],cloudTime=timePrefix+"cloud";
+    for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(timePrefix))times.push(key)}
+    const previous=new Map([profileKey,bankKey,cloudTime,...times].map(key=>[key,localStorage.getItem(key)]));
     const time=Number.isFinite(data.playTime)?Math.max(0,Math.round(data.playTime)):0;
-    if(!write(timePrefix+"cloud",time))throw Error("Local saving unavailable");
+    try{
+      localStorage.setItem(profileKey,JSON.stringify({...p,journal:data.journal,sector:data.sector,routes:data.routes,recruits:data.recruits,wins:data.wins,legacySidious:data.legacySidious}));
+      localStorage.setItem(bankKey,JSON.stringify(data.bank));
+      localStorage.setItem(cloudTime,JSON.stringify(time));
+      for(const key of times)if(key!==cloudTime)localStorage.removeItem(key);
+    }catch{
+      for(const [key,value] of previous)try{if(value==null)localStorage.removeItem(key);else localStorage.setItem(key,value)}catch{}
+      throw Error("Local saving unavailable");
+    }
+    globalThis.dispatchEvent?.(new Event("campaignchange"));
     globalThis.dispatchEvent?.(new Event("playtimerestore"));
   }
   function checkpoint(run){
@@ -424,8 +446,18 @@ const Campaign=(()=>{
     return write(missionKey,{version:2,stamp:newStamp(),enemyPace:run.enemyPace,state});
   }
   function newStamp(){return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)}
+  function validMission(data){
+    const s=data?.state,object=value=>value&&typeof value==="object"&&!Array.isArray(value);
+    return [1,2].includes(data?.version)&&object(s)&&Number.isInteger(s.pilot)&&!!Galaxy.pilots[s.pilot]&&
+      Number.isInteger(s.world)&&!!Galaxy.worlds[s.world]&&["choice","play","paused"].includes(s.mode)&&!s.training&&
+      object(s.gear)&&object(s.timer)&&Object.values(s.timer).every(Number.isFinite)&&
+      ["cards","banned","crateDamage"].every(key=>Array.isArray(s[key]))&&
+      ["enemies","drops","shots","fields","hazards"].every(key=>Array.isArray(s[key])&&s[key].every(object))&&
+      ["zones","volleyQueue","stormEchoes","pileWalls","dragonStreams","lightSources"].every(key=>s[key]===undefined||Array.isArray(s[key])&&s[key].every(object));
+  }
   function missionSave(){
     const data=read(missionKey);
+    if(!validMission(data))return null;
     if(data&&!data.stamp){
       const mission=restore();
       if(!mission)return null;
@@ -437,7 +469,7 @@ const Campaign=(()=>{
   function restore(data=read(missionKey)){
     try{
       const s=data?.state;
-      if(![1,2].includes(data?.version)||!s||!Number.isInteger(s.pilot)||!Galaxy.pilots[s.pilot]||!Number.isInteger(s.world)||!Galaxy.worlds[s.world]||!["choice","play","paused"].includes(s.mode)||s.training)return null;
+      if(!validMission(data))return null;
       const r=s.survivor?new Galaxy.Survivor(s.pilot,s.world):new Galaxy.Run(s.pilot,s.world);
       r.missionId=s.missionId||"legacy-"+[s.pilot,s.world,s.t,s.serial].join("-");
       for(const [key,value] of Object.entries(r)){

@@ -29,3 +29,13 @@ test('settled mission results are drawn once and redraw while a rupture plays',(
   r.context.run.fx=[{k:'rupture',life:1}];r.draw();r.draw();assert.equal(r.calls(),4);
   r.context.run.fx[0].life=0;r.draw();r.draw();assert.equal(r.calls(),5);
 });
+
+test('returning to the menu releases the cached paused mission as well as the active run',()=>{
+  const paused={mode:'paused',enemies:[{}]},elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id)};
+  const context=vm.createContext({run:paused,frozenDraft:paused,choiceRun:paused,profile:{pilot:0,world:0},pauseMapObserver:null,audio:null,sound:false,Coop:{disconnect(){}},CombatAudio:{syncLightning(){},syncSabers(){}},SectorMusic:{stop(){}},Campaign:{playableSector:id=>id},$,stopInquisitorOutro(){},setSeismicQuiet(){},trackPlayTime(){},syncCampaign(){},select(){},menuView(){}});
+  const source=fs.readFileSync(require.resolve('../app.js'),'utf8');
+  vm.runInContext(source.match(/^function home\(\)\{[^\n]+/m)[0]+';home()',context);
+  assert.equal(context.run,null);
+  assert.equal(context.choiceRun,null);
+  assert.equal(context.frozenDraft,null);
+});

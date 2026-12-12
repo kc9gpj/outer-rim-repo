@@ -404,6 +404,7 @@ function createSurvivorRules(Galaxy,data){
       this.skips=this.stats.skips||0;this.banishes=this.stats.banish||0;this.redrawsLeft=this.stats.rerolls||0;
     }
     get enemyPace(){return 1}
+    get enemyHealthMultiplier(){return (this.inverse?3+Math.max(0,Math.floor(this.stageTime/60))*.05:1)*Math.max(1,this.cycle)}
     get threat(){return this.stats?.curse||1}
     get might(){return this.stats.power}
     get signatureCards(){return null}
@@ -605,7 +606,8 @@ function createSurvivorRules(Galaxy,data){
       const e=this.spawnUnit("SKETAMARI",true,0,this.maraSite);
       if(!e)return;
       delete e.pathAngle;
-      Object.assign(e,{species:"Mara Jade",mara:true,remainingLives:1,hp:900,maxHp:900,contact:18,speed:58,firePeriod:2});
+      const hp=900*this.enemyHealthMultiplier;
+      Object.assign(e,{species:"Mara Jade",mara:true,remainingLives:1,hp,maxHp:hp,contact:18,speed:58,firePeriod:2});
       this.maraSite=null;this.notice="Mara Jade intercepted";this.messageUntil=this.t+4;
     }
     placeRelic(id,x,y){
@@ -1204,16 +1206,16 @@ function createSurvivorRules(Galaxy,data){
         if(guard){site.awake=true;guard.species="Ancient Sith sentinel";this.notice="A Sith sentinel awakens";this.messageUntil=this.t+3}
       }
       if(this.t>=this.lightAt){this.lightAt=this.t+this.stage.period/1000;this.addLight()}
-      if(this.world===13&&!this.boss){const son=this.spawnUnit("DIRECTER",true);if(son){son.rank=2;son.speed=48;son.shotDamage=22;son.firePeriod=1.8;son.hp=son.maxHp=Math.max(1200,son.hp);this.boss=true}}
+      if(this.world===13&&!this.boss){const son=this.spawnUnit("DIRECTER",true);if(son){son.rank=2;son.speed=48;son.shotDamage=22;son.firePeriod=1.8;son.hp=son.maxHp=Math.max(1200*this.enemyHealthMultiplier,son.hp);this.boss=true}}
       if(this.world===10&&this.stageTime>=840&&!this.eclipseSpawned&&!this.knownRelics?.includes(7)){
         const e=this.spawnUnit("MOON_TRINACRIA",true);if(e){e.eclipse=true;this.eclipseSpawned=true}
       }
       if(this.world===9&&!this.archiveSpawned&&Math.hypot(this.x,this.y-1600)<340){
-        const e=this.spawnUnit("SKETAMARI",true,0,{x:0,y:1600});if(e){e.hp=e.maxHp=Math.max(800,this.level*45);e.speed=28;delete e.pathAngle;e.archiveKeeper=true;this.archiveSpawned=true}
+        const e=this.spawnUnit("SKETAMARI",true,0,{x:0,y:1600});if(e){e.hp=e.maxHp=Math.max(800,this.level*45)*this.enemyHealthMultiplier;e.speed=28;delete e.pathAngle;e.archiveKeeper=true;this.archiveSpawned=true}
       }
       if(this.world===4&&this.stageTime>=1800&&!this.testamentSpawned&&this.knownRelics?.includes(7)&&!this.knownRelics.includes(9)){
         this.enemies=this.enemies.filter(e=>!e.refID);this.returningEnemies=[];this.hazards=[];
-        const e=this.spawnUnit("BOSS_ENDER",true);if(e){e.hp=e.maxHp=Math.max(1200,this.level*55);e.speed=48;e.firePeriod=2;e.testamentKeeper=true;this.testamentSpawned=true}
+        const e=this.spawnUnit("BOSS_ENDER",true);if(e){e.hp=e.maxHp=Math.max(1200,this.level*55)*this.enemyHealthMultiplier;e.speed=48;e.firePeriod=2;e.testamentKeeper=true;this.testamentSpawned=true}
       }
       if(this.boss||this.testamentSpawned&&!this.knownRelics?.includes(9)&&!this.foundRelics?.includes(9))return;
       if(this.returningEnemies?.length){

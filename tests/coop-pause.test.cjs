@@ -194,3 +194,20 @@ test('a guest with six doctrines carries the normal limit into a normal host',as
   const inverse=peer();inverse.context.run.inverse=true;inverse.socket.onmessage({data:JSON.stringify(request)});
   assert.equal(inverse.context.Coop.other().doctrineSelection.length,3);
 });
+
+test('the guest sees and records all credits earned since joining, not only personal reward credits',()=>{
+  for(let attempt=0;attempt<2;attempt++){
+    const h=host(),run=h.context.run,mate=h.context.Coop.other(),store=new Map();
+    const campaign=vm.runInNewContext(fs.readFileSync(require.resolve('../campaign.js'),'utf8')+';Campaign',{Galaxy,Doctrine:globalThis.Doctrine,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)}});
+    h.context.Campaign=campaign;
+    run.earnCredits(2500);mate.earnCredits(2500);
+    const view=CoopSync.decoder()(h.frame().world);
+    assert.equal(view.reward.credits,5000);
+    assert.equal(view.credits,5000);
+    assert.equal(view.reward.evidence.credits,5000);
+    const p=campaign.profile();
+    campaign.guestRewards(p,view.reward);
+    assert.equal(campaign.bank().credits,5000);
+    assert.ok(campaign.profile().journal.eligible.includes(8));
+  }
+});

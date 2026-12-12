@@ -189,3 +189,18 @@ test("metadata deltas handle role changes and in-place mutation without changing
   assert.equal(frame.d.notice,"[]");assert.equal(actor.species,undefined);
   assert.equal(actor.frozen,undefined);assert.equal(actor.hp,1);
 });
+
+test("final scorecards retain exact damage totals and weapon breakdowns across the wire",()=>{
+  for(const damage of [50122.49999999999,999.499]){
+    const encode=encoder(),decode=decoder(),row={kills:20,damage,bosses:1,revives:0,weapons:{saber:damage}};
+    const state={t:10,enemies:[],fx:[],mode:'won',scorecard:{'P1/0':row}};
+    const packet=JSON.parse(JSON.stringify(encode(state))),view=decode(packet).scorecard['P1/0'];
+    assert.equal(view.damage,damage);
+    assert.equal(view.weapons.saber,damage);
+    assert.equal(Math.round(view.damage),Math.round(damage));
+    row.damage+=.00001;row.weapons.saber+=.00001;state.t+=.1;
+    const next=decode(JSON.parse(JSON.stringify(encode(state)))).scorecard['P1/0'];
+    assert.equal(next.damage,row.damage);
+    assert.equal(next.weapons.saber,row.weapons.saber);
+  }
+});

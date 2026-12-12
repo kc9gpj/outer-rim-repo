@@ -110,7 +110,7 @@ const CoopSync=(()=>{
           if(v!==scalars.get(k)){delta[k]=v;scalars.set(k,v);properties.delete(k)}
           continue;
         }
-        const signature=Array.isArray(value)&&!value.length?"[]":JSON.stringify(value,rounded);
+        const signature=Array.isArray(value)&&!value.length?"[]":JSON.stringify(value,k==="scorecard"?undefined:rounded);
         scalars.delete(k);
         if(properties.get(k)!==signature){delta[k]=JSON.parse(signature);properties.set(k,signature)}
       }

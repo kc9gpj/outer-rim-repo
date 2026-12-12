@@ -73,7 +73,7 @@ function pilotCue(id){
   menuCue("operativeReady"+id);
 }
 function unlockAudio(){if(!sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});CombatAudio.loadLightning(audio);prepareInquisitorOutro()}catch{}}
-function toggleSound(){sound=!sound;if(!sound){SectorMusic.stop();MenuMusic.stop();stopInquisitorOutro()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}
+function toggleSound(){sound=!sound;CombatAudio.setMuted(!sound);if(!sound){SectorMusic.stop();MenuMusic.stop();stopInquisitorOutro()}profile.sound=sound;Campaign.saveProfile(profile);unlockAudio();menuCue()}
 function shop(){
   const account=Campaign.bank();
   $("balance").textContent=account.credits.toLocaleString();
@@ -541,6 +541,7 @@ function start(restored=null){stopInquisitorOutro();renderQuality=1;renderQualit
     const receipt=Campaign.bank().merchant;
     if(restored&&receipt.mission===run.missionId){
       for(const id of receipt.items||[])if(!run.gear[id])run.gear[id]=1;
+      run.refreshStats?.();
     }
     run.draftUnlocks??=[...new Set([...(profile.journal.draftUnlocks||[]),...(restored?.cards||[])])];
     run.vaultUnlocked=run.vaultUnlocked||!!profile.journal.vaultUnlocked;
@@ -588,7 +589,7 @@ function checkpointMission(){
 }
 window.addEventListener("pagehide",()=>{CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);trackPlayTime(false);SectorMusic.stop();syncCampaign(true)});
 document.addEventListener("visibilitychange",()=>{previous=performance.now();carry=0;if(document.hidden){CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);trackPlayTime(false);SectorMusic.pause();syncCampaign(true)}else restorePhone()});
-function home(){stopInquisitorOutro();pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
+function home(){stopInquisitorOutro();pauseMapObserver?.disconnect();if(run?.merchantVisited)run.merchantClosed=true;Coop.disconnect();CombatAudio.syncLightning(audio,false);CombatAudio.syncSabers(audio);setSeismicQuiet(false);trackPlayTime(false);SectorMusic.stop();syncCampaign(true);pilot=profile.pilot;world=profile.world=Campaign.playableSector(profile.world,profile);choiceRun=null;testing=false;$("lab").hidden=true;run=null;frozenDraft=null;stick=null;$("game").hidden=true;$("menu").hidden=false;$("modal").hidden=true;select();menuView(false);if(sound&&profile.music)MenuMusic.start()}
 function pause(){if(Coop.watchedReward())return;if(run&&["lost","won"].includes(run.mode))return;if(Coop.guest){Coop.leave();return}if(!run||showingChest())return;if(run.mode==="play")run.mode="paused";else if(run.mode==="paused"){if(run.merchantVisited)run.merchantClosed=true;run.mode="play";previous=performance.now();carry=0}else return;keys.clear();stick=null;SectorMusic.pause();syncCampaign(true);if(run.mode==="paused")checkpointMission();dialog()}
 $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
