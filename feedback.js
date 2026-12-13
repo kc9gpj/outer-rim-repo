@@ -587,7 +587,7 @@ const CombatArt=(()=>{
    if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2];
    if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return ["#ff3d48"];
    if(id==="staff")return ["#ff3d48"];
-  if(id==="sundering")return ["#78bfff","#ff566f"];
+  if(id==="sundering")return saberPalettes[pilot]||["#78bfff","#ff566f"];
   if(id==="twins")return ["#ffffff"];
   if(id==="handBlades")return ["#a65cff"];
   return saberPalettes[pilot]||["#80efae"];
@@ -597,14 +597,15 @@ const CombatArt=(()=>{
    const pilot=owner.ownerPilot??owner.allyPilot;
    if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2][0];
    if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
-   if(pilot===4&&id==="twins")return "#ffffff";
+    if(pilot===4&&id==="twins")return "#ffffff";
+    if(id==="sundering")return saberPalettes[pilot]?.[0]||fallback;
    if(!["saber","throw","rotors"].includes(id))return fallback;
   const palette=saberPalettes[pilot];
   return palette?.[((owner.saberIndex||0)+index)%palette.length]||fallback;
  }
  function saberCore(owner,fallback="#fffcff"){
   const id=owner.id||owner.weapon||owner.k;
-  return (owner.ownerPilot??owner.allyPilot)===15&&["saber","throw","rotors"].includes(id)?"#bcd7ff":fallback;
+   return (owner.ownerPilot??owner.allyPilot)===15&&["saber","throw","rotors","sundering"].includes(id)?"#bcd7ff":fallback;
  }
  const sparks={dl44:"#ff4a32",holdout:"#4fb8ff",bolt:"#ff3a3a",caster:"#86ff52",choke:"#ff1f3d",staff:"#ff2e4c",cleave:"#ff2e55",arc:"#b98aff",remote:"#5fe4ff",rotors:"#6dff9c",twins:"#b8f4ff",sundering:"#c89cff",echo:"#6cc2ff"};
  const sprites=new Map();
@@ -688,7 +689,7 @@ const CombatArt=(()=>{
    for(const sign of [-1,1])glow(g,f.x,f.y+sign*y,Math.min(22,f.r),f.evolved?"#97ffe2":"#8cdfe5",.55);
   }
   else if(f.k==="crossfire")glow(g,f.x+Math.cos(f.a)*24,f.y+Math.sin(f.a)*24,22,"#ff3d6e",Math.min(1,f.life/.17)*.6);
-   else if(f.k==="spark"&&sparks[f.weapon])glow(g,f.x,f.y,Math.max(10,(f.r||8)*(f.evolved?2.6:2)),f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"?saberTint(f.weapon,f,sparks[f.weapon]):sparks[f.weapon],Math.min(1,f.life/.18)*.7);
+   else if(f.k==="spark"&&sparks[f.weapon])glow(g,f.x,f.y,Math.max(10,(f.r||8)*(f.evolved?2.6:2)),f.weapon==="sundering"||f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"?saberTint(f.weapon,f,sparks[f.weapon]):sparks[f.weapon],Math.min(1,f.life/.18)*.7);
   else if(f.k==="gripMark")glow(g,f.x,f.y,Math.max(12,f.r*1.4),"#ff1f3d",Math.min(1,f.life/.28)*.55);
  }
   function line(g,x,y,endX,endY,color,width){
@@ -1287,7 +1288,7 @@ const CombatArt=(()=>{
     choke:["inward","#ff586b"],well:["inward","#c19aff"],siphon:["inward","#88ffc3"]
   };
   function weaponImpact(g,f,color,reduce){
-    const [shape,base=color]=impacts[f.weapon],tint=f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"||f.ownerPilot===15&&["saber","throw","rotors"].includes(f.weapon)?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
+    const [shape,base=color]=impacts[f.weapon],tint=f.weapon==="sundering"||f.ownerPilot===2||f.ownerPilot===4&&f.weapon==="twins"||f.ownerPilot===15&&["saber","throw","rotors"].includes(f.weapon)?saberTint(f.weapon,f,base):base,fade=Math.min(1,f.life/.18);
     const spread=reduce?.45:1-fade,r=f.r*(f.evolved?1.6:1.15);
     const core=r*(.45+spread);
     g.save();g.rotate(f.a||0);g.globalAlpha=fade*.9;
@@ -1533,7 +1534,7 @@ const CombatArt=(()=>{
         const tip=side===1?start+(end-start)*age:end-(end-start)*age;
         g.fillStyle=saberTint("sundering",f,side===1?"#eb425b":"#429cff")+"38";g.beginPath();g.moveTo(0,0);g.arc(0,0,r,start,end);g.closePath();g.fill();
         g.strokeStyle=saberTint("sundering",f,side===1?"#ff566f":"#6dbdff");g.lineWidth=f.evolved?6:3;g.beginPath();g.arc(0,0,r,start,end);g.stroke();
-        line(g,0,side*4,Math.cos(tip)*r,Math.sin(tip)*r,"#f5faff",2);
+        line(g,0,side*4,Math.cos(tip)*r,Math.sin(tip)*r,saberCore(f,"#f5faff"),2);
         if(f.evolved){g.lineWidth=1;g.beginPath();g.arc(0,0,r*.78,start,end);g.stroke()}
       }
     }else if(f.k==="twins"){

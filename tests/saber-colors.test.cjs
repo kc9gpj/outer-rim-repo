@@ -72,10 +72,47 @@ test('signature pairs, red staff and non-saber powers keep their palettes',()=>{
     const b=draw('shot',{...shot,id,ownerPilot:8,evolved:true,orbit:30});
     assert.deepEqual(b,a,id);
   }
-  for(const k of ['sundering','twins','pulse']){
+  for(const k of ['twins','pulse']){
     const obj={k,x:0,y:0,r:50,a:0,arc:1,life:.2,tint:'#77aaff',evolved:true,crossing:20};
     assert.deepEqual(draw('effect',{...obj,ownerPilot:0}),draw('effect',{...obj,ownerPilot:8}),k);
   }
+});
+
+test('both divided blades and their impacts use the saber owner color at every rank',()=>{
+  const draw=renderer();
+  for(const [pilot,tint] of [[0,'#d99aff'],[1,'#80efae'],[2,'#5aec50'],[4,'#ffffff'],[8,'#ff3d48'],[9,'#9cff98'],[10,'#ff3d48'],[11,'#82ff73'],[12,'#78bfff'],[13,'#ff3d48'],[15,'#4b8fe6'],[16,'#79abeb'],[19,'#d99aff'],[20,'#ff3d48']]){
+    for(const rank of [1,9]){
+      const run=new Galaxy.Survivor(pilot,0,()=>.5);
+      run.gear={sundering:rank};run.refreshStats();run.attack({id:'sundering',i:0,count:1});
+      const cut=run.fx.find(f=>f.k==='sundering');
+      assert.equal(cut.ownerPilot,pilot);
+      const baseline=draw('effect',{...cut,ownerPilot:3});
+      const actual=draw('effect',cut);
+      assert.equal(actual.colors.filter(c=>c===tint).length,2,`both blades: ${pilot}/${rank}`);
+      assert.ok(actual.colors.includes(tint+'38'),`trail: ${pilot}/${rank}`);
+      assert.ok(!actual.colors.includes('#ff566f'),`red fallback: ${pilot}/${rank}`);
+      assert.ok(!actual.colors.includes('#6dbdff'),`blue fallback: ${pilot}/${rank}`);
+      assert.deepEqual(actual.geometry,baseline.geometry);
+      const enemy=run.spawnUnit('BAT1',false,0,{x:40,y:0});
+      run.damage(enemy,1,0,0,'sundering','sundering','P1/'+pilot);
+      const spark=run.fx.find(f=>f.k==='spark'&&f.weapon==='sundering');
+      assert.equal(spark.ownerPilot,pilot);
+      const impact=draw('effect',spark);
+      assert.ok(impact.colors.includes(tint),`impact: ${pilot}/${rank}`);
+      assert.ok(!impact.colors.includes('#d4abff'),`impact fallback: ${pilot}/${rank}`);
+      if(pilot===15)assert.ok(actual.colors.includes('#bcd7ff'));
+    }
+  }
+});
+
+test('non-saber divided blades retain the default red and blue pair',()=>{
+  const draw=renderer();
+  const cut={k:'sundering',x:0,y:0,r:60,a:0,width:.43,life:.2,evolved:true};
+  const baseline=draw('effect',cut);
+  assert.ok(baseline.colors.includes('#ff566f'));
+  assert.ok(baseline.colors.includes('#6dbdff'));
+  for(const pilot of [3,5,6,7,14,17,18])assert.deepEqual(draw('effect',{...cut,ownerPilot:pilot}),baseline);
+  assert.ok(draw('effect',{...cut,allyPilot:0}).colors.includes('#d99aff'));
 });
 
 test('Ahsoka divided blades render white across flight, cuts and impacts',()=>{
