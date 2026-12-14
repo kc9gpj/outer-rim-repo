@@ -31,6 +31,16 @@ const Doctrine=(()=>{
     const owned=unlocked(profile?.journal),limit=slots(profile?.journal,inverse);
     return [...new Set(Array.isArray(profile?.doctrines)?profile.doctrines:[])].filter(id=>owned.has(id)).slice(0,limit);
   }
+  function toggleSelection(profile,id,inverse=false){
+    if(!unlocked(profile?.journal).has(id))return chosen(profile,inverse);
+    const set=new Set(chosen(profile,inverse));
+    if(set.has(id))set.delete(id);
+    else{
+      if(set.size>=slots(profile?.journal,inverse))set.delete(set.values().next().value);
+      set.add(id);
+    }
+    return [...set];
+  }
   function has(run,effect){return !!run?.doctrineEffects?.has?.(effect)}
   function mods(run){
     const active=run?.doctrineEffects;
@@ -56,6 +66,6 @@ const Doctrine=(()=>{
     journal.doctrines.push(id);return true;
   }
   function hint(id){const d=byId.get(id);return d?"Search "+Galaxy.worlds[d.world][0]:"Unknown doctrine"}
-  return {list,byId,effects,unlocked,slots,selectable,chosen,mods,reset,grant,hint,total:list.length};
+  return {list,byId,effects,unlocked,slots,selectable,chosen,toggleSelection,mods,reset,grant,hint,total:list.length};
 })();
 if(typeof module!=="undefined")module.exports=Doctrine;

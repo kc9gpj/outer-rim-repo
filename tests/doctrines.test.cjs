@@ -346,7 +346,7 @@ test('checkpoints saved before doctrines and endless still restore',()=>{
 });
 
 test('the doctrine picker enforces its limit, updates aria state in place and returns focus on close',()=>{
-  const el=()=>{const node={hidden:true,children:[],attrs:{},textContent:'',classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v},append(...kids){this.children.push(...kids)},replaceChildren(...kids){this.children=kids},focus(){document.activeElement=node}};node.setAttribute=node.setAttribute.bind(node);return node};
+  const el=()=>{const node={hidden:true,children:[],attrs:{},textContent:'',classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},append(...kids){this.children.push(...kids)},replaceChildren(...kids){this.children=kids},focus(){document.activeElement=node}};node.setAttribute=node.setAttribute.bind(node);return node};
   const nodes=new Map(),document={activeElement:null,createElement:el,documentElement:{classList:{add(){},remove(){}}}};
   const $=id=>{if(!nodes.has(id))nodes.set(id,el());return nodes.get(id)};
   let saves=0;
@@ -357,14 +357,17 @@ test('the doctrine picker enforces its limit, updates aria state in place and re
   $('doctrine-button').hidden=false;
   context.openDoctrinePicker();
   const cards=$('doctrine-picker-list').children;
-  assert.equal(cards.length,6);assert.equal(document.activeElement,$('doctrine-picker-close'));
+  assert.equal(cards.length,6);assert.equal(document.activeElement,cards[0]);
   for(const i of [0,1,2])cards[i].onclick();
-  assert.deepEqual([...profile.doctrines],[Doctrine.list[0].id,Doctrine.list[1].id]);
+  assert.deepEqual([...profile.doctrines],[Doctrine.list[1].id,Doctrine.list[2].id]);
   assert.equal($('doctrine-picker-list').children,cards,'cards are not re-rendered');
-  assert.deepEqual(cards.map(c=>c.attrs['aria-pressed']),['true','true','false','false','false','false']);
+  assert.deepEqual(cards.map(c=>c.attrs['aria-pressed']),['false','true','true','false','false','false']);
   cards[0].onclick();
-  assert.deepEqual(cards.map(c=>c.attrs['aria-pressed']),['false','true','false','false','false','false']);
-  assert.equal(saves,3);
+  assert.deepEqual([...profile.doctrines],[Doctrine.list[2].id,Doctrine.list[0].id]);
+  assert.deepEqual(cards.map(c=>c.attrs['aria-pressed']),['true','false','true','false','false','false']);
+  cards[2].onclick();
+  assert.deepEqual([...profile.doctrines],[Doctrine.list[0].id]);
+  assert.equal(saves,5);
   context.closeDoctrinePicker();
   assert.equal($('doctrine-picker').hidden,true);assert.equal(document.activeElement,$('doctrine-button'));
 });
@@ -463,4 +466,15 @@ test('Twin Blades never re-equips a banished or sealed counterpart',()=>{
     assert.ok(run.banned.has(other));
     assert.equal(run.gear[other],undefined);
   }
+});
+
+test('a new doctrine at the slot limit replaces the oldest pick',()=>{
+  const journal={doctrines:Doctrine.list.map(d=>d.id)};
+  const ids=Doctrine.list.map(d=>d.id);
+  const profile={journal,doctrines:ids.slice(0,3)};
+  assert.deepEqual(Doctrine.toggleSelection(profile,ids[3],false),[ids[1],ids[2],ids[3]]);
+  assert.deepEqual(Doctrine.toggleSelection(profile,ids[1],false),[ids[0],ids[2]]);
+  const inverse=Doctrine.toggleSelection(profile,ids[3],true);
+  assert.deepEqual(inverse,ids.slice(0,4));
+  assert.deepEqual(Doctrine.toggleSelection({journal:{doctrines:[ids[0]]},doctrines:[]},ids[1]),[]);
 });

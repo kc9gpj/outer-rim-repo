@@ -365,7 +365,7 @@ function updateDoctrineButton(){
 }
 function doctrineCards(){
   const chosen=new Set(Doctrine.chosen(profile,profile.inverse===true)),limit=doctrineLimit();
-  $("doctrine-picker-hint").textContent="Carry up to "+limit+" into this mission"+(profile.inverse===true?" · Inverse adds an extra slot":"")+".";
+  $("doctrine-picker-hint").textContent="Carry up to "+limit+" into this mission"+(profile.inverse===true?" · Inverse adds an extra slot":"")+". A new pick at the limit replaces the oldest.";
   const list=$("doctrine-picker-list"),cards=Doctrine.selectable(profile);
   list.replaceChildren(...cards.map(d=>{
     const card=document.createElement("button");
@@ -376,11 +376,8 @@ function doctrineCards(){
     const text=document.createElement("span");text.textContent=d.text;
     body.append(tag,name,text);card.append(DoctrineArt.icon(d.id,64),body);
     card.onclick=()=>{
-      const set=new Set(Doctrine.chosen(profile,profile.inverse===true));
-      if(set.has(d.id))set.delete(d.id);
-      else if(set.size<limit)set.add(d.id);
-      else return;
-      profile.doctrines=[...set];Campaign.saveProfile(profile);
+      profile.doctrines=Doctrine.toggleSelection(profile,d.id,profile.inverse===true);
+      const set=new Set(profile.doctrines);Campaign.saveProfile(profile);
       for(const [i,button] of [...list.children].entries())button.setAttribute("aria-pressed",String(set.has(cards[i].id)));
       updateDoctrineButton();
     };
@@ -389,7 +386,9 @@ function doctrineCards(){
 }
 function openDoctrinePicker(){
   if(!Doctrine.selectable(profile).length)return;
-  doctrineCards();$("doctrine-picker").hidden=false;document.documentElement.classList.add("doctrine-open");$("menu").inert=true;$("doctrine-picker-close").focus();
+  doctrineCards();
+  const picker=$("doctrine-picker"),cards=[...$("doctrine-picker-list").children];picker.hidden=false;document.documentElement.classList.add("doctrine-open");$("menu").inert=true;
+  (cards.find(card=>card.getAttribute?.("aria-pressed")==="true")||cards[0]||$("doctrine-picker-close")).focus();
 }
 function closeDoctrinePicker(){
   $("doctrine-picker").hidden=true;document.documentElement.classList.remove("doctrine-open");$("menu").inert=false;updateDoctrineButton();
@@ -490,12 +489,21 @@ $("doctrine-button").onclick=openDoctrinePicker;
 $("doctrine-picker-close").onclick=closeDoctrinePicker;
 $("doctrine-picker").onclick=e=>{if(e.target===$("doctrine-picker"))closeDoctrinePicker()};
 function doctrinePickerKey(e){
-  if($("doctrine-picker").hidden||e.key!=="Tab")return;
-  const items=[...document.querySelectorAll("#doctrine-picker button:not(:disabled),#doctrine-picker [href]")].filter(el=>el.getClientRects().length);
-  if(!items.length)return;
-  const first=items[0],last=items[items.length-1];
-  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
-  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  const picker=$("doctrine-picker");
+  if(picker.hidden)return;
+  const k=menuKey(e);
+  if(k==="tab"){
+    const items=[...picker.querySelectorAll("button:not(:disabled),#doctrine-picker [href]")].filter(el=>el.getClientRects().length);
+    if(!items.length)return;
+    const first=items[0],last=items[items.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    return;
+  }
+  const dx=k==="arrowright"?1:k==="arrowleft"?-1:0,dy=k==="arrowdown"?1:k==="arrowup"?-1:0;
+  if(!dx&&!dy)return;
+  e.preventDefault();e.stopPropagation();
+  navMove(picker,dx,dy)?.focus();
 }
 document.addEventListener("keydown",doctrinePickerKey,true);
 select();
