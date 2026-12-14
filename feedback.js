@@ -598,7 +598,7 @@ const CombatArt=(()=>{
    if(pilot===2&&saberWeapons.includes(id))return saberPalettes[2][0];
    if(pilot===10&&["saber","throw","rotors","twins","handBlades","sundering"].includes(id))return "#ff3d48";
     if(pilot===4&&id==="twins")return "#ffffff";
-    if(id==="sundering")return saberPalettes[pilot]?.[0]||fallback;
+    if(id==="sundering")return pilot===12?fallback:saberPalettes[pilot]?.[0]||fallback;
    if(!["saber","throw","rotors"].includes(id))return fallback;
   const palette=saberPalettes[pilot];
   return palette?.[((owner.saberIndex||0)+index)%palette.length]||fallback;

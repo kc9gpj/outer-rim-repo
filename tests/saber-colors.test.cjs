@@ -80,7 +80,7 @@ test('signature pairs, red staff and non-saber powers keep their palettes',()=>{
 
 test('both divided blades and their impacts use the saber owner color at every rank',()=>{
   const draw=renderer();
-  for(const [pilot,tint] of [[0,'#d99aff'],[1,'#80efae'],[2,'#5aec50'],[4,'#ffffff'],[8,'#ff3d48'],[9,'#9cff98'],[10,'#ff3d48'],[11,'#82ff73'],[12,'#78bfff'],[13,'#ff3d48'],[15,'#4b8fe6'],[16,'#79abeb'],[19,'#d99aff'],[20,'#ff3d48']]){
+  for(const [pilot,tint] of [[0,'#d99aff'],[1,'#80efae'],[2,'#5aec50'],[4,'#ffffff'],[8,'#ff3d48'],[9,'#9cff98'],[10,'#ff3d48'],[11,'#82ff73'],[13,'#ff3d48'],[15,'#4b8fe6'],[16,'#79abeb'],[19,'#d99aff'],[20,'#ff3d48']]){
     for(const rank of [1,9]){
       const run=new Galaxy.Survivor(pilot,0,()=>.5);
       run.gear={sundering:rank};run.refreshStats();run.attack({id:'sundering',i:0,count:1});
@@ -102,6 +102,24 @@ test('both divided blades and their impacts use the saber owner color at every r
       assert.ok(!impact.colors.includes('#d4abff'),`impact fallback: ${pilot}/${rank}`);
       if(pilot===15)assert.ok(actual.colors.includes('#bcd7ff'));
     }
+  }
+});
+
+test('Anakin keeps one red and one blue divided blade at every rank',()=>{
+  const draw=renderer();
+  for(const rank of [1,9])for(const evolved of [false,true]){
+    const run=new Galaxy.Survivor(12,0,()=>.5);
+    run.gear={sundering:rank};run.refreshStats();run.attack({id:'sundering',i:0,count:1});
+    const cut=run.fx.find(f=>f.k==='sundering');
+    const actual=draw('effect',cut),colors=actual.colors;
+    assert.ok(colors.includes('#ff566f'),`red blade ${rank}/${evolved}`);
+    assert.ok(colors.includes('#6dbdff'),`blue blade ${rank}/${evolved}`);
+    assert.ok(colors.includes('#eb425b38'),`red trail ${rank}/${evolved}`);
+    assert.ok(colors.includes('#429cff38'),`blue trail ${rank}/${evolved}`);
+    assert.equal(colors.filter(c=>c==='#ff566f').length,1);
+    assert.equal(colors.filter(c=>c==='#6dbdff').length,1);
+    assert.ok(!colors.includes('#78bfff'),`no uniform blue ${rank}/${evolved}`);
+    assert.deepEqual(actual.geometry,draw('effect',{...cut,ownerPilot:3}).geometry);
   }
 });
 
