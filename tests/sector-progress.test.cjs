@@ -200,3 +200,38 @@ test('pause details only promise a next wave during active waves',()=>{
   run.endless=true;run.director();
   assert.equal(hint(),'Next wave at 16:00.');
 });
+
+test('relic and planet unlock hints name the real location and prerequisite',()=>{
+  const c=campaign(),p=c.profile(),j=p.journal;
+  assert.equal(c.relicHints.length,Galaxy.relicNames.length);
+  for(const world of [1,2,3,4,5,8,9,10,12]){
+    for(const entry of c.sectorRewards(world,p).filter(e=>e.kind==='relic'))assert.doesNotMatch(entry.hint,/marked relic/i);
+  }
+  const mustafar=c.sectorRewards(4,p).find(e=>e.name==='Imperial testament');
+  assert.match(mustafar.hint,/Requires the Kyber Signet from Ilum/);
+  assert.match(mustafar.hint,/30:00 Normal or 15:00 Hurry/);
+  assert.match(mustafar.hint,/Testament Keeper/);
+  assert.doesNotMatch(mustafar.hint,/with the Kyber Signet/i);
+  const ilum=c.sectorRewards(12,p).find(e=>e.name==='Kyber signet');
+  assert.match(ilum.hint,/passage east on Ilum/);
+  assert.match(c.sectorRewards(1,p).find(e=>e.name==='Field manual').hint,/west of spawn/);
+  assert.match(c.sectorRewards(2,p).find(e=>e.name==='Quartermaster cipher').hint,/northeast of spawn on Endor/);
+  assert.match(c.sectorRewards(2,p).find(e=>e.name==='Galactic atlas').hint,/south of spawn on Endor/);
+  assert.match(c.sectorRewards(3,p).find(e=>e.name==='Jedi star chart').hint,/north of spawn on Geonosis/);
+  assert.match(c.sectorRewards(3,p).find(e=>e.name==='Force chronometer').hint,/south of spawn on Geonosis/);
+  assert.match(c.sectorRewards(8,p).find(e=>e.name==='Signal amplifier').hint,/northeast of spawn on Ord Mantell/);
+  assert.match(c.sectorRewards(9,p).find(e=>e.name==='Forbidden archive').hint,/south of spawn/);
+  assert.match(c.sectorRewards(10,p).find(e=>e.name==='Merchant transponder').hint,/merchant near spawn on Kamino.*10,000 credits/);
+  assert.match(c.sectorRewards(10,p).find(e=>e.name==='Ilum').hint,/Eclipse Sentinel on Kamino at 14:00 Normal or 7:00 Hurry/);
+  assert.equal(c.sectorRewards(11,p).find(e=>e.name==='Jango Fett').hint,'Survive 10 minutes in Petranaki Arena using only one weapon');
+  assert.match(c.sectorRewards(1,p).find(e=>e.name==='Salvage contract').hint,/field pickup far east/);
+  const mortis=c.sectorUnlockPlan(13,j);
+  assert.match(mortis.steps.find(s=>s.startsWith('Imperial testament')),/Requires the Kyber Signet from Ilum.*30:00 Normal or 15:00 Hurry.*Testament Keeper/);
+  assert.match(mortis.steps.find(s=>s.startsWith('Memory prism')),/Discover 50 weapons/);
+  assert.match(mortis.steps.find(s=>s.startsWith('Kyber signet')),/passage east on Ilum/);
+  assert.match(c.sectorHints[12],/Eclipse Sentinel on Kamino at 14:00 Normal or 7:00 Hurry/);
+  assert.match(c.sectorHints[13],/all eleven relics/);
+  assert.match(c.sectorHints[14],/Reach level 80 in a run on Geonosis/);
+  assert.match(c.sectorHints[7],/one campaign group/);
+  assert.match(c.sectorHints[11],/all five campaign groups/);
+});

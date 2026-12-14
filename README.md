@@ -258,7 +258,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Collect both cyan-marked upgrades on the Death Star, follow three code cylinders, then defeat Mara. Base price 666 credits |
 | <img src="media/guide/operatives/revan.webp" width="48" height="48" alt=""> Revan | Evolve Force Stasis into Force Dominion. Base price 2,000 credits |
 | <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Defeat 3,000 horned sentries |
-| <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 15 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
+| <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 10 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
 </details>
 
@@ -270,9 +270,9 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | Level 20 on Tatooine or Naboo | Hoth and Death Star |
 | Level 40 on Hoth or Death Star / 60 on Endor / 80 on Geonosis | Endor / Geonosis / Mustafar |
 | Defeat the 25-minute boss on 1 / 2 / 3 / 4 / 5 distinct normal stage templates | Felucia / Ord Mantell / Dathomir / Kamino / Petranaki Arena |
-| Defeat Kamino’s eclipse sentinel | Ilum |
-| Collect all eleven relics | Mortis |
-| Level 80 on Geonosis | Star Forge |
+| Defeat Kamino’s Eclipse Sentinel at 14:00 Normal / 7:00 Hurry | Ilum |
+| Recover all eleven relics | Mortis |
+| Level 80 in a run on Geonosis | Star Forge |
 
 </details>
 
@@ -293,7 +293,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | Survive 15 minutes with Kit Fisto / Maul / Anakin | Force Push / Saberstaff / Divided Blades |
 | Survive 20 minutes with Luke / 30 with Grievous | Rescue Beacon / Imperial Beacon |
 
-Recover the Galactic Atlas on Endor for optional item guide arrows. Field upgrades return on fresh missions. Recovered relics stay collected.
+Recover the Galactic Atlas south of spawn on Endor for optional item guide arrows. Field upgrades return on fresh missions. Recovered relics stay collected. On Mustafar, the Testament Keeper appears at 30:00 Normal / 15:00 Hurry only after the Kyber Signet from Ilum is recovered; defeat it to recover the Imperial Testament.
 
 Find the Salvage Contract on the ground to add it to drafts. Hold six evolved weapons to unlock the Sith Vault. Recover the Kyber Signet on Ilum for the Silver and Gold Kyber Foci, Jedi Ward Shard and Sith Wrath Shard. Jango starts with Kamino Saberdarts. Find an Ion Charge to unlock Force Stasis; evolve rank VII with both Kyber Foci at rank IX.
 

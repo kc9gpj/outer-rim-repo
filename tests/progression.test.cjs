@@ -1266,16 +1266,16 @@ test("fresh and progressed drafts use pickup, time, rank and lifetime unlock cri
   }
 });
 
-test("Jango's arena unlock requires one weapon for the full fifteen mission minutes",()=>{
+test("Jango's arena unlock requires one weapon for ten mission minutes",()=>{
   const G=require("../engine.js"),vm=require("node:vm"),fs=require("node:fs"),storage=new Map();
   const c=vm.runInNewContext(fs.readFileSync(require.resolve("../campaign.js"),"utf8")+";Campaign",{
     Galaxy:G,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
   });
   const r=new G.Survivor(0,11),p=c.profile();
-  r.fast=true;r.t=449.9;r.takeFieldItem("core");c.record(p,"arena",11,c.evidence(r));
+  r.fast=true;r.t=299.9;r.takeFieldItem("core");c.record(p,"arena",11,c.evidence(r));
   assert.ok(!p.journal.eligible.includes(18));
-  r.t=450;c.record(p,"wrong-world",0,c.evidence(r));assert.ok(!p.journal.eligible.includes(18));
-  const two=new G.Survivor(0,11);two.upgrade("bolt");delete two.gear.bolt;two.t=900;
+  r.t=300;c.record(p,"wrong-world",0,c.evidence(r));assert.ok(!p.journal.eligible.includes(18));
+  const two=new G.Survivor(0,11);two.upgrade("bolt");delete two.gear.bolt;two.t=600;
   c.record(p,"two",11,c.evidence(two));assert.ok(!p.journal.eligible.includes(18));
   c.record(p,"arena",11,c.evidence(r));c.saveProfile(p);
   assert.ok(c.profile().journal.eligible.includes(18));assert.equal(c.crewPrice(18),5000);
