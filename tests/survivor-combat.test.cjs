@@ -519,3 +519,15 @@ test("the wingmate can encounter the ossuary guardian while the host is at spawn
   run.y=1500;run.step(1/60);
   assert.equal(run.enemies.filter(e=>e.archiveKeeper).length,1);
 });
+
+test("Flamethrower pickup fires a long stream at its original width",()=>{
+  const run=new Survivor(0,0,()=>.99);
+  run.gear={};run.x=0;run.y=0;run.facing=0;run.t=1;
+  run.takeCommon("flame");
+  const spawn=(x,y)=>{const e=run.spawnUnit("BAT1",false,0,{x,y});Object.assign(e,{x,y,bodyX:0,bodyY:0,bodyR:2,hp:100,maxHp:100});return e};
+  const old=spawn(90,0),far=spawn(320,0),side=spawn(240,100),past=spawn(370,0);
+  run.advanceWeapons(0);
+  assert.equal(old.hp,95);assert.equal(far.hp,95);assert.equal(side.hp,100);assert.equal(past.hp,100);
+  const fx=run.fx.find(f=>f.k==="flame");
+  assert.deepEqual([fx.r,fx.width,fx.a,fx.x,fx.y],[364,52,0,0,0]);
+});
