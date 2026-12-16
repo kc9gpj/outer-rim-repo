@@ -201,6 +201,19 @@ test('pause details only promise a next wave during active waves',()=>{
   assert.equal(hint(),'Next wave at 16:00.');
 });
 
+test('sector briefings only send players to rescue pods that will spawn',()=>{
+  const app=fs.readFileSync(require.resolve('../app.js'),'utf8'),c=campaign(),p=c.profile(),elements=new Map();
+  const $=id=>{if(!elements.has(id))elements.set(id,{dataset:{},replaceChildren(){}});return elements.get(id)};
+  const render=vm.runInNewContext(app.slice(app.indexOf('function sectorTask('),app.indexOf('function doctrineLimit('))+';renderSectorIntel',{$,profile:p,Campaign:c,Galaxy,worlds:Galaxy.worlds,missionTime:String,document:{createElement:()=>({append(){},setAttribute(){}})}});
+  p.journal.relics=[1,2,9];
+  for(const [world,pod] of [[0,14],[2,9],[4,12]])for(const recruits of [[],[pod]]){
+    p.recruits=recruits;render(world,c.sectorObjectives(world,p),false);
+    const run=new Galaxy.Survivor(0,world);run.beginRescue(recruits);
+    assert.equal(/rescue pod/.test($('brief').textContent),!!run.rescue,world+' '+recruits);
+    assert.ok($('brief').textContent);
+  }
+});
+
 test('relic and planet unlock hints name the real location and prerequisite',()=>{
   const c=campaign(),p=c.profile(),j=p.journal;
   assert.equal(c.relicHints.length,Galaxy.relicNames.length);

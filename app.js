@@ -338,11 +338,12 @@ function renderSectorIntel(id,objectives,preview){
     const missingRelic=(relic,text)=>journal.relics.includes(relic)?"":text;
     const salvage=!journal.draftUnlocks?.includes("ration")?"The Salvage Contract field pickup lies far east.":"";
     const keeperTime=missionTime(1800,profile.fast);
+    const podPilot={0:14,2:9,4:12}[id],rescue=podPilot!==undefined&&!profile.recruits.includes(podPilot)?"Follow the signal to the guarded rescue pod.":"";
     const brief={
       1:missingRelic(0,"The Field manual lies west of spawn. ")+salvage,
-      2:missingRelic(1,"The Quartermaster cipher lies northeast of spawn. ")+missingRelic(2,"The Galactic atlas lies south. ")+"Follow the signal to the guarded rescue pod.",
+      2:missingRelic(1,"The Quartermaster cipher lies northeast of spawn. ")+missingRelic(2,"The Galactic atlas lies south. ")+rescue,
       3:missingRelic(4,"The Jedi Star Chart lies north of spawn. ")+missingRelic(3,"The Force chronometer lies south."),
-      4:(journal.relics.includes(9)?"":journal.relics.includes(7)?"The Testament Keeper appears at "+keeperTime+". ":"The Testament Keeper appears at "+keeperTime+" only after you recover the Kyber Signet from Ilum. ")+"Follow the signal to the guarded rescue pod.",
+      4:(journal.relics.includes(9)?"":journal.relics.includes(7)?"The Testament Keeper appears at "+keeperTime+". ":"The Testament Keeper appears at "+keeperTime+" only after you recover the Kyber Signet from Ilum. ")+rescue,
       5:missingRelic(0,"The Field manual lies west of spawn. ")+salvage,
       6:"Enter the generator whenever you’re ready. Stay outside it to keep surviving without starting the duel.",
       7:"Clear a path through stationary spore colonies.",
@@ -352,7 +353,7 @@ function renderSectorIntel(id,objectives,preview){
       11:"Face waves of arena bosses. Force Recall draws field upgrades inside the arena.",
       12:"Recover the Kyber Signet at the east end of the passage to complete Ilum."
     }[id];
-    $("brief").textContent=(brief||"Break supply containers for bacta and Galactic Credits."+([0,2,4].includes(id)?" Follow the signal to the guarded rescue pod.":"")).trim();
+    $("brief").textContent=(brief||"Break supply containers for bacta and Galactic Credits. "+rescue).trim();
   }
   $("objective").textContent=objective;
   $("sector-task-count").textContent=progress||(!locked&&pending.length?pending.length+" left":"");
