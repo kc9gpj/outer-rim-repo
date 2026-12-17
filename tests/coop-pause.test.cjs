@@ -285,3 +285,34 @@ test('pause hides the active crew label but keeps invitation feedback',()=>{
   Coop.disconnect();Coop.status('Invite ready');
   assert.equal(bar.hidden,false);
 });
+
+test('a successful room reconnect clears the closed room status',()=>{
+  const h=peer(),{Coop,document,profile}=h.context,bar=document.getElementById('coop-status');
+  profile.publicGame=true;
+  Coop.disconnect();
+  h.frame();
+  const first=h.socket;
+  first.onclose();
+  assert.equal(bar.textContent,'Co-op room closed');
+  assert.equal(bar.hidden,false);
+  h.tick(15000);
+  h.frame();
+  assert.notEqual(h.socket,first);
+  h.socket.onroom('a'.repeat(32)+'.'+'b'.repeat(32));
+  assert.equal(bar.textContent,'');
+  assert.equal(bar.hidden,true);
+});
+
+test('a successful room reconnect preserves a fresh status',()=>{
+  const h=peer(),{Coop,document,profile}=h.context,bar=document.getElementById('coop-status');
+  profile.publicGame=true;
+  Coop.disconnect();
+  h.frame();
+  h.socket.onclose();
+  Coop.status('Wingmate left · solo difficulty restored');
+  h.tick(15000);
+  h.frame();
+  h.socket.onroom('a'.repeat(32)+'.'+'b'.repeat(32));
+  assert.equal(bar.textContent,'Wingmate left · solo difficulty restored');
+  assert.equal(bar.hidden,false);
+});

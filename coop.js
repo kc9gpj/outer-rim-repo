@@ -1,6 +1,7 @@
 const Coop=(()=>{
   const token=new URLSearchParams(location.hash.slice(1)).get("join");
   let connection=null,url="",mate=null,returning=null,identity="",partner=null,mx=0,my=0,inputAt=0,lastFrame=0,lastInput="",round=0,ui="";
+  let statusMessage="";
   let encode=CoopSync.encoder(),decode=CoopSync.decoder();
   let relativeMotion=false,binaryFrames=false,compressFrames=false,pendingFrame=null;
   let guest=!!token,browsedRoom="",requestedInvite=false,listing=null,lastListed=0,retryAt=0;
@@ -64,6 +65,7 @@ const Coop=(()=>{
   const send=data=>{connection?.send(JSON.stringify(data))};
   function status(message){
     if(run?.mode==="won"||run?.mode==="lost"||run?.mode==="paused"&&other())message="";
+    statusMessage=message;
     const bar=document.getElementById("coop-status");
     if(bar.textContent!==message){bar.hidden=!message;bar.textContent=message}
   }
@@ -168,7 +170,7 @@ const Coop=(()=>{
   }
   function connect(join){
     const sock=new FirebaseGame.Connection(join);connection=sock;
-    sock.onroom=token=>{url=new URL("#join="+token,location.href).href;advertise(performance.now());if(requestedInvite)inviteField()};
+    sock.onroom=token=>{url=new URL("#join="+token,location.href).href;if(statusMessage==="Co-op room closed")status("");advertise(performance.now());if(requestedInvite)inviteField()};
     sock.onseat=()=>advertise(performance.now());
     sock.onleft=()=>{if(mate){rewards();returning=mate;detach();status("Wingmate left · solo difficulty restored")}advertise(performance.now())};
     sock.onopen=()=>{if(join)send({type:"join",pilot,redraw:Campaign.bank().ranks.redraw||0,draftUnlocks:profile.journal.draftUnlocks||[],vaultUnlocked:!!profile.journal.vaultUnlocked,doctrines:Doctrine.chosen(profile,true),doctrineSlots:[Doctrine.slots(profile.journal,false),Doctrine.slots(profile.journal,true)],recruits:profile.recruits,id:guestId(),relativeMotion:true,binaryFrames:true,deflate:typeof DecompressionStream==="function"})};
