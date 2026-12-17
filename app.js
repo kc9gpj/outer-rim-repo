@@ -828,7 +828,8 @@ function missionResults(){
     const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
     if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||(id==="flame"?"Flamethrower":"Other"))+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
   }
-  const stats=[["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
+  const highScore=typeof Leaderboard!=="undefined"&&Leaderboard.score?Leaderboard.score(run):0;
+  const stats=[["High score",number(highScore)],["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
   return '<section class="mission-results"><dl class="result-totals">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl><table><thead><tr><th>Operative</th><th>Kills</th><th>Damage</th><th>Bosses¹</th>'+(coop?'<th>Revives</th>':'')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table><small>¹ Includes minibosses.</small>'+breakdown.join("")+(run.partialScore?'<small>Combat breakdown starts when this older save was resumed.</small>':'')+'</section>';
 }
 function redeployOptions(){

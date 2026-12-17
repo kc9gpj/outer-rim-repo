@@ -509,7 +509,7 @@ html.doctrine-open{overflow:hidden}
 .redeploy-options small { color:#b4c4d1; }
 .mission-results { margin:10px 0 16px; }
 .mission-results dl { margin:0; }
-.result-totals { display:grid;grid-template-columns:repeat(4,1fr);gap:6px; }
+.result-totals { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:6px; }
 .result-totals div { background:#1d2a36;border-radius:4px;padding:5px 7px; }
 .result-totals dt,.mission-results small { color:#b4c4d1;font-size:.75rem; }
 .result-totals dd { margin:0;color:#ffddae;font-weight:800; }
