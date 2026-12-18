@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 function tuner(extra={}){
   const src=fs.readFileSync(require.resolve("../app.js"),"utf8");
   let resizes=0;
-  const context=vm.createContext({renderQuality:2,renderQualityMax:2,renderQualityAvg:0,renderQualityAt:0,resolutionMode:"auto",resize:()=>resizes++,ultraHDScreen:()=>false,...extra});
+  const context=vm.createContext({renderQuality:2,renderQualityMax:2,renderQualityAvg:0,renderQualityAt:0,resolutionMode:"auto",LOW_QUALITY_FLOOR:.4,LOW_QUALITY_START:.5,resize:()=>resizes++,ultraHDScreen:()=>false,...extra});
   vm.runInContext(src.slice(src.indexOf("function tuneRenderQuality("),src.indexOf("const soloRenderFrames=")),context);
   return {context,resizes:()=>resizes};
 }
@@ -106,14 +106,28 @@ test('auto lowers the render scale to the budget floor and respects the dwell',(
   assert.equal(t.context.renderQuality,1);
 });
 
-test('low mode lowers toward the old performance floor but never raises',()=>{
-  const t=tuner({resolutionMode:"low",renderQuality:1,renderQualityMax:1});
+test('low mode lowers toward the low performance floor but never raises',()=>{
+  const t=tuner({resolutionMode:"low",renderQuality:.5,renderQualityMax:1});
   t.context.tuneRenderQuality(40,10000);
-  assert.equal(t.context.renderQuality,.85);
+  assert.equal(t.context.renderQuality,.4);
   assert.equal(t.resizes(),1);
-  t.context.renderQuality=.6;
+  t.context.renderQualityAt=9000;
+  t.context.tuneRenderQuality(80,10000);
+  assert.equal(t.context.renderQuality,.4);
+  assert.equal(t.resizes(),1);
   for(let i=0;i<5;i++)t.context.tuneRenderQuality(12,20000+i*5000);
-  assert.equal(t.context.renderQuality,.6);
+  assert.equal(t.context.renderQuality,.4);
+});
+
+test('low mode starts at a lower render scale than auto and never resets upward',()=>{
+  const src=fs.readFileSync(require.resolve("../app.js"),"utf8"),stick=null;
+  const context=vm.createContext({stick,viewWidth:1,viewHeight:1,run:null,arena:{},window:{innerWidth:1920,innerHeight:1080,devicePixelRatio:1},document:{documentElement:{style:{setProperty(){}}}},rotatedPhone:()=>false,touchScreen:{matches:false},renderQuality:1,renderQualityMax:1,renderQualityInitialized:false,renderQualityAvg:0,renderQualityAt:0,resolutionMode:"low",syncViewport(){}});
+  vm.runInContext(src.slice(src.indexOf('const renderPixelBudget='),src.indexOf('window.addEventListener("resize",resize)')),context);
+  context.resize();
+  assert.equal(context.renderQuality,.5);
+  assert.ok(Math.abs(context.renderRatio-.333)<.01);
+  context.renderQuality=.4;context.resize();
+  assert.equal(context.renderQuality,.4);
 });
 
 test('high mode ignores frame times',()=>{

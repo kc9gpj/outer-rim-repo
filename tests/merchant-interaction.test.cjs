@@ -115,7 +115,7 @@ test('recovering a paid merchant weapon into an older checkpoint refreshes its d
   const restored=c.restore();
   assert.equal(restored.gear.disc,undefined);
   const $=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id)};
-  const context=vm.createContext({Galaxy,worlds:Galaxy.worlds,Campaign:c,profile:c.profile(),testing:false,world:10,pilot:0,performance:{now:()=>0},MenuMusic:{stop(){}},SectorMusic:{stop(){}},TerrainArt:{prepare(){}},document:{},keys:new Set(),$,stopInquisitorOutro(){},unlockAudio(){},merchantLocation:()=>({x:0,y:-96}),resize(){},hud(){},dialog(){},menuCue(){},syncCampaign(){},restored});
+  const context=vm.createContext({Galaxy,worlds:Galaxy.worlds,Campaign:c,profile:c.profile(),testing:false,world:10,pilot:0,performance:{now:()=>0},resolutionMode:"auto",LOW_QUALITY_START:.5,MenuMusic:{stop(){}},SectorMusic:{stop(){}},TerrainArt:{prepare(){}},document:{},keys:new Set(),$,stopInquisitorOutro(){},unlockAudio(){},merchantLocation:()=>({x:0,y:-96}),resize(){},hud(){},dialog(){},menuCue(){},syncCampaign(){},restored});
   const source=fs.readFileSync(require.resolve('../app.js'),'utf8');
   vm.runInContext(source.slice(source.indexOf('function start(restored='),source.indexOf('$("launch").onclick='))+';start(restored)',context);
   assert.equal(context.run.gear.disc,1);

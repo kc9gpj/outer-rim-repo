@@ -572,7 +572,7 @@ async function toggleFullscreen(){
 function start(restored=null){stopInquisitorOutro();
   const restart=!restored&&run?.restartSolo?run:null;
   const settings=restart||profile;
-  renderQuality=1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&settings.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
+  renderQuality=resolutionMode==="low"?LOW_QUALITY_START:1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();if(testing)showLabPanel("");if(!testing&&!restored)world=Campaign.playableSector(world,profile);unlockAudio();MenuMusic.stop();SectorMusic.stop();kitKey="";$("kit").hidden=testing;$("lab").hidden=!testing;run=restored||(testing?new Run(pilot,Galaxy.sectorTheme(world)):new Galaxy.Survivor(pilot,world));if(!restored)run.fast=!testing&&settings.fast;run.merchantPosition=merchantLocation(run,run.survivor&&Campaign.bank().transponder);
   if(!restored&&!testing){
     run.forceRecall=restart?restart.forceRecall:profile.recall&&!$("recall-option").hidden;
     run.missionId=crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -1162,6 +1162,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)stopInquisi
 window.addEventListener("pagehide",stopInquisitorOutro);
 function syncViewport(){if(run){const s=cameraScale();run.setViewport(viewWidth/s,viewHeight/s)}}
 const renderPixelBudget={desktop:920000,coarse:450000};
+const LOW_QUALITY_START=.5,LOW_QUALITY_FLOOR=.4;
 const RESOLUTION_KEY="outerrim.videoResolution";
 const RESOLUTION_MODES=["auto","high","low"];
 const RESOLUTION_LABEL={auto:"Auto",high:"Native",low:"Low"};
@@ -1170,7 +1171,7 @@ function setResolutionMode(mode){
   if(!RESOLUTION_MODES.includes(mode))mode="auto";
   resolutionMode=mode;
   try{localStorage.setItem(RESOLUTION_KEY,mode)}catch{}
-  renderQuality=1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();
+  renderQuality=resolutionMode==="low"?LOW_QUALITY_START:1;renderQualityInitialized=false;renderQualityAvg=0;renderQualityAt=performance.now();
   resize();
   for(const id of ["resolution-select","pause-resolution"]){const select=$(id);if(select)select.value=resolutionMode}
 }
@@ -1208,7 +1209,7 @@ function resize(){
   if(viewWidth!==oldWidth||viewHeight!==oldHeight)stick=null;
   const dpr=window.devicePixelRatio||1;
   renderQualityMax=renderQualityCeiling(viewWidth,viewHeight,dpr,touchScreen.matches);
-  if(!renderQualityInitialized){renderQualityInitialized=true;if(resolutionMode==="auto")renderQuality=renderQualityMax}
+  if(!renderQualityInitialized){renderQualityInitialized=true;if(resolutionMode==="auto")renderQuality=renderQualityMax;else if(resolutionMode==="low")renderQuality=Math.min(renderQuality,LOW_QUALITY_START)}
   else if(renderQuality>renderQualityMax)renderQuality=renderQualityMax;
   renderRatio=viewportRenderRatio(viewWidth,viewHeight,dpr,touchScreen.matches,renderQuality);
   const pixelsWide=Math.round(viewWidth*renderRatio),pixelsHigh=Math.round(viewHeight*renderRatio);
@@ -1981,7 +1982,7 @@ function tuneRenderQuality(ms,now){
   const down=renderQualityAvg>20,up=resolutionMode==="auto"&&renderQualityAvg<14;
   if(!down&&!up)return;
   if(now-renderQualityAt<(down?2500:5000))return;
-  const low=resolutionMode==="low"?.6:1,max=resolutionMode==="auto"?renderQualityMax:1;
+  const low=resolutionMode==="low"?LOW_QUALITY_FLOOR:1,max=resolutionMode==="auto"?renderQualityMax:1;
   let target=down?Math.max(low,renderQuality-.15):Math.min(max,renderQuality+.05);
   target=Math.floor(target*20)/20;
   if(Math.abs(target-renderQuality)<.04)return;

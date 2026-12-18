@@ -80,7 +80,7 @@ test('restarting a resumed solo run keeps its modes and doctrines without changi
   const run=new Galaxy.Survivor(0,0),profile={fast:false,inverse:false,endless:false,doctrines:[],journal:{relics:[],doctrines:['niman']}};
   Object.assign(run,{mode:'paused',fast:true,inverse:true,endless:true,forceRecall:true,doctrineSelection:['niman']});
   const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id)};
-  Object.assign(context,{run,profile,Galaxy,Doctrine:globalThis.Doctrine,Campaign:{...context.Campaign,playableSector:()=>0,bank:()=>({merchant:{}})},worlds:Galaxy.worlds,world:0,pilot:0,performance,crypto,MenuMusic:{stop(){}},SectorMusic:{stop(){}},TerrainArt:{prepare(){}},document:{},keys:new Set(),$,stopInquisitorOutro(){},unlockAudio(){},merchantLocation(){},resize(){},hud(){},menuCue(){}});
+  Object.assign(context,{run,profile,Galaxy,Doctrine:globalThis.Doctrine,Campaign:{...context.Campaign,playableSector:()=>0,bank:()=>({merchant:{}})},worlds:Galaxy.worlds,world:0,pilot:0,performance,crypto,resolutionMode:"auto",LOW_QUALITY_START:.5,MenuMusic:{stop(){}},SectorMusic:{stop(){}},TerrainArt:{prepare(){}},document:{},keys:new Set(),$,stopInquisitorOutro(){},unlockAudio(){},merchantLocation(){},resize(){},hud(){},menuCue(){}});
   vm.runInContext(appSource.slice(appSource.indexOf('function start(restored='),appSource.indexOf('$("launch").onclick=')),context);
   context.Coop.redeploy=()=>context.start();
   restart();
