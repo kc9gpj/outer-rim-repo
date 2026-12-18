@@ -1392,6 +1392,16 @@ function openMerchantOnContact(){
   if(!merchantInReach(run,Coop.guest)||showingChest()||Coop.watchedReward())return false;
   run.merchantVisited=true;pause();return true;
 }
+function drawSaberBolt(g,h,reduce=false){
+  const color=h.saber||h.tint||"#ff4956",angle=reduce?0:(h.age||0)*17+(h.shooter||0)*.7;
+  g.save();g.translate(h.x,h.y);g.rotate(angle);g.lineCap="round";
+  g.globalAlpha=.28;g.strokeStyle=color;g.lineWidth=8;g.beginPath();g.moveTo(-13,0);g.lineTo(13,0);g.stroke();g.globalAlpha=1;
+  g.strokeStyle=color;g.lineWidth=3.6;g.beginPath();g.moveTo(-13,0);g.lineTo(13,0);g.stroke();
+  g.strokeStyle="#fff4f0";g.lineWidth=1.3;g.beginPath();g.moveTo(-12.4,0);g.lineTo(12.4,0);g.stroke();
+  g.strokeStyle="#aeb9c0";g.lineWidth=4.8;g.beginPath();g.moveTo(-4,0);g.lineTo(4,0);g.stroke();
+  g.strokeStyle="#27323b";g.lineWidth=2.4;g.beginPath();g.moveTo(-3.4,0);g.lineTo(3.4,0);g.stroke();
+  g.restore();
+}
 function drawMerchant(g,spot,near=false){
   const {x,y}=spot;
   g.save();g.fillStyle="#071019b8";g.beginPath();g.ellipse(x,y+12,24,7,0,0,Math.PI*2);g.fill();
@@ -1635,7 +1645,9 @@ function draw(){
       g.save();g.translate(h.x,h.y);g.rotate(Math.atan2(h.vy,h.vx));g.fillStyle="#63452d";g.fillRect(-15,-1,15,2);
       Art.poly(g,"#d8d5b6",[-4,-2.5,3,0,-4,2.5]);g.restore();
     }else if(h.k==="bolt"&&h.wait>0){
-      g.save();g.strokeStyle=h.tint;g.globalAlpha=.45;g.lineWidth=1.3;g.setLineDash([5,6]);g.beginPath();g.moveTo(h.x,h.y);g.lineTo(h.x+h.vx*1.4,h.y+h.vy*1.4);g.stroke();g.restore();
+      g.save();g.strokeStyle=h.saber||h.tint;g.globalAlpha=.45;g.lineWidth=1.3;g.setLineDash([5,6]);g.beginPath();g.moveTo(h.x,h.y);g.lineTo(h.x+h.vx*1.4,h.y+h.vy*1.4);g.stroke();g.restore();
+    }else if(h.k==="bolt"&&h.saber){
+      drawSaberBolt(g,h,reducedMotion);
     }else if(h.k==="bolt"||h.k==="crossbolt"){
       g.strokeStyle="#2c111b";g.lineWidth=6;g.beginPath();g.moveTo(h.x-h.vx*.06,h.y-h.vy*.06);g.lineTo(h.x,h.y);g.stroke();g.strokeStyle=h.tint||"#ff8d78";g.lineWidth=3;g.stroke();
     }else{

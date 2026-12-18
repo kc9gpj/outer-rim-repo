@@ -2240,7 +2240,8 @@ const Galaxy = (() => {
           if(!e.enraged){e.enraged=true;e.volleyAt=this.t+1;this.notice="Boss enraged · radial volley incoming";this.messageUntil=this.t+4;this.events.add("roar")}
           if(this.t>=e.volleyAt){
             e.volleyAt=this.t+4;
-            for(let i=0;i<8;i++){const a=i*tau/8+e.phase;this.hazards.push({k:"bolt",x:e.x,y:e.y,vx:190*Math.cos(a),vy:190*Math.sin(a),age:0,limit:2.4,wait:.65,heavy:true,tint:"#ff654d"})}
+            const saber=e.saberColor??(this.world===4&&e.rank===2?"#ff3b30":null);
+            for(let i=0;i<8;i++){const a=i*tau/8+e.phase;const shot={k:"bolt",x:e.x,y:e.y,vx:190*Math.cos(a),vy:190*Math.sin(a),age:0,limit:2.4,wait:.65,heavy:true,tint:"#ff654d"};if(saber)shot.saber=saber;this.hazards.push(shot)}
           }
         }
         if(Math.abs(dx)>1)e.facingLeft=dx<0;

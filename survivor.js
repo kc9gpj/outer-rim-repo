@@ -5,6 +5,15 @@ function createSurvivorRules(Galaxy,data){
   const byPassive=Object.fromEntries(Object.entries(passiveIDs).map(([id,key])=>[key,id]));
   const byWeapon=Object.fromEntries(Object.entries(weaponIDs).map(([id,key])=>[key,id]));
   function evolvedWeapon(id,rank){return !!weaponIDs[id]&&(rank===9||id==="flechettes"||id==="plasmaDarts"||id==="handBlades")}
+  function saberColor(e){
+    if(e.mara)return "#d986ff";
+    if(e.vader)return "#ff2828";
+    if(e.reaper)return "#ff3b30";
+    if(e.species==="dark acolyte")return "#ff4a3e";
+    if(e.refID==="DIRECTER"||e.species==="the Son"||e.species==="The Son")return "#ff4956";
+    if(["Ancient Sith","Ancient Sith sentinel","Dark Jedi"].includes(e.species))return "#ff4956";
+    return null;
+  }
   function starter(pilot){return byWeapon[data.characters[data.pilotIDs[pilot]][0].startingWeapon]}
   const startingDraft=["saber","bolt","twins","rotors","choke","remote","lens","plating"];
   const referenceBossRadius=17;
@@ -608,7 +617,7 @@ function createSurvivorRules(Galaxy,data){
       if(!e)return;
       delete e.pathAngle;
       const hp=900*this.enemyHealthMultiplier;
-      Object.assign(e,{species:"Mara Jade",mara:true,remainingLives:1,hp,maxHp:hp,contact:18,speed:58,firePeriod:2});
+      Object.assign(e,{species:"Mara Jade",mara:true,saberColor:"#d986ff",remainingLives:1,hp,maxHp:hp,contact:18,speed:58,firePeriod:2});
       this.maraSite=null;this.notice="Mara Jade intercepted";this.messageUntil=this.t+4;
     }
     placeRelic(id,x,y){
@@ -916,6 +925,7 @@ function createSurvivorRules(Galaxy,data){
       e.form=form;
       e.species=this.world===14?["Sith trooper","Sith elite","security drone","Sith commando","Sith war droid","Dark Jedi"][form]:(species[this.world]||Galaxy.worlds[this.world][5])[species[this.world]?form:form%3];
       e.voice=this.world===14?(["trooper","trooper","seeker","trooper","droid","acolyte"][form]):speciesVoice[e.species]??enemyVoice[Galaxy.sectorTheme(this.world)][form];
+      const blade=saberColor(e);if(blade)e.saberColor=blade;
     }
     spawnUnit(id,boss=false,angle=null,position=null){
       const row=data.enemies[id];if(!row||this.enemies.length>=720)return;
@@ -991,7 +1001,9 @@ function createSurvivorRules(Galaxy,data){
       }
       if(!e.harmless&&e.firePeriod&&this.t>=e.nextAttack){
         e.nextAttack=this.t+e.firePeriod;
-        this.hazards.push({k:"bolt",shooter:e.id,deflectable:!e.rank,x:e.x,y:e.y,vx:dx/d*130,vy:dy/d*130,age:0,limit:4,damage:e.shotDamage??e.contact});
+        const shot={k:"bolt",shooter:e.id,deflectable:!e.rank,x:e.x,y:e.y,vx:dx/d*130,vy:dy/d*130,age:0,limit:4,damage:e.shotDamage??e.contact};
+        if(e.saberColor)shot.saber=e.saberColor;
+        this.hazards.push(shot);
         if(!this.walkerSound(e,"Fire"))this.events.add("enemyBolt");
       }
       if(e.explosive&&d<30){this.fx.push({k:"blast",x:e.x,y:e.y,r:35,life:.3});if(!e.harmless)target.hurt(e.contact);e.hp=0;return}
