@@ -334,7 +334,8 @@ function renderSectorIntel(id,objectives,preview){
     completed=plan.checklist?.filter(entry=>entry.done)||[];
   }else{
     const special={6:"Defeat Darth Maul in the eastern generator.",12:"Follow the passage east and recover the Kyber Signet.",13:"Defeat the Son at the altar."};
-    objective=special[id]||"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[id]].mods.TimeLimit,profile.fast)+".";
+    const keeper=id===4&&journal.relics.includes(7)&&!journal.relics.includes(9);
+    objective=special[id]||"Survive "+missionTime(Galaxy.data.stages[Galaxy.data.stageIDs[id]].mods.TimeLimit,profile.fast)+(keeper?", then defeat the Testament Keeper and take its relic.":".");
     const missingRelic=(relic,text)=>journal.relics.includes(relic)?"":text;
     const salvage=!journal.draftUnlocks?.includes("ration")?"The Salvage Contract field pickup lies far east.":"";
     const keeperTime=missionTime(1800,profile.fast);
@@ -406,8 +407,9 @@ function closeDoctrinePicker(){
 }
 function updateModeSummary(){
   const limit=Galaxy.data.stages[Galaxy.data.stageIDs[sectorPreview??world]]?.mods.TimeLimit||1800;
-  const parts=[profile.fast?"Hurry · "+limit/120+" min":"Normal · "+limit/60+" min"];
-  if(profile.inverse)parts.push("Inverse · 3× credits and enemy HP, +20% luck, +1 doctrine slot");
+  const minutes=limit/(profile.fast?120:60)+" min",special={12:"recover the Signet, Inquisitors from "+minutes,13:"boss duel, no time limit"}[sectorPreview??world];
+  const parts=[(profile.fast?"Hurry":"Normal")+" · "+(special||minutes)];
+  if(profile.inverse)parts.push("Inverse · 3× credits, enemy HP from 3× and rising, +20% luck, +1 doctrine slot");
   if(profile.endless)parts.push("Endless · stronger enemies each cycle");
   $("mode-summary").textContent=parts.join(" · ");
 }
@@ -684,7 +686,7 @@ function waveHint(){
   if(run.world===13)return "Defeat the Son at the altar.";
   if(run.world===12)return "Follow the passage east and recover the Kyber Signet.";
   const limit=run.stage.mods.TimeLimit,base=run.endless?(Number.isFinite(run.cycleStart)?run.cycleStart:(run.cycle-1)*limit):0,time=run.stageTime-base;
-  if(time>=limit)return run.reaperTime?"Sector cleared · Imperial Inquisitors inbound.":"Defeat the remaining boss.";
+  if(time>=limit)return run.reaperTime?"Sector cleared · Imperial Inquisitors inbound.":run.testamentSpawned?"Defeat the Testament Keeper and take the Imperial testament.":"Defeat the remaining boss.";
   return "Next wave at "+missionTime(base+Math.min(limit,(Math.floor(time/60)+1)*60))+".";
 }
 let lastVitals="";
@@ -731,7 +733,7 @@ function pauseIconLabel(text){
 }
 function pauseGearEffect(id,evolved=false){
   if(!run.survivor)return gear[id][1];
-  const evolution={choke:"Red lightning continuously orbits you and damages enemies it passes through.",stasisBeam:"A rotating ray freezes enemies. Each cycle also sends out a wave that cuts enemy health in half.",goldWing:"Bombards two rotating target zones with Rebel air strikes.",redWing:"Bombards two rotating target zones with Rebel air strikes."};
+  const evolution={choke:"Red lightning continuously orbits you and damages enemies it passes through.",stasisBeam:"A rotating ray freezes enemies. Each cycle also sends out a wave that cuts enemy health in half.",goldWing:Galaxy.equipmentText.airWing,redWing:Galaxy.equipmentText.airWing};
   return (evolved&&evolution[id])||Galaxy.equipmentText[id]||Galaxy.describe(Galaxy.sheet(id)?.[0]||{})||gear[id][1];
 }
 function pauseIconAttrs(label,effect){
@@ -758,15 +760,18 @@ function characterStats(kind="pause"){
   const stats=run.stats||{};
   const number=n=>Number((Number(n)||0).toFixed(2));
   const bonus=n=>{const v=Math.round(((n??1)-1)*100);return (v>0?"+":"")+v+"%"};
+  const amount=number(stats.amount??run.extraShots),seam=run.doctrineCopies?.("")||0;
+  const starter=seam&&run.doctrineCopies(Galaxy.starter(run.pilot));
+  const copies="+"+number(amount+seam)+(starter>seam?" · starter +"+number(amount+starter):"");
   const rows=[
-    ["HP",number(run.hp)+" / "+number(run.maxHp)],
+    ["HP",Math.ceil(run.hp)+" / "+Math.ceil(run.maxHp)],
     ["Recovery",number(stats.regen)+" / s"],["Armor",number(stats.armor)],
     ["Move speed",bonus(stats.moveSpeed)],["Damage",bonus(run.might??stats.power)],
     ["Area",bonus(run.size??stats.area)],["Projectile speed",bonus(run.speed??stats.speed)],
-    ["Duration",bonus(run.sustain??stats.duration)],["Extra projectiles","+"+number(stats.amount??run.extraShots)],
-    ["Cooldown",bonus(stats.cooldown)],["Pickup range",number(150/.825*.30*(1+(stats.magnet||0)))],
+    ["Duration",bonus(run.sustain??stats.duration)],["Extra projectiles",copies],
+    ["Cooldown",bonus(Math.max(.1,stats.cooldown??1))],["Pickup range",number(150/.825*.30*(1+(stats.magnet||0)))],
     ["XP gain",bonus(stats.growth)],["Credit gain",bonus(stats.greed)],
-    ["Luck",bonus(stats.luck)],["Curse",bonus(stats.curse)],
+    ["Luck",bonus(stats.luck)],["Enemy strength",bonus(stats.curse)],
     ["Revives left",Math.max(0,(stats.revivals||0)-(run.revived||0))],
     ["Re-rolls left",run.redrawsLeft||0],["Skips left",run.skips||0],["Banishes left",run.banishes||0]
   ];
@@ -862,12 +867,12 @@ function missionResults(){
     if(!field&&(!["P1","P2","ally"].includes(slot)||!pilots[operative]))continue;
     const name=field?"Battlefield":(slot==="ally"?"Rescue · ":coop?slot+" · ":"")+pilots[operative].name;
     const row=card[id]||{};
-    rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
+    rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage*10)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
     const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
-    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||(id==="flame"?"Flamethrower":typeof Doctrine!=="undefined"?Doctrine.byId?.get(id)?.name:null)||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
+    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||(id==="flame"?"Flamethrower":typeof Doctrine!=="undefined"?Doctrine.byId?.get(id)?.name:null)||"Other")+'</dt><dd>'+number(dmg*10)+'</dd></div>').join("")+'</dl></section>');
   }
-  const highScore=typeof Leaderboard!=="undefined"&&Leaderboard.score?Leaderboard.score(run):0;
-  const stats=[["High score",number(highScore)],["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
+  const score=typeof Leaderboard!=="undefined"&&Leaderboard.score?Leaderboard.score(run):0;
+  const stats=[["Score",number(score)],["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
   return '<section class="mission-results"><dl class="result-totals">'+stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl><table><thead><tr><th>Operative</th><th>Kills</th><th>Damage</th><th>Bosses¹</th>'+(coop?'<th>Revives</th>':'')+'</tr></thead><tbody>'+rows.join("")+'</tbody></table><small>¹ Includes minibosses.</small>'+breakdown.join("")+(run.partialScore?'<small>Combat breakdown starts when this older save was resumed.</small>':'')+'</section>';
 }
 function redeployOptions(){
@@ -955,11 +960,11 @@ function dialog(){
     }).join("")+'</div><section class="evolutionlog draft-loadout"><strong>Your loadout</strong>'+loadout()+'</section>';
     if(banishMode)buttons+='<div class="drafttools"><button data-act="cancel-banish">Cancel banish</button></div>';
     else if((!Coop.guest||run.survivor)&&!run.signatureDraft&&!run.cards.includes("overcharge")&&!run.cards.includes("autoHeal")){
-      const redrawInfo=run.survivor?run.redrawsLeft+(run.redrawsLeft===1?" use left":" uses left"):run.redrawCost+" CR";
+      const uses=n=>n+(n===1?" use left":" uses left"),redrawInfo=run.survivor?uses(run.redrawsLeft):run.redrawCost+" CR";
       buttons+='<div class="drafttools"><button data-act="redraw" '+(!run.canRedraw||(!run.survivor&&run.credits<run.redrawCost)?'disabled':'')+'><b>Re-roll</b><small>'+redrawInfo+'</small></button>';
       if(!Coop.guest)buttons+=
-        '<button data-act="banish-mode" '+(!run.banishes||!run.cards.some(k=>gear[k])?'disabled':'')+'><b>Banish</b><small>Remove a card this run</small><small>'+run.banishes+' use left</small></button>'+
-        '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>Take no upgrade</small><small>'+run.skips+' use left</small></button>';
+        '<button data-act="banish-mode" '+(!run.banishes||!run.cards.some(k=>gear[k])?'disabled':'')+'><b>Banish</b><small>Remove a card this run</small><small>'+uses(run.banishes)+'</small></button>'+
+        '<button data-act="skip" '+(!run.skips?'disabled':'')+'><b>Skip</b><small>No upgrade, 20% XP toward next level</small><small>'+uses(run.skips)+'</small></button>';
       buttons+='</div>';
     }
     buttons+='</div>'+characterStats("upgrade")+'</div>';
@@ -999,7 +1004,7 @@ function dialog(){
     syncCampaign(true);
     title=mode==="won"?"MISSION COMPLETE":"MISSION FAILED";
     tag=worlds[world][0].toUpperCase()+" / "+(mode==="won"?"VICTORY":"DEFEAT");
-    body=mode==="won"?(run.endless&&run.cycle>1?"Sector secured at "+missionTime(run.stageTime)+" · "+run.cycle+" cycles.":run.inquisitorCaught?"The Inquisitor caught you after "+missionTime(run.stageTime)+". Sector secured.":"Sector secured at "+missionTime(run.stageTime)+"."):"Operative down after "+missionTime(run.stageTime)+".";
+    body=mode==="won"?(run.endless&&run.cycle>1?"Sector secured at "+missionTime(run.stageTime)+" · "+run.cycle+" cycles.":run.inquisitorCaught?"The Inquisitor caught you after "+missionTime(run.stageTime)+". Sector secured.":"Sector secured at "+missionTime(run.stageTime)+"."):"Operative down after "+missionTime(run.stageTime)+"."+(run.reaperTime||run.testamentSpawned?" "+waveHint():"");
     buttons='<div class="actions"><button class="primary" data-act="restart">Redeploy</button><button class="secondary" data-act="home">Return to briefing</button>'+(testing?'':'<button class="secondary" data-act="shop">Upgrade Shop</button>')+'</div>';menuCue();
   }
   if(Coop.guest&&["lost","won"].includes(mode)){
@@ -1340,7 +1345,7 @@ function pauseMapPoints(){
 const pausePickupIcons=new Map();
 const pausePickupImages=new WeakMap();
 const pausePickupEffects={
-  bacta:"Restores up to 22% of your maximum health.",magnet:"Pulls dropped XP crystals toward you.",stun:"Briefly freezes nearby enemies.",
+  bacta:"Restores up to 22% of your maximum health.",magnet:"Pulls dropped XP crystals toward you.",stun:"Freezes every enemy on the field for 10 seconds. Many bosses are immune.",
   flame:"Temporarily lets you fire a flamethrower.",clover:"Increases luck for the rest of this mission.",creditRush:"Starts a credit rush and draws in dropped credits.",
   relic:"Collect to unlock a permanent campaign feature.",codeCylinder:"Advances Mara Jade’s trail.",
   seismic:"Drops a charge that sends out a damaging shockwave.",ywing:"Calls in four Y-wings to bomb the area.",superlaser:"Fires the Death Star’s laser through the center of the battlefield.",
@@ -1455,6 +1460,15 @@ function drawMerchant(g,spot,near=false){
   const label=near?"WALK UP TO TRADE":"MERCHANT";
   g.strokeText(label,x,y-51);g.fillText(label,x,y-51);g.restore();
 }
+function guidePlacer(edges){
+  const taken=edges.filter(([,top,,bottom])=>bottom>top).map(([left,top,right,bottom])=>({x:(left+right)/2,y:(top+bottom)/2,w:(right-left)/2,h:(bottom-top)/2}));
+  return (x,y,w,h)=>{
+    let ty=y;
+    for(let i=1;i<=60&&taken.some(b=>Math.abs(b.x-x)<b.w+w&&Math.abs(b.y-ty)<b.h+h);i++)ty=y+(i%2?-1:1)*Math.ceil(i/2)*8;
+    taken.push({x,y:ty,w,h});
+    return ty;
+  };
+}
 function draw(){
   if(document.hidden||$("game").hidden)return;
   const drafting=run.mode==="choice"||run.mode==="paused"&&!Coop.other()||Coop.blocked();
@@ -1553,7 +1567,7 @@ function draw(){
     }else if(d.kind==="fieldUpgrade"){
       g.drawImage(pausePickupIcon({category:"upgrade",kind:d.id}),d.x-32,d.y-32,64,64);
       g.fillStyle="#e5b5ff";g.textAlign="center";g.font="bold 11px monospace";
-      g.fillText((d.maraKey?"Cipher · ":"")+gear[d.id][0],d.x,d.y-18);
+      g.fillText((d.maraKey?"Cipher · ":d.guarded?"Guarded · ":"")+gear[d.id][0],d.x,d.y-18);
     }else if(d.kind&&d.kind!=="xp"){TerrainArt.pickup(g,d)}else{
       const bright=d.v>2?"#dc9fff":d.v>1?"#8fd9ff":"#57f4ee";
       const y=d.y+(reducedMotion?0:Math.sin(run.t*4+d.x*.13)*1.5);
@@ -1780,18 +1794,26 @@ function draw(){
     }
     g.save();g.globalAlpha=Math.min(.3,run.hurtGlow*1.1);g.drawImage(hurtRim,0,0,cw,ch);g.restore();
   }
-  let lastMarkerLabel;
+  const vader=camps.some(c=>c?.pilot===8&&c.state==="duel")?run.enemies.find(e=>e.vader&&e.hp>0):null;
+  const maul=world===6&&run.boss?run.enemies.find(e=>e.rank===2&&e.hp>0):null;
+  let boss=null,bossPriority=0,bossDistance=Infinity;
+  for(const e of run.enemies){
+    if(e.hp<=0||!(e.vader||e.rank===2||e.mini!==undefined||run.survivor&&e.rank===1))continue;
+    const distance=(e.x-run.x)**2+(e.y-run.y)**2;
+    const priority=e.vader&&distance<340**2?3:e.rank===2?2:e.vader?0:1;
+    if(priority>0&&(priority>bossPriority||priority===bossPriority&&distance<bossDistance)){
+      boss=e;bossPriority=priority;bossDistance=distance;
+    }
+  }
+  const top=$("hud"),note=$("alert"),kit=$("kit"),guideLabels=[];
+  const place=guidePlacer([[0,-ch,cw,top.offsetTop+top.offsetHeight],[0,note.offsetTop,cw,note.offsetTop+note.offsetHeight],[kit.offsetLeft,kit.offsetTop,kit.offsetLeft+kit.offsetWidth,ch*2],[cw*.25,ch-66,cw*.75,boss?ch*2:0],[0,ch,cw,ch*2]]);
   function marker(target,label,color,inset){
     const dx=(target.x-run.x)*s,dy=(target.y-run.y)*s;
     const edge=Math.min((cw/2-side-42)/Math.max(1,Math.abs(dx)),Math.max(24,ch/2-Math.min(115,ch*.16))/Math.max(1,Math.abs(dy)));
     if(edge>=1)return;
-    const length=Math.hypot(dx,dy),x=cw/2+dx*edge-inset*dx/length,y=ch/2+dy*edge-inset*dy/length;
+    const length=Math.hypot(dx,dy),x=cw/2+dx*edge-inset*dx/length,y=place(x,ch/2+dy*edge-inset*dy/length,12,8);
     g.save();g.translate(x,y);g.rotate(Math.atan2(dy,dx));Art.poly(g,color,[12,0,-8,-8,-4,0,-8,8]);g.restore();
-    g.save();g.font="bold 12px monospace";g.textAlign="center";g.fillStyle=color;g.lineWidth=3;g.strokeStyle="#192027";
-    const text=label+" · "+Math.round(length/s),margin=Math.min(cw/2,g.measureText(text).width/2+4),tx=Math.max(margin,Math.min(cw-margin,x));
-    let ty=y+20;
-    if(lastMarkerLabel&&Math.abs(tx-lastMarkerLabel.x)<120&&Math.abs(ty-lastMarkerLabel.y)<17)ty=lastMarkerLabel.y-19;
-    g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
+    guideLabels.push({text:label+" · "+Math.round(length/s),color,x,y:y+20});
   }
   const occupied=[];
   for(const item of itemGuides){
@@ -1806,7 +1828,7 @@ function draw(){
       if(vertical)y=Math.max(ch/2-halfY,Math.min(ch/2+halfY,ch/2+dy*factor+offset));
       else x=Math.max(cw/2-halfX,Math.min(cw/2+halfX,cw/2+dx*factor+offset));
     }
-    occupied.push({x,y});
+    occupied.push({x,y});y=place(x,y,8,8);
     const glyph=powerGlyphs[item.id],color=item.kind==="doctrine"?"#c7a6ff":glyph?.[0]||"#8fffae";
     g.save();g.translate(x,y);g.save();g.rotate(Math.atan2(dy,dx));Art.poly(g,color,[13,0,6,-4,6,4]);g.restore();
     g.fillStyle="#13212a";g.fillRect(-7,-7,14,14);g.strokeStyle=color;
@@ -1817,34 +1839,24 @@ function draw(){
     g.restore();
     if(item.kind==="doctrine"){
       const name=Doctrine.byId.get(item.doctrine)?.name||"Doctrine";
-      const text=name+" · "+Math.round(Math.hypot(item.x-run.x,item.y-run.y));
-      g.save();g.font="bold 12px monospace";g.textAlign="center";g.fillStyle=color;g.lineWidth=3;g.strokeStyle="#192027";
-      const margin=Math.min(cw/2,g.measureText(text).width/2+4),tx=Math.max(margin,Math.min(cw-margin,x));
-      let ty=y+22;
-      if(lastMarkerLabel&&Math.abs(tx-lastMarkerLabel.x)<120&&Math.abs(ty-lastMarkerLabel.y)<17)ty=lastMarkerLabel.y-19;
-      g.strokeText(text,tx,ty);g.fillText(text,tx,ty);g.restore();lastMarkerLabel={x:tx,y:ty};
+      guideLabels.push({text:name+" · "+Math.round(Math.hypot(item.x-run.x,item.y-run.y)),color,x,y:y+22});
     }
   }
   if(run.courier)marker(run.courier,"Courier","#ffcf69",8);
   if(run.reviveChest)marker(run.reviveChest,"Revive chest","#83ffc3",24);
   if(run.supply)marker(run.supply,"Supply pod","#efb35c",14);
-  const vader=camps.some(c=>c?.pilot===8&&c.state==="duel")?run.enemies.find(e=>e.vader&&e.hp>0):null;
   for(const camp of camps)if(camp&&camp.state!=="rescued")marker(camp.pilot===8&&vader?vader:camp,pilots[camp.pilot].name,camp.pilot===8?"#ff9d88":"#8fffe1",0);
-  const maul=world===6&&run.boss?run.enemies.find(e=>e.rank===2&&e.hp>0):null;
   if(world===6&&!testing&&run.mode!=="won"&&(!run.boss||maul)){
     const label="Darth Maul";
     marker(maul||Galaxy.landmarks[6],label,"#ff9d88",0);
   }
   if(nearestChest)marker(nearestChest,"Chest","#ffcc70",32);
-  let boss=null,bossPriority=0,bossDistance=Infinity;
-  for(const e of run.enemies){
-    if(e.hp<=0||!(e.vader||e.rank===2||e.mini!==undefined||run.survivor&&e.rank===1))continue;
-    const distance=(e.x-run.x)**2+(e.y-run.y)**2;
-    const priority=e.vader&&distance<340**2?3:e.rank===2?2:e.vader?0:1;
-    if(priority>0&&(priority>bossPriority||priority===bossPriority&&distance<bossDistance)){
-      boss=e;bossPriority=priority;bossDistance=distance;
-    }
+  g.save();g.font="bold 12px monospace";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#192027";
+  for(const {text,color,x,y} of guideLabels){
+    const half=Math.min(cw/2,g.measureText(text).width/2+4),tx=Math.max(half,Math.min(cw-half,x)),ty=place(tx,y-4,half,8)+4;
+    g.fillStyle=color;g.strokeText(text,tx,ty);g.fillText(text,tx,ty);
   }
+  g.restore();
   if(boss){
     const bx=(boss.x-ox)*s,by=(boss.y-oy)*s;
     if(boss!==vader&&boss!==maul&&(bx<side+30||bx>cw-side-30||by<95||by>ch-50)){
@@ -1961,7 +1973,7 @@ function demo(){
  const modifierTab=labTabs.find(tab=>tab.dataset.labPanel==="modlabel");
  if(modifierTab)modifierTab.hidden=!active;
  if(!active&&!$("modlabel").hidden)showLabPanel("");
- if(active)run.gear[testPower]=testRank;
+ if(active)run.gear[testPower]=evolves&&testRank===trainingCap()?9:testRank;
  else for(let rank=0;rank<testRank;rank++)run.upgrade(testPower);
  if(["siphon","bacta"].includes(testPower))run.hp=run.maxHp*.5;
  

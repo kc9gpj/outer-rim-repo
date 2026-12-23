@@ -206,7 +206,7 @@ test('abandoned cleared missions are queued for leaderboard scoring',()=>{
 test('the hurt vignette gradient is cached instead of rebuilt every frame',()=>{
   assert.match(appSource,/const hurtRim=document\.createElement\("canvas"\)/);
   assert.match(appSource,/if\(hurtRim\.key!==key\)\{[\s\S]*?hurtRim\.getContext\("2d"\)[\s\S]*?g\.drawImage\(hurtRim,0,0,cw,ch\)/);
-  const block=appSource.slice(appSource.indexOf('if(run.hurtGlow>0){',appSource.indexOf('drawSidePanels(g,cw,ch,side)')),appSource.indexOf('let lastMarkerLabel'));
+  const block=appSource.slice(appSource.indexOf('if(run.hurtGlow>0){',appSource.indexOf('drawSidePanels(g,cw,ch,side)')),appSource.indexOf('const vader=camps.some'));
   assert.equal((block.match(/createRadialGradient/g)||[]).length,1);
   assert.match(block,/if\(hurtRim\.key!==key\)\{[\s\S]*createRadialGradient[\s\S]*?\n    \}/);
 });

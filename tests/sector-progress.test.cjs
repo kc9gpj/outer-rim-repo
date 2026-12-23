@@ -79,7 +79,12 @@ test('special encounters require victory and ordinary stages require the full ti
     assert.equal(c.evidence(run).cleared,false);
     run.t++;assert.equal(c.evidence(run).cleared,false);
     if(world===0){run.director();assert.equal(c.evidence(run).cleared,true)}
-    run.mode='won';assert.equal(c.evidence(run).cleared,true);
+    run.mode='won';
+    if(world===6||world===12){
+      assert.equal(c.evidence(run).cleared,false);
+      if(world===6)run.maulDefeated=true;else run.foundRelics=[7];
+    }
+    assert.equal(c.evidence(run).cleared,true);
   }
   const first=c.profile(),second=c.profile();
   c.record(first,'normal',0,{fast:false,cleared:true,gear:{}});c.saveProfile(first);

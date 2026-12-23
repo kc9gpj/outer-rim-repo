@@ -571,7 +571,7 @@ const Galaxy = (() => {
     }
     freezeEnemy(e,until){
       if(!(e.frozen>this.t))e.frozenAt=this.t;
-      e.frozen=until;
+      e.frozen=Math.max(e.frozen||0,until);
     }
     setViewport(width,height){
       this.halfW=width/2;this.halfH=height/2;
@@ -873,6 +873,7 @@ const Galaxy = (() => {
       if(heavy){this.kx=Math.cos(a)*230;this.ky=Math.sin(a)*230}
       this.checkSurvival();
     }
+    get secured(){return this.world===6?!!this.maulDefeated:this.world===12?!!this.foundRelics?.includes(7):!!this.reaperTime}
     checkSurvival(){
       if(!this.hp&&this.revived<(this.survivor?this.stats.revivals:(this.gear.rescue||0))){
         this.revived++;this.hp=this.maxHp*(.5+(this.gear.badge||0)*.08);this.inv=2;this.events.add("revive");
@@ -882,8 +883,8 @@ const Galaxy = (() => {
       if(!this.hp){
         if(this.coopActive){this.downed=true;this.walking=false;this.kx=this.ky=0;this.shots=[];this.fields=[]}
         else{
-          if(!this.reaperTime&&this.mode!=="lost")this.events.add("defeat");
-          this.mode=this.reaperTime?"won":"lost";
+          if(!this.secured&&this.mode!=="lost")this.events.add("defeat");
+          this.mode=this.secured?"won":"lost";
         }
       }
     }
@@ -1502,10 +1503,10 @@ const Galaxy = (() => {
       if(!fixedDamage&&this.shieldedGungan(e))n*=.30;
       const incoming=weapon||push?a:Math.atan2(e.y-this.y,e.x-this.x);
       if(!fixedDamage&&e.action==="exposed"&&(this.world!==3||Math.cos(incoming+Math.PI-e.lock)<.4))n*=1.5;
-      if(!fixedDamage&&this.survivor&&!e.refID&&!e.crate&&(this.gear[weapon]||this.wingmate?.gear[weapon])&&n>0)n*=20;
+      if(!fixedDamage&&this.survivor&&!e.refID&&!e.crate&&n>0&&(this.gear[weapon]||this.wingmate?.gear[weapon]||["resonance","soresu","djemSo","flame"].includes(weapon)))n*=20;
       if(n>0&&!e.crate){
         const row=this.scoreRow(weapon==="trample"?"field":owner),dealt=Math.min(n,e.hp);
-        row.damage+=dealt;
+        row.damage+=dealt;if(e.reaper)row.reaperDamage=(row.reaperDamage||0)+dealt;
         const key=visualWeapon==="incendiary"?"remote":visualWeapon;
         if(key)row.weapons[key]=(row.weapons[key]||0)+dealt;
         if(n>=e.hp){row.kills++;if((e.remainingLives||1)===1&&(e.vader||e.mini!==undefined||e.rank===2||e.refID&&e.rank===1))row.bosses++}
@@ -1574,7 +1575,7 @@ const Galaxy = (() => {
           if(!this.training&&this.random()<.09)this.drops.push({kind:rareDrop(this.world,this.random),v:0,x:e.x-16,y:e.y});
           this.fx.push({k:"elite",x:e.x+10,y:e.y,r:36,life:.55});
         }
-        if(this.world===6&&this.boss&&e.rank===2)this.mode="won";
+        if(this.world===6&&this.boss&&e.rank===2){this.maulDefeated=true;this.mode="won"}
         else if(this.world!==6&&this.boss&&(e.rank===2||e.mini!==undefined)&&!this.enemies.some(other=>(other.rank===2||other.mini!==undefined)&&other.hp>0))this.mode="won";
       }
     }
@@ -2186,7 +2187,7 @@ const Galaxy = (() => {
     }
     get pickupRange(){return this.survivor?(150/.825)*.30*(1+this.stats.magnet):(73+(this.perks?.pull||0)*16+(this.gear.magnet||0)*32)*(this.pilot===1?1.45:1)}
     step(dt,mx=0,my=0,clockOverflow=0){
-      if(this.mode!=="play")return;
+      if(this.mode!=="play"||!Number.isFinite(dt)||dt<=0)return;
       const previousTime=this.stageTime;
       if(clockOverflow)this.stageOffset=(this.stageOffset||0)+clockOverflow*(this.fast?2:1);
       this.t+=dt;
@@ -2206,7 +2207,7 @@ const Galaxy = (() => {
         this.phaseIndex++;this.waveNumber=0;
       }
       const phase=sectorPhases[sectorTheme(this.world)][this.phaseIndex];
-      if(this.survivor)this.director();
+      if(this.survivor)this.director(this.stageTime-previousTime);
       else if(!(this.world===6&&this.boss)&&this.t>=this.spawnAt&&this.enemies.length<swarmLimit){
         const intercept=this.swarm(phase);
         const regroup=intercept?2.6:this.waveNumber%8===0?1.9:1;
@@ -2313,12 +2314,12 @@ const Galaxy = (() => {
         const dx=collector.x-g.x,dy=collector.y-g.y;
         if(!g.pull&&(Math.abs(dx)>=reach||Math.abs(dy)>=reach))continue;
         const d=Math.hypot(dx,dy);
-        if(d<reach)g.pull=true;
+        if(d<reach&&!g.guarded)g.pull=true;
         if(g.pull){
           g.speed=Math.min(600,(g.speed||135)+dt*1150);
           const p=Math.min(1,dt*g.speed/(d||1));g.x+=(collector.x-g.x)*p;g.y+=(collector.y-g.y)*p;
         }
-        if(g.collectRadius?d<=g.collectRadius:d<18){
+        if((g.collectRadius?d<=g.collectRadius:d<18)&&!(g.guarded&&collector.walking)){
           if(this.survivor&&g.kind&&!["xp","fieldUpgrade","relic","codeCylinder","doctrine"].includes(g.kind)){
             const finds=collector.supplyFinds??={};
             finds[g.kind]=(finds[g.kind]||0)+1;

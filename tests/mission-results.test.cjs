@@ -20,14 +20,14 @@ function render(extra={}){
   });
 }
 
-test('mission results show the leaderboard high score computed from run stats',()=>{
+test('mission results show the leaderboard score computed from run stats',()=>{
   const html=render();
-  assert.ok(html.includes('<dt>High score</dt><dd>29,300</dd>'),html);
+  assert.ok(html.includes('<dt>Score</dt><dd>29,300</dd>'),html);
   assert.ok(html.includes('<dt>Time survived</dt><dd>30:00</dd>'));
   assert.ok(html.includes('<dt>Kills</dt><dd>1,200</dd>'));
 });
 
-test('mission results high score reflects mode multipliers and the clear bonus',()=>{
-  assert.ok(render({fast:true}).includes('<dt>High score</dt><dd>36,625</dd>'));
-  assert.ok(render({mode:'lost'}).includes('<dt>High score</dt><dd>24,300</dd>'));
+test('mission results score reflects mode multipliers and the clear bonus',()=>{
+  assert.ok(render({fast:true}).includes('<dt>Score</dt><dd>36,625</dd>'));
+  assert.ok(render({mode:'lost'}).includes('<dt>Score</dt><dd>24,300</dd>'));
 });

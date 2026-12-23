@@ -4,10 +4,11 @@
   function rows(group){
     const p=Campaign.profile(),j=p.journal;
     const owns=id=>j.owned.includes(id)||Campaign.bank().crew.includes(id);
+    const sentries="Hoth snowtroopers or Death Star stormtroopers defeated in waves 12, 19 and 21–23";
     const counter=(value,goal,unit)=>Math.min(value||0,goal).toLocaleString("en-US")+" / "+goal.toLocaleString("en-US")+" "+unit;
     if(group==="Operatives")return rosterOrder.map(id=>{
       const hint=Campaign.unlockHint(id,p,false);
-      const counts={5:[1,1000,"HP recovered"],16:[2,3000,"troopers defeated"],17:[3,3000,"horned sentries defeated"]};
+      const counts={5:[1,1000,"HP recovered"],16:[2,3000,"Imperial troopers defeated"],17:[3,3000,sentries]};
       const metric=counts[id];
       return [pilots[id].name,!hint,!hint?"Recruited":metric&&!j.eligible.includes(id)?counter(j.totals[metric[0]],metric[1],metric[2]):hint];
     });
@@ -30,7 +31,7 @@
       return rows.map(([name,earned,hint])=>[name,earned,earned?"Unlocked":hint]);
     }
     const hints={
-      stasisBeam:"Find an Ion charge",throw:"Find a seismic charge or a Geonosis gunship pickup",pulse:counter(j.totals[5],5,"bacta pickups"),rockets:counter(j.totals[4],20,"caches opened"),lightning:counter(j.totals[0],5000,"enemies defeated"),disc:counter(j.totals[2],3000,"troopers defeated"),booma:counter(j.totals[3],3000,"horned sentries defeated"),
+      stasisBeam:"Find an Ion charge",throw:"Find a seismic charge or a Geonosis gunship pickup",pulse:counter(j.totals[5],5,"bacta pickups"),rockets:counter(j.totals[4],20,"caches opened"),lightning:counter(j.totals[0],5000,"enemies defeated"),disc:counter(j.totals[2],3000,"Imperial troopers defeated"),booma:counter(j.totals[3],3000,sentries),
       mind:"Survive 20 minutes",goldWing:"Survive 10 minutes",redWing:"Reach Gold Squadron VII",caster:"Survive 5 minutes with Chewbacca",fault:"Survive 15 minutes with Kit Fisto",staff:"Survive 15 minutes with Maul",sundering:"Survive 15 minutes with Anakin",dl44:"Survive 10 minutes with Han",holdout:"Survive 15 minutes with Han",
       core:"Survive 1 minute",bacta:"Survive 5 minutes with Ahsoka",cell:"Hold six different weapons",emitter:"Reach Incendiary Grenade IV",accelerator:"Reach Voltaic Orbit IV",stasis:"Reach Bowcaster VII",splitter:"Reach E-11 VII",boots:"Reach operative level 5",archive:"Reach operative level 10",magnet:"Find a tractor beacon",luck:"Find a lucky clover",ration:"Find a Salvage Contract",beacon:"Survive 30 minutes with Grievous",rescue:"Survive 20 minutes with Luke",vault:"Hold six evolved weapons"
     };
@@ -40,7 +41,7 @@
       if(["silverFocus","goldFocus","wardShard","wrathShard"].includes(id)){earned=j.relics.includes(7);hint="Recover the Kyber Signet for field pickups"}
       if(id==="vault")earned||=j.vaultUnlocked;
       if(id==="darts"){earned=owns(18);hint="Recruit Jango Fett"}
-      if(id==="handBlades"){earned=owns(19)||j.collection.includes(id)||j.collection.includes("twins+");hint="Recruit Mara Jade or evolve Ahsoka’s Fulcrum blades"}
+      if(id==="handBlades"){earned=owns(19)||j.collection.includes(id)||j.collection.includes("twins+");hint="Recruit Mara Jade or evolve Shoto Throw"}
       if(id==="flechettes"||id==="plasmaDarts"){earned=j.collection.includes(id);hint="Upgrade "+gear[id==="flechettes"?"darts":"flechettes"][0]+" to VI, then open a chest"}
       return [gear[id][0],!!earned,earned?"Available":hint];
     });

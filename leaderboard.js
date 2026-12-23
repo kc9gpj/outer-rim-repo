@@ -17,7 +17,7 @@
     let bosses=0,damage=0;
     for(const row of Object.values(run.scorecard||{})){
       bosses+=Number(row.bosses)||0;
-      damage+=Number(row.damage)||0;
+      damage+=Math.max(0,(Number(row.damage)||0)-(Number(row.reaperDamage)||0));
     }
     return {bosses,damage};
   }

@@ -8,7 +8,7 @@ Survive the swarm in 30-minute Normal or 15-minute Hurry. Carry six weapons and 
 
 Eighteen doctrines are hidden far from spawn across the seven sectors, marked by edge arrows and the pause map. Each is recovered once per profile, shows in the unlock tracker and sector list, and can be carried into a mission: one slot at first, two after six found, three after twelve, and a fourth during Inverse runs.
 
-**Inverse** triples enemy health, pays triple credits, adds 20% luck and one doctrine slot. **Endless** restarts the waves after the finale, scaling enemies each cycle and recording your best cycle per sector.
+**Inverse** starts enemies at triple health, then makes them tougher and faster every minute, up to 4.45× health and 29% more speed in minute 29. It pays triple credits and adds 20% luck and one doctrine slot. **Endless** restarts the waves after the finale, scaling enemies each cycle and recording your best cycle per sector.
 
 ## Weapons
 
@@ -253,11 +253,11 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | <img src="media/guide/operatives/kit-fisto.webp" width="48" height="48" alt=""> Kit Fisto | Open the rescue pod on Endor |
 | <img src="media/guide/operatives/anakin-skywalker.webp" width="48" height="48" alt=""> Anakin Skywalker | Open the rescue pod on Mustafar |
 | <img src="media/guide/operatives/darth-maul.webp" width="48" height="48" alt=""> Darth Maul | Defeat him in Naboo’s eastern generator |
-| <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Survive 20 mission minutes with at least 10% Curse |
+| <img src="media/guide/operatives/general-grievous.webp" width="48" height="48" alt=""> General Grievous | Survive 20 mission minutes with at least 10% bonus enemy strength |
 | <img src="media/guide/operatives/kyle-katarn.webp" width="48" height="48" alt=""> Kyle Katarn | Defeat 3,000 Imperial troopers |
-| <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Collect both cyan-marked upgrades on the Death Star, follow three code cylinders, then defeat Mara. Base price 666 credits |
+| <img src="media/guide/operatives/mara-jade.webp" width="48" height="48" alt=""> Mara Jade | Collect both upgrades labeled “Cipher” on the Death Star, follow three code cylinders, then defeat Mara. Base price 666 credits |
 | <img src="media/guide/operatives/revan.webp" width="48" height="48" alt=""> Revan | Evolve Force Stasis into Force Dominion. Base price 2,000 credits |
-| <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Defeat 3,000 horned sentries |
+| <img src="media/guide/operatives/bossk.webp" width="48" height="48" alt=""> Bossk | Defeat 3,000 snowtroopers on Hoth or stormtroopers on Death Star in waves 12, 19 and 21–23. In wave 12 about half of them count |
 | <img src="media/guide/operatives/jango-fett.webp" width="48" height="48" alt=""> Jango Fett | Survive 10 mission minutes in Petranaki Arena using one weapon. Base price 5,000 credits |
 
 </details>
@@ -282,7 +282,7 @@ Times use the mission clock. Hurry advances it twice as fast. Once eligible, rec
 | --- | --- |
 | Find a seismic charge (gunship on Geonosis), tractor beacon, or lucky clover | Saber Throw, Tractor Coil, or Sabacc Charm, respectively |
 | Pick up five bacta supplies / break 20 supply containers | Force Pulse / Wrist Rockets |
-| Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 horned sentries | Force Lightning / Kyle’s FC-1 / Bossk’s Dioxis Canister |
+| Defeat 5,000 enemies / 3,000 Imperial troopers / 3,000 of the troopers listed for Bossk | Force Lightning / Kyle’s FC-1 / Bossk’s Dioxis Canister |
 | Survive 1 / 10 / 20 mission minutes | Shield Core / Gold Squadron / Force Surge |
 | Reach operative level 5 / 10 | Repulsor Boots / Jedi Archives |
 | Hold six different weapons | Energy Cell |
@@ -325,7 +325,7 @@ The Kamino merchant spawns near the briefing point. Walk within range to open it
 | Rescue beacon | Tiragisú | 2 | 1 | 10,000 |
 | Jedi mastery | Omni | Shop only | 5 | 1,000 |
 | Holonet lure | Charm | Shop only | 5 | 10,000 |
-| Tactical redraw | Reroll | Shop only | 5 | 1,000 |
+| Tactical redraw | Reroll | Shop only | 5 | 500 |
 | Reserve orders | Skip | Shop only | 5 | 100 |
 | Target exclusion | Banish | Shop only | 5 | 100 |
 | Ion inhibitor | Defang | Shop only | 5 | 10 |

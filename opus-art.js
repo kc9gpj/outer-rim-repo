@@ -1003,11 +1003,13 @@ let softHitFlash=motionPreference?.matches;
 motionPreference?.addEventListener?.("change",event=>{softHitFlash=event.matches;troopSheets.clear();bodyFrames.clear()});
 const enemyArtScale=1.6;
 function enemyScale(e){return enemyArtScale*(e.aat?1.68:e.fambaa?1.3:e.walker==="atat"?2.35:e.walker==="atst"?1.65:e.mini!==undefined?(1.8+e.mini*.08)*e.r/(21+e.mini):e.rank===2?2.1*e.r/28:e.rank===1?1.45:1)}
-function enemy(g,w,e,time,target){
-if(e.refID&&(e.contact??Galaxy.data.enemies[e.refID]?.power)>=40){
+function contactRing(g,e){
   g.save();g.strokeStyle="#ff5b59";g.lineWidth=2;
   g.beginPath();g.arc(e.x+(e.bodyX||0),e.y+(e.bodyY||0),e.bodyR||e.r,0,TAU);g.stroke();g.restore();
 }
+function enemy(g,w,e,time,target){
+const deadly=e.refID&&(e.contact??Galaxy.data.enemies[e.refID]?.power)>=40;
+if(deadly)contactRing(g,e);
 if(e.mara||e.vader){
   const clock=e.frozen>time?e.frozenAt??0:time;
   const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;
@@ -1049,9 +1051,11 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
   }
   g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);return;
 }
+const body=enemyBody(w,role,r===2,p,e.hit>0?1:e.stasisUntil>time?2:0,e.mini,variant,row,accent),[left,right]=frameBounds.get(body)||[80,80];
+if(r&&e.refID&&!deadly&&e.bodyR>Math.max(15,(80-left)/2,(right-80)/2)*sc+12)contactRing(g,e);
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";
 g.fillStyle="#06090e77";g.beginPath();g.ellipse(0,8,r===2?14:11,r===2?4.5:3.6,0,0,TAU);g.fill();
-g.save();g.scale(f,1);g.drawImage(enemyBody(w,role,r===2,p,e.hit>0?1:e.stasisUntil>time?2:0,e.mini,variant,row,accent),-40,-40,80,64);
+g.save();g.scale(f,1);g.drawImage(body,-40,-40,80,64);
 if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&((w===0||w===4)&&role===0||w===1&&role===1)){
   D(g,"#e5c69d",[-6,-7,-3,-11,-4,-6,-1,-9,-2,-5]);
 }else if(e.mini!==undefined&&!sectorSheet?.naturalWidth&&row!==1){

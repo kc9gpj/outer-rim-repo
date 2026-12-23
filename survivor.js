@@ -17,7 +17,7 @@ function createSurvivorRules(Galaxy,data){
   function starter(pilot){return byWeapon[data.characters[data.pilotIDs[pilot]][0].startingWeapon]}
   const startingDraft=["saber","bolt","twins","rotors","choke","remote","lens","plating"];
   const referenceBossRadius=17;
-  const slotCount=6,worldUnits=baseSpeed/.825;
+  const slotCount=6,worldUnits=baseSpeed/.825,singleCast=new Set(["pulse","fault","mind","stasisBeam"]);
   const stageBounds={
     11:{halfCols:9,halfRows:6},
     12:{halfCols:Infinity,halfRows:2},
@@ -64,11 +64,11 @@ function createSurvivorRules(Galaxy,data){
   const shotRadius={rotors:12,throw:12,rockets:12,choke:8,caster:8,bolt:8,twins:8};
   const equipmentText={
     stasisBeam:"Freeze enemies along a rotating Force ray. Complete the twelve-direction cycle to repeat.",
-    darts:"Fire three Kamino saberdarts at random foes.",flechettes:"Fire longer, piercing flechette salvos.",plasmaDarts:"Salvos leave burning plasma at the end of their flight.",
-    dl44:"Red blaster bolts cross four diagonals.",holdout:"Blue bolts fire through the gaps in Han’s spread.",
+    darts:"Fire a burst of saberdarts at random foes.",flechettes:"Fire longer, piercing flechette salvos.",plasmaDarts:"Salvos leave burning plasma at the end of their flight.",
+    dl44:"Fire red bolts along all four diagonals.",holdout:"Fire blue bolts up, down, left and right.",
     mind:"Clear the screen. Luck and ranks help preserve XP.",disc:"Bounce a flechette canister between enemies.",handBlades:"Throw six violet blades in rapid succession.",
-    booma:"Bounce a pressurized canister through enemies. It may vent dioxis at the end of its flight.",goldWing:"Bombard a clockwise target zone.",redWing:"Bombard a counterclockwise target zone.",
-    saber:"Slash horizontally. A second strike covers the opposite side.",throw:"Throw a lightsaber at the nearest foe. It sweeps back through the pack.",
+    booma:"Bounce a pressurized canister through enemies. It may vent dioxis at the end of its flight.",goldWing:"Bombard a clockwise target zone.",redWing:"Bombard a counterclockwise target zone.",airWing:"Bombard two target zones that circle in opposite directions.",
+    saber:"Slash to the side you face. Extra strikes alternate sides.",throw:"Throw a lightsaber at the nearest foe. It sweeps back through the pack.",
     pulse:"A close Force aura damages enemies around you.",bolt:"Fire at the nearest enemy.",twins:"Throw white blade strikes in the direction of travel.",
     remote:"Scatter incendiary canisters that leave burning ground.",caster:"Ricocheting bowcaster bolts rebound at the screen edges.",rockets:"Launch a heavy blast at a random enemy.",
     choke:"Red lightning bolts circle you, striking enemies in their path.",fault:"Send a column of Force above and below you.",lightning:"Blue lightning strikes random enemies.",
@@ -149,7 +149,7 @@ function createSurvivorRules(Galaxy,data){
     const labels={seal:"equipment seal",armor:"armor",revivals:"revival",defang:"harmless enemies",rerolls:"rerolls",banish:"banishes",skips:"skips",amount:"projectiles",regen:"HP/sec",charm:"enemies",maxHp:"max HP",power:"damage",speed:"projectile speed",moveSpeed:"movement",area:"area",duration:"duration",cooldown:"cooldown",luck:"luck",growth:"XP",greed:"credits",curse:"enemy strength",magnet:"pickup range"};
     return Object.entries(stats).filter(([k])=>labels[k]).map(([k,v])=>{
       const flat=["seal","armor","revivals","amount","regen","skips","banish","rerolls","charm"].includes(k);
-      return (v>=0?"+":"")+(flat?v:Math.round(100*v)+"%")+" "+(k==="amount"&&Math.abs(v)===1?"projectile":labels[k]);
+      return (v>=0?"+":"")+(flat?v:Number((100*v).toFixed(1))+"%")+" "+(k==="amount"&&Math.abs(v)===1?"projectile":labels[k]);
     }).join(", ");
   }
   function operativeIntel(pilot){
@@ -393,7 +393,7 @@ function createSurvivorRules(Galaxy,data){
       this.refreshStats();
       if(this.doctrine("magnet")&&this.t>=(this.doctrineMagnetAt??120)){
         this.doctrineMagnetAt=this.t+120;
-        for(const drop of this.drops)drop.pull=true;
+        for(const drop of this.drops)if(!this.senseIgnores(drop))drop.pull=true;
         this.notice="Force Sense calls the field";this.messageUntil=this.t+3;
       }
       if(this.doctrine("zones")&&this.t>=(this.doctrineZoneAt??0)){
@@ -401,6 +401,10 @@ function createSurvivorRules(Galaxy,data){
         const r=64*(1+this.stats.magnet);
         this.zones??=[];this.zones.push({id:"resonance",x:this.x,y:this.y,r,damage:(.8+this.level*.06)*this.stats.power*(1+this.stats.amount*.2),until:this.t+2,interval:.5,tick:this.t});
       }
+    }
+    senseIgnores(drop){
+      return ["relic","doctrine","codeCylinder"].includes(drop.kind)||drop.maraKey||
+        drop.kind==="fieldUpgrade"&&(this.sentinelSites?.some(site=>site.id===drop.id)||this.wallAt(this.tileColumn(drop.x),this.tileRow(drop.y))>0);
     }
     checkSurvival(){
       const before=this.revived;
@@ -814,7 +818,7 @@ function createSurvivorRules(Galaxy,data){
         if(pilot===3&&!this.enemies.some(other=>(other.prize||other.refID&&other.rank===1)&&other.hp>0))this.events.add("areaSecure");
         if(weapon==="remote"||weapon==="rockets")this.events.add("quote:wilhelm");
       }
-      if(e.species!=="clone trooper"&&/trooper(?: commander| captain| officer| on speeder)?$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
+      if(!["clone trooper","Sith trooper"].includes(e.species)&&/trooper(?: commander| captain| officer| on speeder)?$/i.test(e.species||""))this.trooperKills=(this.trooperKills||0)+1;
       if(e.mara){this.maraDefeated=true;this.notice="Mara Jade can now be recruited";this.messageUntil=this.t+6;this.events.add("level")}
       if(e.refID==="BUER")this.buerKills=(this.buerKills||0)+1;
       if(e.unlockHyper)this.hyperEarned=true;
@@ -1063,10 +1067,11 @@ function createSurvivorRules(Galaxy,data){
         for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
           const near=cells.get(x+y*65536);if(!near)continue;
           for(const other of near){
-            const dx=x0+bodyX-other.x-(other.bodyX||0),dy=y0+bodyY-other.y-(other.bodyY||0);
+            let dx=x0+bodyX-other.x-(other.bodyX||0),dy=y0+bodyY-other.y-(other.bodyY||0);
             const gap=radius+(other.bodyR||other.r),d2=dx*dx+dy*dy;
-            if(d2>=gap*gap||!d2)continue;
-            const d=Math.sqrt(d2),delta=((gap-d)*.5+.00018)/d;
+            if(d2>=gap*gap)continue;
+            const d=Math.sqrt(d2),delta=((gap-d)*.5+.00018)/(d||1);
+            if(!d){dx=Math.cos(e.id*2.4);dy=Math.sin(e.id*2.4)}
             e.x+=dx*delta;e.y+=dy*delta;other.x-=dx*delta;other.y-=dy*delta;x0=e.x;y0=e.y;
           }
         }
@@ -1209,17 +1214,20 @@ function createSurvivorRules(Galaxy,data){
       }
       this.dragonStreams=this.dragonStreams.filter(stream=>stream.emitted<stream.groups);
     }
-    director(){
+    director(elapsed=0){
       if(this.training)return;
       if(this.forceRecall&&this.stageTime>=(this.nextRecall||0)){
         this.nextRecall=(Math.floor(this.stageTime/120)+1)*120;
         let index=0;
         const objects=[...this.drops.filter(d=>d.v>=0),...this.lightSources];
         for(const obj of objects){
-          const angle=index++*2.4,r=58+index%5*9;
+          const site=obj.kind==="fieldUpgrade"&&this.sentinelSites?.find(p=>p.id===obj.id&&!p.awake);
+          const angle=site?tau*(this.sentinelSites.indexOf(site)/4+1/16):index++*2.4,r=site?150:58+index%5*9;
           Object.assign(obj,this.insideDuelRing()?this.nearbySupplySite(angle,r,this,true):this.openGround({x:this.x+Math.cos(angle)*r,y:this.y+Math.sin(angle)*r},10));
-          const site=obj.kind==="fieldUpgrade"&&this.sentinelSites?.find(p=>p.id===obj.id);
-          if(site){site.x=obj.x;site.y=obj.y;site.recalled=true}
+          if(site){
+            if(!site.recalled){this.notice="Guarded upgrades recalled · stop on one to claim it and wake its sentinel";this.messageUntil=this.t+6}
+            Object.assign(site,{x:obj.x,y:obj.y,recalled:true});Object.assign(obj,{guarded:true,pull:false});
+          }
         }
       }
       for(const site of this.sentinelSites||[]){
@@ -1239,7 +1247,11 @@ function createSurvivorRules(Galaxy,data){
         this.enemies=this.enemies.filter(e=>!e.refID);this.returningEnemies=[];this.hazards=[];
         const e=this.spawnUnit("BOSS_ENDER",true);if(e){e.hp=e.maxHp=Math.max(1200,this.level*55)*this.enemyHealthMultiplier;e.speed=48;e.firePeriod=2;e.testamentKeeper=true;this.testamentSpawned=true}
       }
-      if(this.boss||this.testamentSpawned&&!this.knownRelics?.includes(9)&&!this.foundRelics?.includes(9))return;
+      if(this.boss)return;
+      if(this.testamentSpawned&&!this.knownRelics?.includes(9)&&!this.foundRelics?.includes(9)){
+        if(this.enemies.some(e=>e.testamentKeeper&&e.hp>0))return;
+        if(!this.endless){this.stageOffset=(this.stageOffset||0)-elapsed;return}
+      }
       if(this.returningEnemies?.length){
         for(const entry of this.returningEnemies)if(entry.at<=this.t){entry.enemy.id=++this.serial;this.enemies.push(entry.enemy)}
         this.returningEnemies=this.returningEnemies.filter(entry=>entry.at>this.t);
@@ -1248,17 +1260,14 @@ function createSurvivorRules(Galaxy,data){
       const limit=this.stage.mods.TimeLimit,base=Number.isFinite(this.cycleStart)?this.cycleStart:(this.cycle-1)*limit;
       if(this.endless&&this.stageTime>=base+limit){
         if(this.world===10&&!this.reaperTime&&this.enemies.some(e=>e.eclipse&&e.hp>0))return;
-        const steps=Math.floor((this.stageTime-base)/limit);
-        if(steps>0){
-          this.cycle+=steps;this.cycleStart=base+steps*limit;this.reaperTime=true;this.stageMinute=-1;this.stageEvents=[];
-          this.notice="Cycle "+this.cycle+" · waves restart, enemies strengthen";this.messageUntil=this.t+6;
-        }
+        this.cycle++;this.cycleStart=this.stageTime<base+limit+60?base+limit:this.stageTime;this.reaperTime=true;this.stageMinute=-1;this.stageEvents=[];
+        this.notice="Cycle "+this.cycle+" · waves restart, enemies strengthen";this.messageUntil=this.t+6;
       }
       if(this.world!==6&&!this.endless&&this.stageTime>=limit){
         if(this.world===10&&this.eclipseSpawned&&!this.reaperTime&&this.enemies.some(e=>e.eclipse&&e.hp>0))return;
         const minute=Math.floor(this.stageTime/60);
         if(this.stageMinute!==minute){
-          if(!this.reaperTime){this.enemies=this.enemies.filter(e=>!e.refID||e.testamentKeeper);this.reaperTime=true;this.notice="Sector cleared · Imperial Inquisitors inbound";this.messageUntil=this.t+5}
+          if(!this.reaperTime){this.enemies=this.enemies.filter(e=>!e.refID||e.testamentKeeper);this.reaperTime=true;this.notice=(this.secured?"Sector cleared":"Time limit reached")+" · Imperial Inquisitors inbound";this.messageUntil=this.t+5}
           this.stageMinute=minute;const pursuer=this.spawnUnit("BOSS_XLDEATH",true);
           if(pursuer){pursuer.reaper=true;pursuer.speed*=.8;pursuer.knockback=0;pursuer.gemXP=0;this.setEnemyForm(pursuer,pursuer.form)}
         }
@@ -1344,22 +1353,43 @@ function createSurvivorRules(Galaxy,data){
       if((id==="disc"||id==="booma")&&rank===9)return cumulative(rows,8);
       return rank===9&&rows[0].evoInto?cumulative(equipment[rows[0].evoInto],rows[0].evoInto==="SILF3"?(this.airWingRank||1):1):cumulative(rows,rank);
     }
-    volleyCooldown(id,w){
+    volleyCooldown(id,w,walking=this.walking){
       const interval=Math.max(.04,(w.interval||100)/1000*Math.max(.1,this.stats.cooldown))+(w.intervalDependsOnDuration?(w.duration||0)/1000:0);
-      return id==="mind"?Math.max(15,interval*(this.doctrine("move")&&this.walking?.75:1)):interval*(this.doctrine("move")&&this.walking?.75:1);
+      return id==="mind"?Math.max(15,interval*(this.doctrine("move")&&walking?.75:1)):interval*(this.doctrine("move")&&walking?.75:1);
+    }
+    strideRate(id){return id==="staff"?1+6*this.stats.moveSpeed:id==="sundering"?1+this.stats.moveSpeed:1}
+    doctrineCopies(id){
+      if(!this.doctrine("amount")||singleCast.has(id))return 0;
+      const first=starter(this.pilot);
+      return id===first||first==="darts"&&["flechettes","plasmaDarts"].includes(id)?3:1;
     }
     volleyCopies(id,w){
-      if(["pulse","fault","mind","stasisBeam"].includes(id)||((id==="dl44"||id==="holdout")&&this.gear[id]===9))return 1;
-      const starterWeapon=starter(this.pilot),dartEvolved=starterWeapon==="darts"&&["darts","flechettes","plasmaDarts"].includes(id);
-      const extra=this.doctrine("amount")?((id===starterWeapon||dartEvolved)?3:1):0;
-      return Math.max(1,Math.floor((w.amount||1)+Math.min(10,this.stats.amount)+extra));
+      if(singleCast.has(id)||((id==="dl44"||id==="holdout")&&this.gear[id]===9))return 1;
+      return Math.max(1,Math.floor((w.amount||1)+Math.min(10,this.stats.amount)+this.doctrineCopies(id)));
     }
     describeRank(id){
       if(!sheet(id))return "";
       if(passiveIDs[id])return describe(sheet(id)[this.gear[id]||0]||{})||Galaxy.gear[id][1];
-      const ranks=this.gear[id]===9&&["redWing","goldWing"].includes(id)?equipment.SILF3:sheet(id);
-      const w=cumulative(ranks,Math.min(8,this.nextRank(id)));
-      return equipmentText[id]+" "+Number(this.volleyCooldown(id,w).toFixed(2))+" s cooldown · "+this.volleyCopies(id,w)+" per attack.";
+      const union=this.gear[id]===9&&["redWing","goldWing"].includes(id),ranks=union?equipment.SILF3:sheet(id),rank=Math.min(8,this.nextRank(id));
+      const next=cumulative(ranks,rank),last=this.gear[id]?cumulative(ranks,rank-1):next,stats=this.stats;
+      const change=(read,unit,digits=1)=>{
+        const [from,to]=[last,next].map(w=>Number(read(w).toFixed(digits)));
+        return (from===to?"":from+" → ")+to+unit;
+      };
+      const gains=[
+        ["power",w=>10*w.power*Math.min(10,stats.power)," damage"],
+        ["area",w=>100*w.area*Math.min(10,stats.area),"% area"],
+        ["speed",w=>100*w.speed*Math.min(5,stats.speed),"% speed"],
+        ["duration",w=>w.duration*Math.min(5,stats.duration)/1000," s duration",2],
+        ["penetrating",w=>w.penetrating," pierce"],
+        ["chance",w=>Math.min(100,100*w.chance*stats.luck),id==="mind"?"% chance to keep XP":"% vent chance"]
+      ].filter(([key])=>last[key]!==next[key]).map(([,...gain])=>change(...gain));
+      const moving=w=>this.volleyCooldown(id,w,true)/this.strideRate(id);
+      const cooldown=id==="staff"?change(moving," s cooldown while moving",2):
+        id==="sundering"?change(w=>this.volleyCooldown(id,w,false)," s cooldown",2)+", "+change(moving," s while moving",2):
+        change(w=>this.volleyCooldown(id,w)," s cooldown",2);
+      const bolts=id==="dl44"||id==="holdout"?4:1,count=singleCast.has(id)?[]:[change(w=>bolts*this.volleyCopies(id,w),union?" per zone":" per attack")];
+      return equipmentText[union?"airWing":id]+" "+[...gains,cooldown,...count].join(" · ")+".";
     }
     shotGrid(targets){
       const cells=new Map(),size=96;let radius=0;
@@ -1418,7 +1448,7 @@ function createSurvivorRules(Galaxy,data){
         if(!weaponIDs[id])continue;
         if(id==="staff"&&!this.walking)continue;
         if((id==="goldWing"||id==="redWing")&&this.squadronRest?.[id]>this.t)continue;
-        this.timer[id]=(this.timer[id]||0)-dt*(id==="staff"&&this.walking?1+6*this.stats.moveSpeed:id==="sundering"&&this.walking?1+this.stats.moveSpeed:1);if(this.timer[id]>0)continue;
+        this.timer[id]=(this.timer[id]||0)-dt*(this.walking?this.strideRate(id):1);if(this.timer[id]>0)continue;
         const w=this.weaponStats(id),copies=this.volleyCopies(id,w);
         if(id==="goldWing"||id==="redWing"){
           this.squadronStart??={};this.squadronRest??={};
@@ -1451,7 +1481,7 @@ function createSurvivorRules(Galaxy,data){
             s.vx=Math.cos(s.angle)*speed;s.vy=Math.sin(s.angle)*speed;s.hit.clear();s.life=flight;s.max=flight;
           }
         }
-        if(s.id==="staff"&&s.evolved&&!s.planted&&this.t>=(s.trailAt||0)){this.zones.push({id:"remote",x:s.x,y:s.y,r:20*s.size,damage:s.damage,until:this.t+.7,interval:.25,tick:this.t});s.trailAt=this.t+.15}
+        if(s.id==="staff"&&s.evolved&&!s.planted&&this.t>=(s.trailAt||0)){this.zones.push({id:"staff",trail:true,x:s.x,y:s.y,r:20*s.size,damage:s.damage,until:this.t+.7,interval:.25,tick:this.t});s.trailAt=this.t+.15}
 
         const nativeBounce=["caster","disc","booma"].includes(s.id);
         const doctrineBounce=!nativeBounce&&this.doctrine("bounce");
@@ -1483,8 +1513,8 @@ function createSurvivorRules(Galaxy,data){
             }
           }
           if(bounces&&s.life>0){
-            if((!doctrineBounce||(s.bounces||0)<3)&&Math.abs(s.x-this.x)>this.halfW&&s.vx*(s.x-this.x)>0){s.vx*=-1;bounced=true}
-            if((!doctrineBounce||(s.bounces||0)<3)&&Math.abs(s.y-this.y)>this.halfH&&s.vy*(s.y-this.y)>0){s.vy*=-1;bounced=true}
+            if((!doctrineBounce||(s.bounces||0)<3)&&Math.abs(s.x-this.x)>this.halfW&&s.vx*(s.x-this.x)>0){this.ricochet(s,Math.sign(this.x-s.x),0);bounced=true}
+            if((!doctrineBounce||(s.bounces||0)<3)&&Math.abs(s.y-this.y)>this.halfH&&s.vy*(s.y-this.y)>0){this.ricochet(s,0,Math.sign(this.y-s.y));bounced=true}
             if(bounced&&doctrineBounce)s.bounces=(s.bounces||0)+1;
             if(bounced&&s.id==="caster"&&s.evolved){
               s.hit.clear();
@@ -1515,21 +1545,19 @@ function createSurvivorRules(Galaxy,data){
           if(doctrineBounce&&(s.bounces||0)<3&&s.pierce<=1){
             s.hit.add(e.id);
             s.x=fromX+entry*dx;s.y=fromY+entry*dy;
-            const nx=s.x-e.x-(e.bodyX||0),ny=s.y-e.y-(e.bodyY||0),length=Math.hypot(nx,ny)||1;
-            const dot=(s.vx*nx+s.vy*ny)/length;
-            if(dot<0){s.vx-=2*dot*nx/length;s.vy-=2*dot*ny/length}
+            const heading=Math.atan2(s.vy,s.vx);
+            this.ricochet(s,s.x-e.x-(e.bodyX||0),s.y-e.y-(e.bodyY||0));
             s.bounces=(s.bounces||0)+1;
-            this.damage(e,s.damage,Math.atan2(ny,nx),s.push,s.id);
+            this.damage(e,s.damage,heading,s.push,s.id);
             break;
           }
           s.hit.add(e.id);s.pierce--;
           if(s.id==="disc"||s.id==="booma"){
             s.x=fromX+entry*dx;s.y=fromY+entry*dy;
             if(s.id==="disc")this.discImpact(s);
-            const nx=s.x-e.x-(e.bodyX||0),ny=s.y-e.y-(e.bodyY||0),length=Math.hypot(nx,ny)||1;
-            const dot=(s.vx*nx+s.vy*ny)/length;
-            if(dot<0){s.vx-=2*dot*nx/length;s.vy-=2*dot*ny/length}
-            this.damage(e,s.damage,Math.atan2(ny,nx),s.push,s.id);break;
+            const heading=Math.atan2(s.vy,s.vx);
+            this.ricochet(s,s.x-e.x-(e.bodyX||0),s.y-e.y-(e.bodyY||0));
+            this.damage(e,s.damage,heading,s.push,s.id);break;
           }
           const w=s.evolved&&s.id==="throw"&&!e.crate?this.weaponStats(s.id):null;
           const crit=w&&this.random()<w.critChance*this.stats.luck;
@@ -1569,7 +1597,7 @@ function createSurvivorRules(Galaxy,data){
           }
           this.fx.push({k:"crossfire",x:this.x,y:this.y,a,r:z.reach,life:.17,tint:"#fb7e96"});continue;
         }
-        this.blast(z.id,z.id==="fault"?this.x:z.x,z.id==="fault"?this.y:z.y,z.r,z.damage,z.id==="fault"?"column":"circle");
+        this.blast(z.id,z.id==="fault"?this.x:z.x,z.id==="fault"?this.y:z.y,z.r,z.damage,z.id==="fault"?"column":z.trail?"trail":"circle");
       }
       this.zones=this.zones.filter(z=>z.until>this.t);
     }
@@ -1600,7 +1628,7 @@ function createSurvivorRules(Galaxy,data){
               this.reckoningBurstAt=this.t+.5;shock={x:e.x,y:e.y};
             }
           }
-          this.damage(e,crit?power*weapon.critMul:power,Math.atan2(dy,dx),weapon?.knockback??(id==="remote"||id==="flame"||id==="pulse"?0:1),id);
+          this.damage(e,crit?power*weapon.critMul:power,Math.atan2(dy,dx),shape==="trail"?0:weapon?.knockback??(id==="remote"||id==="flame"||id==="pulse"?0:1),id);
           const row=data.enemies[e.refID];
           if(e.hp>0&&row&&!(row.res_Debuffs>=1)){
             if(id==="pulse"){
@@ -1623,7 +1651,7 @@ function createSurvivorRules(Galaxy,data){
       if(shape==="line"){this.fx.push({k:"flame",x,y,r,a,width:flameHalfWidth,life:.25});return}
       if(shape==="column"){this.fx.push({k:"forceColumn",x,y,r,h:this.halfH||240,life:.32,evolved});return}
       if(whipCut){this.fx.push({k:"saber",ownerPilot:this.pilot,x,y,r,a,halfHeight,life:.2,evolved,tint:"#c685ff"});return}
-      this.fx.push({ownerPilot:["saber","sundering"].includes(id)?this.pilot:undefined,k:id==="sundering"?"sundering":shape==="cut"?"saber":id==="remote"||id==="flame"?"blast":"pulse",x,y,r,a,width:.43,arc:shape==="cut"?.55:Math.PI,tint:id==="saber"?"#c685ff":id==="pulse"?"#a0ee83":undefined,life:.25,evolved});
+      this.fx.push({ownerPilot:["saber","sundering"].includes(id)?this.pilot:undefined,k:id==="sundering"?"sundering":shape==="cut"?"saber":id==="remote"||id==="flame"||shape==="trail"?"blast":"pulse",x,y,r,a,width:.43,arc:shape==="cut"?.55:Math.PI,tint:id==="saber"?"#c685ff":id==="pulse"?"#a0ee83":undefined,life:.25,evolved:evolved&&shape!=="trail"});
     }
     burnIncendiary(f,targets){
       if(!f.reference)return super.burnIncendiary(f,targets);
@@ -1666,6 +1694,12 @@ function createSurvivorRules(Galaxy,data){
         this.casterRetaliateAt=this.t+.5;
         this.casterBurst(this.x,this.y,w.area*Math.min(10,this.stats.area),w.power*Math.min(10,this.stats.power));
       }
+    }
+    ricochet(s,nx,ny){
+      const length=Math.hypot(nx,ny)||1,dot=(s.vx*nx+s.vy*ny)/length;
+      if(dot>=0)return;
+      s.vx-=2*dot*nx/length;s.vy-=2*dot*ny/length;
+      if(s.id==="throw"){const aim=(s.aimX*nx+s.aimY*ny)/length;s.aimX-=2*aim*nx/length;s.aimY-=2*aim*ny/length}
     }
     discImpact(s){
       if(s.evolved)this.blast("disc",s.x,s.y,32*s.size,s.damage,"circle");
@@ -1751,7 +1785,7 @@ function createSurvivorRules(Galaxy,data){
       if(id==="goldWing"||id==="redWing"){this.squadronStrike(id,i,power,area,evolved);return}
       if((id==="dl44"||id==="holdout")&&evolved){
         const revivals=Math.min(10,Math.max(0,this.stats.revivals-(this.revived||0)));
-        const beams=Math.max(1,w.amount+this.stats.amount+revivals);
+        const beams=Math.max(1,w.amount+this.stats.amount+revivals+this.doctrineCopies(id));
         const reach=Math.hypot(this.halfW,this.halfH);
         for(let j=0;j<beams;j++)this.zones.push({id,beam:true,evolved:true,angle:j*tau/beams,r:9*area,reach,damage:power+revivals*.1*Math.min(10,this.stats.power),until:this.t+1,interval:w.hitBoxDelay/1000,tick:this.t});
         this.events.add("crossfireVolley");return;

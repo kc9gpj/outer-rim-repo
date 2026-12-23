@@ -12,11 +12,11 @@ const Doctrine=(()=>{
     {id:"meditation",n:10,name:"Battle Meditation",subtitle:"The Breathing Battle",effect:"duration",world:3,x:0,y:2700,text:"Weapon duration rises and falls between -50% and +50% over 10 seconds."},
     {id:"affinity",n:11,name:"Force Affinity",subtitle:"The Expanding Field",effect:"area",world:3,x:-233,y:-2600,text:"Weapon area rises and falls between -25% and +25% over 10 seconds."},
     {id:"telekinesis",n:12,name:"Telekinesis",subtitle:"The Current",effect:"speed",world:3,x:233,y:3200,text:"Projectile speed rises and falls between -50% and +50% over 10 seconds."},
-    {id:"sense",n:13,name:"Force Sense",subtitle:"The Call",effect:"magnet",world:4,x:0,y:-2600,text:"Every 2 minutes, pull every pickup and supply toward you."},
-    {id:"alchemy",n:14,name:"Sith Alchemy",subtitle:"The Appetite",effect:"season",world:4,x:2400,y:1900,text:"Growth, luck, greed and curse double at fixed intervals."},
+    {id:"sense",n:13,name:"Force Sense",subtitle:"The Call",effect:"magnet",world:4,x:0,y:-2600,text:"Every 2 minutes, pull XP, supplies and field upgrades toward you. Relics, doctrines, ciphers and guarded upgrades stay put."},
+    {id:"alchemy",n:14,name:"Sith Alchemy",subtitle:"The Appetite",effect:"season",world:4,x:2400,y:1900,text:"XP gain, luck, credit gain and enemy strength double for 2 minutes out of every 4."},
     {id:"creed",n:15,name:"Mandalorian Creed",subtitle:"The Resource",effect:"gold",world:5,x:-2500,y:0,text:"Coins restore health as you collect them, and coin bags trigger Gold Fever."},
     {id:"resonance",n:16,name:"Kyber Resonance",subtitle:"The Echo",effect:"zones",world:5,x:2500,y:0,text:"Weapons leave damaging zones around you. Their size follows pickup range and their damage follows projectile count."},
-    {id:"shatterpoint",n:17,name:"Shatterpoint",subtitle:"The Seam",effect:"amount",world:6,x:0,y:2600,text:"Every weapon fires one extra projectile. Your starting weapon fires three extra."},
+    {id:"shatterpoint",n:17,name:"Shatterpoint",subtitle:"The Seam",effect:"amount",world:6,x:0,y:2600,text:"Weapons fire one extra projectile and your starting weapon fires three. Force pulse, Force Push, Force Surge and Force Stasis cast once and gain nothing."},
     {id:"twins",n:18,name:"Twin Blades",subtitle:"The Counterpart",effect:"pairs",world:6,x:2300,y:-2300,text:"Weapons with a counterpart come with it, at no extra slot."}
   ];
   const byId=new Map(list.map(d=>[d.id,d]));

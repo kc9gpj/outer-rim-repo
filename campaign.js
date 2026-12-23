@@ -56,7 +56,7 @@ const Campaign=(()=>{
   function settle(run){
     const account=bank();
     if(Object.hasOwn(account.paid,run.missionId))return true;
-    const amount=Math.max(0,Math.floor(run.credits));
+    const amount=Number.isFinite(run.credits)?Math.max(0,Math.floor(run.credits)):0;
     account.credits+=amount;recordPayment(account,run.missionId,amount);
     return write(bankKey,account);
   }
@@ -123,7 +123,7 @@ const Campaign=(()=>{
   }
   const pilotPrices=[0,500,500,10,500,500,100,500,500,1000,500,500,5000,0,1000,500,500,500,5000,666,2000];
   const lukeKillGoal=100000;
-  const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Force Surge rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 horned sentries","Survive 10 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade","Evolve Force Stasis into Force Dominion"];
+  const pilotHints=["","","Reach Force Pulse rank VII","","","Recover 1,000 HP","","Reach Wrist Rockets rank IV","Earn 5,000 credits in one run","Open the rescue pod on Endor","Reach Force Lightning rank IV","Survive 20 minutes with at least 10% bonus enemy strength","Open the rescue pod on Mustafar","Defeat Maul on Naboo","Open the rescue pod on Tatooine","Reach Force Surge rank VII","Defeat 3,000 Imperial troopers","Defeat 3,000 Hoth snowtroopers or Death Star stormtroopers in waves 12, 19 and 21–23","Survive 10 minutes in Petranaki Arena using only one weapon","Follow the two marked upgrades and code cylinders on the Death Star, then defeat Mara Jade","Evolve Force Stasis into Force Dominion"];
   const campaignStages=[0,1,2,3,4,1,0];
   const extraStageTypes=["Bonus","Challenge","Challenge","Bonus","Challenge","Hidden","Special","Challenge"];
   const sectorHints=["Available from the start","Reach level 20 in a run on Tatooine or Naboo","Reach level 40 in a run on Hoth or Death Star","Reach level 60 in a run on Endor","Reach level 80 in a run on Geonosis","Reach level 20 in a run on Tatooine or Naboo","Available from the start",...["one","two","three","four","all five"].map((count,i)=>"Defeat the 25-minute boss in "+count+" campaign group"+(i===0?"":"s")),"Defeat the Eclipse Sentinel on Kamino at 14:00 Normal or 7:00 Hurry","Recover all eleven relics","Reach level 80 in a run on Geonosis"];
@@ -186,7 +186,7 @@ const Campaign=(()=>{
   }
   function evidence(run){
     const pod=[run.rescue,run.secondRescue].find(c=>c?.state==="rescued"&&c.pilot===[14,null,9,null,12][run.world]);
-    return {fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(run.world)&&run.reaperTime===true,singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,consumedGear:run.consumedGear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],doctrines:run.foundDoctrines||[],inverse:run.inverse===true,cycle:run.cycle||1,maul:run.world===6&&(run.mode==="won"||run.maulDefeated===true)};
+    return {fast:run.fast===true,cleared:run.secured===true||run.mode==="won"&&![6,12].includes(run.world),singleWeapon:!run.usedMultipleWeapons&&Object.keys(run.gear).filter(k=>Galaxy.data.weaponIDs[k]).length===1,pilot:run.pilot,mara:!!run.maraDefeated,foundVault:run.vaultUnlocked===true,finds:run.supplyFinds,stoneMask:!!run.foundStoneMask,banished:run.banned.size-(run.sealed||[]).filter(k=>run.banned.has(k)).length,level:run.level,gear:run.gear,consumedGear:run.consumedGear,credits:run.credits,curse:run.threat,time:run.stageTime,counts:[run.kills,Math.floor(run.recoveredHP||0),run.trooperKills||0,run.buerKills||0,run.cachesOpened||0,run.supplyFinds?.bacta||0],hyper:run.hyperEarned===true,eclipse:run.eclipseCleared===true,pod:pod?.pilot,relics:run.foundRelics||[],doctrines:run.foundDoctrines||[],inverse:run.inverse===true,cycle:run.cycle||1,maul:run.world===6&&run.maulDefeated===true};
   }
   function record(p,id,world,v){
     if(!id||!v||!p.journal)return false;
@@ -465,12 +465,17 @@ const Campaign=(()=>{
   function newStamp(){return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)}
   function validMission(data){
     const s=data?.state,object=value=>value&&typeof value==="object"&&!Array.isArray(value);
+    const drop=value=>object(value)&&Number.isFinite(value.x)&&Number.isFinite(value.y)&&Number.isFinite(value.v)&&
+      (value.kind===undefined||typeof value.kind==="string")&&(value.kind!=="fieldUpgrade"||typeof value.id==="string"&&!!Galaxy.sheet(value.id));
     return [1,2].includes(data?.version)&&object(s)&&Number.isInteger(s.pilot)&&!!Galaxy.pilots[s.pilot]&&
       Number.isInteger(s.world)&&!!Galaxy.worlds[s.world]&&["choice","play","paused"].includes(s.mode)&&!s.training&&
       object(s.gear)&&object(s.timer)&&Object.values(s.timer).every(Number.isFinite)&&
+      (s.scorecard===undefined||object(s.scorecard))&&(s.rubble===undefined||object(s.rubble))&&
+      ["cullIndex","cullAt","stageMinute","cycle","cycleStart","phaseIndex"].every(key=>s[key]===undefined||Number.isFinite(s[key]))&&
       ["cards","banned","crateDamage"].every(key=>Array.isArray(s[key]))&&
-      ["enemies","drops","shots","fields","hazards"].every(key=>Array.isArray(s[key])&&s[key].every(object))&&
-      ["zones","volleyQueue","stormEchoes","pileWalls","dragonStreams","lightSources"].every(key=>s[key]===undefined||Array.isArray(s[key])&&s[key].every(object));
+      Array.isArray(s.drops)&&s.drops.every(drop)&&
+      ["enemies","shots","fields","hazards"].every(key=>Array.isArray(s[key])&&s[key].every(object))&&
+      ["stageEvents","zones","volleyQueue","stormEchoes","pileWalls","dragonStreams","lightSources"].every(key=>s[key]===undefined||Array.isArray(s[key])&&s[key].every(object));
   }
   function missionSave(){
     const data=read(missionKey);
