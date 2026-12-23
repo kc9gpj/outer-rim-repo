@@ -184,7 +184,7 @@ test('Kyber Resonance has a base radius, scales its damage with amount and its r
     run.advanceWeapons(.01);
     const zone=run.zones[0];
     assert.equal(zone.r,64*(1+run.stats.magnet));
-    assert.equal(zone.damage,(8+run.level*.6)*run.stats.power*(1+run.stats.amount*.2));
+    assert.ok(Math.abs(zone.damage-(.8+run.level*.06)*run.stats.power*(1+run.stats.amount*.2))<1e-9);
     assert.ok(enemy.hp<100);
     zones.push(zone);
   }
@@ -305,7 +305,7 @@ test('Djem So adds armor to hits and reflects damage while Juyo applies its bonu
     const e=run.spawnUnit(id,false,0,{x:run.x+40,y:run.y});e.hp=e.maxHp=1e6;
     run.damage(e,10,0,0,"test");return {dealt:1e6-e.hp,power:run.stats.power};
   };
-  assert.equal(hit(["djemSo"]).dealt,15);
+  assert.equal(hit(["djemSo"]).dealt,10.5);
   assert.deepEqual(hit(["juyo"]),{dealt:10,power:1.25});
   const run=new Galaxy.Survivor(0,0);run.setDoctrines(["djemSo"]);
   const e=run.spawnUnit(id,false,0,{x:run.x+40,y:run.y}),hp=e.hp;

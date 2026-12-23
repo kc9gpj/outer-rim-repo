@@ -85,3 +85,34 @@ test("submitting skips anonymous and co-op runs",async()=>{
   assert.equal(writes,0);
   delete globalThis.testing;delete globalThis.Coop;delete globalThis.window;delete globalThis.localStorage;delete globalThis.FirebaseGame;
 });
+
+test("a failed submission stays eligible for retry",async()=>{
+  let initFails=1,writes=0;
+  globalThis.testing=false;
+  globalThis.window={dispatchEvent(){}};
+  globalThis.localStorage={getItem:()=>"binding"};
+  globalThis.Coop={guest:false,other:()=>null};
+  globalThis.FirebaseGame={init:async()=>{
+    if(initFails-->0)throw Error("offline");
+    return {
+      auth:{currentUser:{uid:"user-1",isAnonymous:false}},
+      ref:path=>path,
+      dbSdk:{runTransaction:async()=>{writes++;return {committed:true}}}
+    };
+  }};
+  const LB=fresh(),value=run();
+  assert.equal(await LB.submit(value),false);
+  assert.equal(value.leaderboardSubmitted,undefined);
+  assert.equal(await LB.submit(value),true);
+  assert.equal(value.leaderboardSubmitted,true);
+  assert.equal(writes,1);
+  assert.equal(await LB.submit(value),false);
+  assert.equal(writes,1);
+  delete globalThis.testing;delete globalThis.Coop;delete globalThis.window;delete globalThis.localStorage;delete globalThis.FirebaseGame;
+});
+
+test("abandoned cleared runs keep the clear bonus and label",()=>{
+  const abandoned=run({mode:"paused",cleared:true});
+  assert.equal(Leaderboard.score(abandoned),29300);
+  assert.equal(Leaderboard.entry(abandoned).cleared,true);
+});

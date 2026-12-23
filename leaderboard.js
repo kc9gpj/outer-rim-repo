@@ -21,9 +21,10 @@
     }
     return {bosses,damage};
   }
+  function cleared(run){return run?.mode==="won"||run?.cleared===true}
   function scoreOf(run){
     const {bosses,damage}=totals(run);
-    const base=Math.max(0,Number(run.kills)||0)*10+bosses*1000+Math.max(1,Number(run.level)||1)*100+Math.floor(damage/25)+Math.floor(Number(run.stageTime)||0)*2+(run.mode==="won"?5000:0);
+    const base=Math.max(0,Number(run.kills)||0)*10+bosses*1000+Math.max(1,Number(run.level)||1)*100+Math.floor(damage/25)+Math.floor(Number(run.stageTime)||0)*2+(cleared(run)?5000:0);
     const multiplier=(run.fast?1.25:1)*(run.inverse?2:1)*(run.endless?1+.5*Math.max(0,(Number(run.cycle)||1)-1):1);
     return Math.round(base*multiplier);
   }
@@ -35,7 +36,7 @@
       cycle:run.endless?Math.max(1,Number(run.cycle)||1):0,
       time:Math.floor(Number(run.stageTime)||0),level:Math.max(1,Number(run.level)||1),
       kills:Math.max(0,Number(run.kills)||0),bosses,damage:Math.round(damage),
-      cleared:run.mode==="won",at:Date.now()
+      cleared:cleared(run),at:Date.now()
     };
   }
   function clock(seconds){
@@ -62,7 +63,7 @@
     return cloud;
   }
   async function submit(run){
-    if(!run||run.leaderboardSubmitted)return false;
+    if(!run||run.leaderboardSubmitted||run.leaderboardSubmitting)return false;
     if(run.partialScore)return false;
     if(typeof testing!=="undefined"&&testing)return false;
     if(typeof Coop!=="undefined"&&(Coop.guest||Coop.other()))return false;
@@ -71,7 +72,7 @@
     const world=Number(run.world);
     if(!Number.isInteger(world)||world<0||world>=MAX_WORLD)return false;
     const entry=entryOf(run);
-    run.leaderboardSubmitted=true;
+    run.leaderboardSubmitting=true;run.leaderboardFailed=false;
     try{
       const {auth,dbSdk,ref}=await connection();
       const user=auth.currentUser;
@@ -81,9 +82,11 @@
         if(current&&Number(current.score)>=entry.score)return;
         return entry;
       },{applyLocally:false});
+      run.leaderboardSubmitted=true;
       if(typeof window!=="undefined")window.dispatchEvent(new Event("leaderboardchange"));
       return true;
-    }catch{return false}
+    }catch{run.leaderboardFailed=true;return false}
+    finally{run.leaderboardSubmitting=false}
   }
   function clearList(message){
     if(!list)return;

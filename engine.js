@@ -1141,7 +1141,7 @@ const Galaxy = (() => {
       if(e.vader){
         if(e.strikeAt){
           if(this.t>=e.strikeAt){
-            for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-e.strikeX,target.y-e.strikeY)<e.strikeRadius+7)target.hurt(this.duelDamage(e.grasp?21:28,10),Math.atan2(dy,dx),true,false,.6);
+            for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-e.strikeX,target.y-e.strikeY)<e.strikeRadius+7)target.hurt(this.duelDamage(e.grasp?21:28,10),Math.atan2(dy,dx),true,false,.6,e);
             this.fx.push({k:e.grasp?"siphon":"staff",a:e.aim,r:e.strikeRadius,x:e.strikeX,y:e.strikeY,life:.32});
             this.events.add(e.grasp?"choke":"saber");e.strikeAt=0;e.nextAttack=this.t+(e.grasp?2.8:1.65);
           }
@@ -1158,7 +1158,7 @@ const Galaxy = (() => {
             const ax=Math.cos(e.aim),ay=Math.sin(e.aim);
             for(const target of this.wingmate?[this,this.wingmate]:[this]){
               const tx=target.x-e.x,ty=target.y-e.y,along=ax*tx+ay*ty;
-              if(along>=-12&&along<135&&Math.abs(tx*ay-ty*ax)<26)target.hurt(this.duelDamage(35,18),e.aim,true,false,.6);
+              if(along>=-12&&along<135&&Math.abs(tx*ay-ty*ax)<26)target.hurt(this.duelDamage(35,18),e.aim,true,false,.6,e);
             }
             e.x+=ax*80;e.y+=ay*80;e.swingAt=0;e.nextAttack=this.t+1.2;
             this.fx.push({k:"staff",x:e.x,y:e.y,a:e.aim,r:78,life:.28});this.events.add("staff");
@@ -1203,7 +1203,7 @@ const Galaxy = (() => {
               this.fx.push({k:"guardPike",x:e.x,y:e.y,a:e.aim,r:72,life:.22});
               for(const target of this.wingmate?[this,this.wingmate]:[this]){
                 const tx=target.x-e.x,ty=target.y-e.y;
-                if(Math.hypot(tx,ty)<78&&Math.abs(tx*Math.sin(e.aim)-ty*Math.cos(e.aim))<16&&tx*Math.cos(e.aim)+ty*Math.sin(e.aim)>0)target.hurt(13,e.aim);
+                if(Math.hypot(tx,ty)<78&&Math.abs(tx*Math.sin(e.aim)-ty*Math.cos(e.aim))<16&&tx*Math.cos(e.aim)+ty*Math.sin(e.aim)>0)target.hurt(13,e.aim,false,false,undefined,e);
               }
             }
             return;
@@ -1278,14 +1278,14 @@ const Galaxy = (() => {
           h.hitPlayers??=[];
           for(let i=0;i<targets.length;i++){
             const target=targets[i];
-            if(!h.hitPlayers.includes(i)&&Math.hypot(target.x-h.x,target.y-h.y)<h.r){target.hurt(h.damage);h.hitPlayers.push(i)}
+            if(!h.hitPlayers.includes(i)&&Math.hypot(target.x-h.x,target.y-h.y)<h.r){target.hurt(h.damage,0,false,false,undefined,h.shooter);h.hitPlayers.push(i)}
           }
           continue;
         }
         if(h.k==="aatShell"){
           h.age+=dt;
           if(h.age<h.limit)continue;
-          for(const target of this.wingmate?[this,this.wingmate]:[this])if(target.hazardOverlaps(h.x,h.y,h.r,8))target.hurt(h.damage??13,Math.atan2(target.y-h.fromY,target.x-h.fromX));
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(target.hazardOverlaps(h.x,h.y,h.r,8))target.hurt(h.damage??13,Math.atan2(target.y-h.fromY,target.x-h.fromX),false,false,undefined,h.shooter);
           this.fx.push({k:"booma",x:h.x,y:h.y,r:h.r,life:.32,tank:true});continue;
         }
         if(h.k==="booma"||h.k==="crossbolt"||h.k==="ewokSpear"){
@@ -1293,7 +1293,7 @@ const Galaxy = (() => {
           if(this.world===6&&Math.hypot(h.x-1920,h.y)<245){h.age=h.limit;continue}
           const ball=h.k==="booma",enemySide=ball||h.k==="ewokSpear"?2:1;
           if(ball&&h.age<h.limit)continue;
-          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+9){target.hurt(ball?(this.combatTime<120?7:9):(this.combatTime<120?6:8),Math.atan2(h.vy,h.vx));h.age=h.limit}
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+9){target.hurt(ball?(this.combatTime<120?7:9):(this.combatTime<120?6:8),Math.atan2(h.vy,h.vx),false,false,undefined,h.shooter);h.age=h.limit}
           if(this.world===2)for(const foe of this.enemies){
             if(foe.hp<=0||this.battleSide(foe)!==enemySide||Math.hypot(foe.x-h.x,foe.y-h.y)>=foe.r+h.r)continue;
             foe.hp-=foe.maxHp*.36;foe.hit=.15;
@@ -1324,17 +1324,17 @@ const Galaxy = (() => {
             const mate=this.wingmate;
             if(mate&&!mate.downed&&mate.deflectBolt(h))continue;
             if(mate&&!mate.downed&&mate.hazardOverlaps(h.x,h.y,0,13)){
-              mate.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy);h.age=h.limit;continue;
+              mate.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy,false,undefined,h.shooter);h.age=h.limit;continue;
             }
             const distance=Math.hypot(this.x-h.x,this.y-h.y);
             if(distance<=27&&this.deflectBolt(h))continue;
             if(this.hazardOverlaps(h.x,h.y,0,13)){
-              this.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy);h.age=h.limit;
+              this.hurt(h.damage??(h.heavy?18:9),Math.atan2(h.vy,h.vx),!!h.heavy,false,undefined,h.shooter);h.age=h.limit;
               if(this.deflectDrill){this.notice=this.saberAway?"Saber away":"Bolt hit";this.messageUntil=this.t+.6}
             }
           }
         }else if(h.age>=1.05){
-          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+6)target.hurt(14,Math.atan2(target.y-h.y,target.x-h.x),true);
+          for(const target of this.wingmate?[this,this.wingmate]:[this])if(Math.hypot(target.x-h.x,target.y-h.y)<h.r+6)target.hurt(14,Math.atan2(target.y-h.y,target.x-h.x),true,false,undefined,h.shooter);
         }
       }
       this.hazards=this.hazards.filter(h=>h.age<h.limit);
@@ -2213,7 +2213,7 @@ const Galaxy = (() => {
         this.spawnAt=this.t+(phase.interval-this.world*.04)*regroup*(this.boss?2:1)/this.threat;
       }
       if(!this.survivor&&!(this.world===6&&this.boss)&&this.combatTime>=this.nextElite&&this.stageTime<duration){for(let i=0;i<(this.world===1?1:2);i++)this.spawn(this.world===6?i:1,1);this.nextElite=120+180*(1+Math.floor((this.combatTime-120)/180))}
-      if(this.world===6&&!this.training&&!this.boss){
+      if(this.world===6&&!this.training&&!this.boss&&!this.maulDefeated){
         if(Math.hypot(this.x-1920,this.y)<=225){
           this.boss=true;this.hazards=[];this.fambaaShield=null;this.spawn(2,2);const maul=this.enemies.at(-1);maul.x=1920;maul.y=0;maul.speed=140*this.enemyPace;maul.hp=maul.maxHp=39000*this.threat*(this.survivor?this.enemyHealthMultiplier:1);this.notice="Duel of the Fates · Darth Maul";this.messageUntil=this.t+4;this.events.add("maulIgnition");
         }
@@ -2241,7 +2241,7 @@ const Galaxy = (() => {
           if(this.t>=e.volleyAt){
             e.volleyAt=this.t+4;
             const saber=e.saberColor??(this.world===4&&e.rank===2?"#ff3b30":null);
-            for(let i=0;i<8;i++){const a=i*tau/8+e.phase;const shot={k:"bolt",x:e.x,y:e.y,vx:190*Math.cos(a),vy:190*Math.sin(a),age:0,limit:2.4,wait:.65,heavy:true,tint:"#ff654d"};if(saber)shot.saber=saber;this.hazards.push(shot)}
+            for(let i=0;i<8;i++){const a=i*tau/8+e.phase;const shot={k:"bolt",shooter:e.id,x:e.x,y:e.y,vx:190*Math.cos(a),vy:190*Math.sin(a),age:0,limit:2.4,wait:.65,heavy:true,tint:"#ff654d"};if(saber)shot.saber=saber;this.hazards.push(shot)}
           }
         }
         if(Math.abs(dx)>1)e.facingLeft=dx<0;
@@ -2293,8 +2293,8 @@ const Galaxy = (() => {
             if(this.world===1||this.combatTime<120)crowdDamage=.78;
             if(this.world===6)crowdDamage=1;
             const amount=e.horde&&!heavy?contact*crowdDamage:contact;
-            if(hitPlayer)this.hurt(amount,Math.atan2(py,px),heavy);
-            if(hitMate)mate.hurt(amount,Math.atan2(mate.y-e.y,mate.x-e.x),heavy);
+            if(hitPlayer)this.hurt(amount,Math.atan2(py,px),heavy,false,undefined,e);
+            if(hitMate)mate.hurt(amount,Math.atan2(mate.y-e.y,mate.x-e.x),heavy,false,undefined,e);
           }
         }
         if(this.mode==="lost")return;

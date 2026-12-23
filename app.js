@@ -595,7 +595,9 @@ function start(restored=null){stopInquisitorOutro();
   if(!testing)run.beginRescue(profile.recruits);finished=false;screen="";previous=performance.now();carry=0;stick=null;keys.clear();$("game").hidden=false;$("menu").hidden=true;$("modal").hidden=true;$("zone").textContent=worlds[world][0]+" / "+worlds[world][1];document.activeElement?.blur();menuCue();resize();TerrainArt.prepare(run);previous=performance.now();hud();syncCampaign(true);if(restored)dialog()}
 $("launch").onclick=()=>{const old=Campaign.restore();
   if(old){
+    const cleared=Campaign.evidence?.(old)?.cleared===true;
     if(!Campaign.settle(old)||!Campaign.clear())return;
+    if(typeof queueLeaderboardSubmit==="function")queueLeaderboardSubmit(old,cleared);
     savedMission=null;window.dispatchEvent(new Event("missionchange"));
   }
   start()};
@@ -613,15 +615,51 @@ function syncCampaign(force=false){
   if(changed)Campaign.saveProfile(profile);
   if(run.mode==="lost"||run.mode==="won"){
     if(!Campaign.settle(run))return;
-    if(!run.leaderboardSubmitted)window.Leaderboard?.submit(run)
+    if(!run.leaderboardSubmitted&&typeof queueLeaderboardSubmit==="function")queueLeaderboardSubmit(run)
     finished=true;Campaign.clear(run.missionId);savedMission=Campaign.restore();window.dispatchEvent(new Event("missionchange"));
     if(world===10&&run.eclipseCleared&&run.mode==="won"){Coop.selectNext("planet",12);Coop.redeploy()}
   }
 }
+const pendingScores=[];
+let scoreFlushBusy=false,scoreRetryTimer=0;
+function scheduleScoreRetry(){
+  if(scoreRetryTimer)return;
+  scoreRetryTimer=setTimeout(()=>{scoreRetryTimer=0;flushPendingScores()},3000);
+}
+function flushPendingScores(){
+  if(scoreFlushBusy||!pendingScores.length)return;
+  const target=pendingScores[0];
+  if(target.leaderboardSubmitted){pendingScores.shift();return flushPendingScores()}
+  if(!window.Leaderboard?.submit)return;
+  scoreFlushBusy=true;
+  let pending;
+  try{pending=Promise.resolve(window.Leaderboard.submit(target))}
+  catch{pending=Promise.reject()}
+  pending.then(ok=>{
+    if(ok||target.leaderboardSubmitted||target.partialScore||target.wingmate||Coop.guest||Coop.other()||!target.leaderboardFailed)pendingScores.shift();
+    else scheduleScoreRetry();
+  },()=>{target.leaderboardFailed=true;scheduleScoreRetry()}).finally(()=>{
+    scoreFlushBusy=false;
+    if(pendingScores.length&&!scoreRetryTimer&&!pendingScores[0].leaderboardSubmitted)flushPendingScores();
+  });
+}
+function queueLeaderboardSubmit(target,cleared=false){
+  if(!target||target.partialScore||target.leaderboardSubmitted||target.wingmate)return;
+  if(!window.Leaderboard?.submit)return;
+  if(cleared)target.cleared=true;
+  if(!pendingScores.includes(target))pendingScores.push(target);
+  flushPendingScores();
+}
+window.addEventListener("online",()=>{
+  if(!pendingScores.length||scoreFlushBusy)return;
+  if(scoreRetryTimer){clearTimeout(scoreRetryTimer);scoreRetryTimer=0}
+  flushPendingScores();
+});
 function restartPausedMission(){
   if(!run||run.mode!=="paused"||testing||Coop.guest)return;
   syncCampaign(true);
   if(!Campaign.settle(run)||!Campaign.clear(run.missionId))return;
+  if(typeof queueLeaderboardSubmit==="function")queueLeaderboardSubmit(run,Campaign.evidence?.(run)?.cleared===true);
   if(run.survivor&&!run.wingmate)run.restartSolo=true;
   savedMission=Campaign.restore();window.dispatchEvent(new Event("missionchange"));Coop.redeploy();
 }
@@ -642,10 +680,10 @@ $("pause").onclick=pause;
 function missionTime(stage,fast=run.fast){return timer(stage/(fast?2:1))}
 function timer(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0")}
 function waveHint(){
-  if(run.world===6)return "Challenge Maul in the eastern generator.";
+  if(run.world===6&&!run.maulDefeated)return "Challenge Maul in the eastern generator.";
   if(run.world===13)return "Defeat the Son at the altar.";
   if(run.world===12)return "Follow the passage east and recover the Kyber Signet.";
-  const limit=run.stage.mods.TimeLimit,base=run.endless?(run.cycle-1)*limit:0,time=run.stageTime-base;
+  const limit=run.stage.mods.TimeLimit,base=run.endless?(Number.isFinite(run.cycleStart)?run.cycleStart:(run.cycle-1)*limit):0,time=run.stageTime-base;
   if(time>=limit)return run.reaperTime?"Sector cleared · Imperial Inquisitors inbound.":"Defeat the remaining boss.";
   return "Next wave at "+missionTime(base+Math.min(limit,(Math.floor(time/60)+1)*60))+".";
 }
@@ -656,9 +694,9 @@ function hudLabel(id,value){
 }
 function hud(){
   const limit=Galaxy.data.stages[Galaxy.data.stageIDs[world]].mods.TimeLimit;
-  const cycle=run.endless?(run.cycle||1)-1:0,shown=run.stageTime-cycle*limit;
+  const cycle=run.endless?(run.cycle||1)-1:0,shown=run.endless?run.stageTime-(Number.isFinite(run.cycleStart)?run.cycleStart:(run.cycle-1)*limit):run.stageTime;
   hudLabel("clock",testing?"Test Run":missionTime(shown)+" / "+missionTime(limit)+(run.fast?" · HURRY":"")+(cycle?" · CYCLE "+(cycle+1):""));
-  const waveTime=world===6&&run.endless?run.stageTime%limit:Math.min(shown,limit-1);
+  const waveTime=Math.min(shown,limit-1);
   if(!testing)hudLabel("zone",worlds[world][0]+" / "+(world===6&&run.boss?"Duel of the Fates":run.boss?"Boss engagement":run.survivor?"Wave "+(Math.min(29,Math.floor(waveTime/60))+1):Galaxy.sectorPhases[Galaxy.sectorTheme(world)][run.phaseIndex].name));
   const choosing=run.mode==="choice",xp=choosing?run.levelGoal:run.xp,goal=choosing?run.levelGoal:run.need;
   const health=Math.ceil(run.hp),critical=run.hp<=run.maxHp*.3,recent=run.t-run.lastPickup<.85;
@@ -826,7 +864,7 @@ function missionResults(){
     const row=card[id]||{};
     rows.push('<tr><th scope="row">'+name+'</th><td>'+number(row.kills)+'</td><td>'+number(row.damage)+'</td><td>'+number(row.bosses)+'</td>'+(coop?'<td>'+number(row.revives)+'</td>':'')+'</tr>');
     const weapons=Object.entries(row.weapons||{}).sort((a,b)=>b[1]-a[1]);
-    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||(id==="flame"?"Flamethrower":"Other"))+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
+    if(weapons.length&&!field)breakdown.push('<section class="weapon-results"><strong>'+name+' · weapon damage</strong><dl>'+weapons.map(([id,dmg])=>'<div><dt>'+(gear[id]?.[0]||Galaxy.rareSupplies[id]||(id==="flame"?"Flamethrower":typeof Doctrine!=="undefined"?Doctrine.byId?.get(id)?.name:null)||"Other")+'</dt><dd>'+number(dmg)+'</dd></div>').join("")+'</dl></section>');
   }
   const highScore=typeof Leaderboard!=="undefined"&&Leaderboard.score?Leaderboard.score(run):0;
   const stats=[["High score",number(highScore)],["Time survived",missionTime(run.stageTime)],["Level",number(run.level)],[coop?"Team kills":"Kills",number(run.kills)],["Galactic Credits",number(Coop.guest?run.missionCredits:Math.floor(run.credits))]];
@@ -1258,6 +1296,7 @@ let reducedMotion=motionPreference.matches;
 motionPreference.addEventListener("change",event=>{reducedMotion=event.matches;frozenDraft=null});
 const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
+const hurtRim=document.createElement("canvas");
 const sidePanel=document.createElement("canvas");
 sidePanel.width=0;
 function drawSidePanels(g,width,height,side){
@@ -1732,8 +1771,14 @@ function draw(){
   drawSidePanels(g,cw,ch,side);
   if(!reducedMotion&&run.mode==="play")CombatArt.seismicFlash(g,run.fields,cw,ch);
   if(run.hurtGlow>0){
-    const rim=g.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
-    rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgba(220,57,53,"+Math.min(.3,run.hurtGlow*1.1)+")");g.fillStyle=rim;g.fillRect(0,0,cw,ch);
+    const key=cw+"x"+ch;
+    if(hurtRim.key!==key){
+      hurtRim.key=key;hurtRim.width=Math.max(1,Math.ceil(cw/2));hurtRim.height=Math.max(1,Math.ceil(ch/2));
+      const h=hurtRim.getContext("2d");h.setTransform(.5,0,0,.5,0,0);
+      const rim=h.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
+      rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgb(220,57,53)");h.fillStyle=rim;h.fillRect(0,0,cw,ch);
+    }
+    g.save();g.globalAlpha=Math.min(.3,run.hurtGlow*1.1);g.drawImage(hurtRim,0,0,cw,ch);g.restore();
   }
   let lastMarkerLabel;
   function marker(target,label,color,inset){

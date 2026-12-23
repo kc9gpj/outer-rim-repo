@@ -94,7 +94,7 @@ const Coop=(()=>{
       personal.credits=share.credits;
       personal.counts[0]=run.kills;
       personal.counts[2]=run.trooperKills||0;personal.counts[3]=run.buerKills||0;personal.counts[4]=run.cachesOpened||0;
-      share.evidence={...personal,time:run.stageTime,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,inverse:run.inverse===true,cycle:run.cycle||1,doctrines:run.foundDoctrines||[],vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&run.mode==="won",pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
+      share.evidence={...personal,time:run.stageTime,fast:run.fast===true,cleared:run.mode==="won"||![6,12,13].includes(world)&&run.reaperTime===true,inverse:run.inverse===true,cycle:run.cycle||1,doctrines:run.foundDoctrines||[],vader:world===4&&share.recruits.includes(8),mara:!!run.maraDefeated,hyper:!!run.hyperEarned,eclipse:!!run.eclipseCleared,maul:world===6&&(run.mode==="won"||run.maulDefeated===true),pod:[run.rescue,run.secondRescue].find(c=>c?.state==="rescued")?.pilot,relics:run.foundRelics||[]};
     }
     share.won=run.mode==="won";
     share.route=!run.survivor&&world<5&&(share.won||world!==4&&mate.beforeFinale&&run.stageTime>=Galaxy.duration||share.route);
@@ -112,7 +112,7 @@ const Coop=(()=>{
     run.onCredit=amount=>{mate.creditCents+=Math.round(amount*100)};
     mate.onCredit=amount=>{run.credits=Math.round((run.credits+amount)*100)/100;run.onCredit(amount)};
 
-    if(run.survivor){mate.inverse=run.inverse;mate.endless=run.endless;mate.cycle=run.cycle}
+    if(run.survivor){mate.inverse=run.inverse;mate.endless=run.endless;mate.cycle=run.cycle;mate.cycleStart=run.cycleStart}
     if(!resume)mate.equip(redraw?{redraw}:{});
     if(!resume&&run.survivor){
       const cap=Array.isArray(doctrineSlots)?doctrineSlots[run.inverse?1:0]:run.inverse?4:3;
@@ -256,7 +256,7 @@ const Coop=(()=>{
   function prepare(dt){
     if(!mate||mate.downed)return;
     mate.enemies=run.enemies;mate.t=run.t;mate.stageOffset=run.stageOffset;mate.boss=run.boss;
-    if(run.survivor)mate.cycle=run.cycle;
+    if(run.survivor){mate.cycle=run.cycle;mate.cycleStart=run.cycleStart}
     mate.hurtGlow=Math.max(0,mate.hurtGlow-dt);
     const age=performance.now()-inputAt,dx=age<700?mx:0,dy=age<700?my:0;
     if(mate.cells!==run.cells){mate.cells=run.cells;mate.region="";mate.updateRegion()}
@@ -299,7 +299,7 @@ const Coop=(()=>{
     if(pendingFrame||now-lastFrame<105||connection.bufferedAmount>32768)return;
     lastFrame=now;
     const state={reward:rewards()};
-    for(const k of ["survivor","inverse","endless","cycle","lightSources","t","fast","stageOffset","world","phaseIndex","xp","pickupXP","lastPickup","levelAt","need","kills","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
+    for(const k of ["survivor","inverse","endless","cycle","cycleStart","lightSources","t","fast","stageOffset","world","phaseIndex","xp","pickupXP","lastPickup","levelAt","need","kills","levelGoal","boss","notice","messageUntil","supply","rubble","landmark","rescue","secondRescue","ally","secondAlly","courier","fambaaShield","reviveChest","enemies","drops","hazards"])state[k]=run[k];
     for(const k of ["level","stats","doctrineSelection","fieldBonuses","airWingRank","redrawsLeft","canRedraw","skips","banishes","revived","pilot","x","y","facing","walkLeft","walkCycle","walkWeight","walking","hp","maxHp","gear","cards","signature","credits","inv","hurtGlow","squad","lastUpgrade","downed","perks","outsideArena"])state[k]=mate[k];
     state.credits=state.reward.credits;
     if(mate.mode==="choice"&&!state.levelGoal)state.levelGoal=mate.levelGoal;
