@@ -79,3 +79,33 @@ test("successive candidate queries preserve order across word boundaries and a c
   assert.deepEqual(query(300),[]);
   assert.deepEqual(query(0).map(e=>e.id),near);
 });
+
+test("reused projectile grids reject wrapped slots and discard dead and removed targets",()=>{
+  const run=new Survivor(),other=new Survivor();
+  const targets=Array.from({length:1100},(_,id)=>({id,x:96*(id%2?64:-64),y:96*64,r:1,hp:1}));
+  targets[31].x=targets[31].y=0;targets[1024].x=targets[1024].y=0;
+  const query=grid=>run.shotCandidates(grid,0,0,{x:0,y:0,radius:2,size:1}).map(e=>e.id);
+  const grid=run.shotGrid(targets),head=grid.head,next=grid.next,mask=grid.mask;
+  assert.deepEqual(query(grid),[31,1024]);
+  other.shotGrid([{id:9999,x:0,y:0,r:1,hp:1}]);
+  assert.deepEqual(query(grid),[31,1024]);
+  targets[31].hp=0;
+  assert.deepEqual(query(run.shotGrid(targets.slice(0,40))),[]);
+  assert.deepEqual(query(run.shotGrid([])),[]);
+  targets[31].hp=1;
+  assert.equal(run.shotGrid(targets),grid);
+  assert.deepEqual(query(grid),[31,1024]);
+  assert.equal(grid.head,head);assert.equal(grid.next,next);assert.equal(grid.mask,mask);
+  assert.ok(!Object.values(run).includes(grid));
+});
+
+test("projectile buffers release their actor snapshot before rendering or pausing",()=>{
+  const run=new Survivor(3,0,()=>.5);run.gear={};
+  for(let i=0;i<64;i++)run.spawnUnit("BAT1");
+  for(let i=0;i<8;i++)run.shots.push({reference:true,id:"bolt",x:1e6,y:1e6,vx:0,vy:0,life:0,pierce:1,size:1,hit:new Set()});
+  let grid;const build=run.shotGrid.bind(run);
+  run.shotGrid=targets=>(grid=build(targets));
+  run.advanceWeapons(1/60);
+  assert.equal(grid.targets,null);
+  assert.ok(grid.head instanceof Int32Array);
+});

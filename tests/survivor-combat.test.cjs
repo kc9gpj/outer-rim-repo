@@ -2,6 +2,33 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {Survivor}=require("../engine.js");
 
+test("untargeted casts do not build a nearest-enemy list",()=>{
+  for(const id of ["saber","pulse","fault","sundering","staff","twins","handBlades","rotors","disc","booma","dl44","holdout","goldWing","redWing"]){
+    const run=new Survivor(3,0,()=>.5);
+    run.gear={[id]:1};run.refreshStats();run.zones=[];run.walking=true;
+    run.blast=()=>{};
+    run.enemies=[{get hp(){assert.fail(id+" searched for a target")}}];
+    run.attack({id,i:0,count:1});
+  }
+});
+
+test("circular blast and burn broadphases preserve boundary hits and hit order",()=>{
+  const run=new Survivor(3,0,()=>.5);run.gear={};
+  const targets=[];
+  for(const x of [-1000,-60,-50,-50+Number.EPSILON*50,0,50-Number.EPSILON*50,50,60,1000])
+    for(const y of [-1000,-50,0,50,1000])targets.push({id:targets.length,x,y,r:10,hp:10});
+  run.enemies=targets;
+  const hits=[];run.damage=e=>hits.push(e.id);
+  for(const shape of ["circle","shock","trail"]){
+    hits.length=0;
+    run.blast("test",0,0,40,1,shape);
+    assert.deepEqual(hits,targets.filter(e=>Math.hypot(e.x,e.y)<50).map(e=>e.id));
+  }
+  hits.length=0;
+  run.burnIncendiary({reference:true,max:2,life:1,flight:.5,nextTick:0,interval:.5,patches:[{x:0,y:0}],x:0,y:0,r:40,damage:1},targets);
+  assert.deepEqual(hits,targets.filter(e=>Math.hypot(e.x,e.y)<=50).map(e=>e.id));
+});
+
 test("ordinary damage gates another hit for 120 ms",()=>{
   const run=new Survivor();
   run.hurt(8);

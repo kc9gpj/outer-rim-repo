@@ -24,11 +24,11 @@ function createSurvivorRules(Galaxy,data){
     13:{halfCols:9,halfRows:6}
   };
   function neighborhood(values,size){
-    const near=new Uint8Array(size*size);
+    const near=new Uint16Array(size*size);
     for(let v=0;v<size;v++)for(let u=0;u<size;u++){
       let any=0;
-      for(let dv=-1;dv<=1&&!any;dv++)for(let du=-1;du<=1;du++)
-        if(values[((u+du+size)%size)+(((v+dv+size)%size)*size)]){any=1;break}
+      for(let dv=-1;dv<=1;dv++)for(let du=-1;du<=1;du++)
+        if(values[((u+du+size)%size)+(((v+dv+size)%size)*size)])any|=1<<(du+1+(dv+1)*3);
       near[u+(v*size)]=any;
     }
     return near;
@@ -145,6 +145,7 @@ function createSurvivorRules(Galaxy,data){
   const dioxisRanks=equipment.CHERRY.map((row,i)=>i?row:{...row,evoInto:"DIOXIS",evoSynergy:["DURATION"]});
   const spaceHead=new Int32Array(4096).fill(-1),spaceTail=new Int32Array(4096),spaceUsed=new Int32Array(4096);
   let spaceStore;
+  const shotStores=new WeakMap();
   function spaceBuffers(count){
     if(!spaceStore||spaceStore.next.length<count){
       const n=Math.max(1024,count*2),floats=()=>new Float64Array(n);
@@ -205,10 +206,15 @@ function createSurvivorRules(Galaxy,data){
     if(data.pilotIDs[pilot]==="PINO")growth.splice(0,growth.length,"+10% XP gain every five levels, up to +50% at level 25","Temporary XP boosts at levels 20 and 40");
     return {weapons,hp:base.maxHp,move:Math.round(base.moveSpeed*100),traits,growth};
   }
+  const rankStats=new WeakMap();
   function cumulative(rows,rank){
+    let cache=rankStats.get(rows);
+    if(!cache){cache=new Map();rankStats.set(rows,cache)}
+    if(cache.has(rank))return {...cache.get(rank)};
     const stats={...rows[0]};
     for(const row of rows.slice(1,rank))for(const [k,v] of Object.entries(row))if(typeof v==="number")stats[k]=(stats[k]||0)+v;
-    return stats;
+    cache.set(rank,stats);
+    return {...stats};
   }
   class Survivor extends Galaxy.Run{
     constructor(pilot=0,world=0,random=Math.random){
@@ -294,8 +300,10 @@ function createSurvivorRules(Galaxy,data){
       const mask=actor.refID||actor.guard?1:3,size=this.tileSize;
       const col=this.tileColumn(actor.x),row=this.tileRow(actor.y);
       if(!this.nearWall(col,row))return arena;
+      const field=this.wallField,near=field?.near?field.near[((col-field.ox)&field.mask)+(((row-field.oy)&field.mask)<<field.shift)]:511;
       let blocked=false;
       for(let j=row-1;j<=row+1;j++)for(let i=col-1;i<=col+1;i++){
+        if(!(near&(1<<(i-col+1+(j-row+1)*3))))continue;
         if(!(this.wallAt(i,j)&mask))continue;
         const left=this.tileX(i),top=this.tileY(j);
         const dx=actor.x-Math.max(left,Math.min(left+size,actor.x));
@@ -1402,38 +1410,47 @@ function createSurvivorRules(Galaxy,data){
       return equipmentText[union?"airWing":id]+" "+[...gains,cooldown,...count].join(" · ")+".";
     }
     shotGrid(targets){
-      const cells=new Map(),size=96;let radius=0;
+      let grid=shotStores.get(this);
+      if(!grid){
+        grid={head:new Int32Array(4096).fill(-1),used:new Int32Array(4096),usedCount:0,size:96};
+        shotStores.set(this,grid);
+      }
+      for(let i=0;i<grid.usedCount;i++)grid.head[grid.used[i]]=-1;
+      grid.usedCount=0;
+      if(!grid.next||grid.next.length<targets.length){
+        const count=Math.max(1024,targets.length*2);
+        grid.next=new Int32Array(count);grid.column=new Float64Array(count);grid.row=new Float64Array(count);grid.mask=new Uint32Array(Math.ceil(count/32));
+      }
+      const {head,next,column,row,size}=grid;let radius=0;
       for(let i=0;i<targets.length;i++){
         const e=targets[i];if(e.hp<=0)continue;
         const x=Math.floor((e.x+(e.bodyX||0))/size),y=Math.floor((e.y+(e.bodyY||0))/size);
         radius=Math.max(radius,e.bodyR||e.r);
-        if(!cells.has(x))cells.set(x,new Map());
-        const column=cells.get(x);
-        const cell=column.get(y);
-        if(cell)cell.push(i);else column.set(y,[i]);
+        const slot=(x&63)|((y&63)<<6);
+        column[i]=x;row[i]=y;next[i]=head[slot];
+        if(head[slot]<0)grid.used[grid.usedCount++]=slot;
+        head[slot]=i;
       }
-      return {cells,size,targets,radius,mask:new Uint32Array(Math.ceil(targets.length/32))};
+      grid.targets=targets;grid.radius=radius;
+      return grid;
     }
     shotCandidates(grid,fromX,fromY,s){
-      const {cells,size,targets,mask}=grid;
-      if(!cells)return targets;
+      const {head,next,column,row,size,targets,mask}=grid;
+      if(!head)return targets;
       const r=(s.radius||7)*s.size+grid.radius;
       const minX=Math.floor((Math.min(fromX,s.x)-r)/size),maxX=Math.floor((Math.max(fromX,s.x)+r)/size);
       const minY=Math.floor((Math.min(fromY,s.y)-r)/size),maxY=Math.floor((Math.max(fromY,s.y)+r)/size);
       if((maxX-minX+1)*(maxY-minY+1)>targets.length)return targets;
       mask.fill(0);
       let count=0;
-      for(let x=minX;x<=maxX;x++){
-        const column=cells.get(x);if(!column)continue;
-        for(let y=minY;y<=maxY;y++){
-          const cell=column.get(y);
-          if(!cell)continue;
-          if((count+=cell.length)>targets.length/3)return targets;
-          for(const i of cell)mask[i>>>5]|=1<<(i&31);
+      for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++)
+        for(let i=head[(x&63)|((y&63)<<6)];i>=0;i=next[i]){
+          if(column[i]!==x||row[i]!==y)continue;
+          if(++count>targets.length/3)return targets;
+          mask[i>>>5]|=1<<(i&31);
         }
-      }
       const candidates=[];
-      for(let i=0;i<mask.length;i++){
+      for(let i=0;i<Math.ceil(targets.length/32);i++){
         for(let bits=mask[i];bits;bits&=bits-1){
           const lowest=31-Math.clz32(bits&-bits);
           candidates.push(targets[i*32+lowest]);
@@ -1476,7 +1493,10 @@ function createSurvivorRules(Galaxy,data){
       for(const v of this.volleyQueue)if(v.at<=this.t&&this.gear[v.id])this.attack(v);
       this.volleyQueue=this.volleyQueue.filter(v=>v.at>this.t);
       const targets=this.enemies.concat(this.crates);
-      const shotGrid=targets.length>=64&&this.shots.filter(s=>s.reference).length>=8?this.shotGrid(targets):{targets};
+      let references=0;
+      if(targets.length>=64)for(const s of this.shots)if(s.reference&&++references===8)break;
+      const shotGrid=references===8?this.shotGrid(targets):{targets};
+      let orbitSpeed,returnStats;
       for(const s of this.shots){
         if(!s.reference)continue;
         const fromX=s.x,fromY=s.y;
@@ -1496,7 +1516,8 @@ function createSurvivorRules(Galaxy,data){
         const nativeBounce=["caster","disc","booma"].includes(s.id);
         const doctrineBounce=!nativeBounce&&this.doctrine("bounce");
         if(s.id==="choke"){
-          s.angle+=dt*(35/16)*this.stats.speed*(this.weaponStats("choke").speed||1);s.x=this.x+Math.cos(s.angle)*s.orbit;s.y=this.y+Math.sin(s.angle)*s.orbit;
+          orbitSpeed??=this.weaponStats("choke").speed||1;
+          s.angle+=dt*(35/16)*this.stats.speed*orbitSpeed;s.x=this.x+Math.cos(s.angle)*s.orbit;s.y=this.y+Math.sin(s.angle)*s.orbit;
         }else{
           if(s.id==="rotors"&&!s.evolved)s.vy+=dt*6.25*worldUnits;
           if(s.id==="throw"){
@@ -1569,7 +1590,7 @@ function createSurvivorRules(Galaxy,data){
             this.ricochet(s,s.x-e.x-(e.bodyX||0),s.y-e.y-(e.bodyY||0));
             this.damage(e,s.damage,heading,s.push,s.id);break;
           }
-          const w=s.evolved&&s.id==="throw"&&!e.crate?this.weaponStats(s.id):null;
+          const w=s.evolved&&s.id==="throw"&&!e.crate?(returnStats??=this.weaponStats(s.id)):null;
           const crit=w&&this.random()<w.critChance*this.stats.luck;
           this.damage(e,crit?s.damage*w.critMul:s.damage,Math.atan2(s.vy,s.vx),s.push,s.id);
         }
@@ -1610,12 +1631,13 @@ function createSurvivorRules(Galaxy,data){
         this.blast(z.id,z.id==="fault"?this.x:z.x,z.id==="fault"?this.y:z.y,z.r,z.damage,z.id==="fault"?"column":z.trail?"trail":"circle");
       }
       this.zones=this.zones.filter(z=>z.until>this.t);
+      if(shotGrid.head)shotGrid.targets=null;
     }
     blast(id,x,y,r,power,shape,a=0,cut=null){
       const evolved=this.gear[id]===9,draining=evolved&&(id==="saber"||id==="sundering");
       const weapon=this.gear[id]&&sheet(id)?this.weaponStats(id):null;
       const whipCut=id==="saber"&&shape==="cut",halfHeight=r*11/147;
-      const line=shape==="line",lineCos=line?Math.cos(a):0,lineSin=line?Math.sin(a):0;
+      const line=shape==="line",directional=line||shape==="cut",lineCos=directional?Math.cos(a):0,lineSin=directional?Math.sin(a):0;
       let shock=null;
       const enemies=this.enemies,crates=this.crates,count=enemies.length,total=count+crates.length;
       for(let i=0;i<total;i++){
@@ -1623,10 +1645,10 @@ function createSurvivorRules(Galaxy,data){
         if(e.hp<=0||cut?.hit[e.id])continue;
         const dx=e.x+(e.bodyX||0)-x,dy=e.y+(e.bodyY||0)-y,body=e.bodyR||e.r;
         const along=line?dx*lineCos+dy*lineSin:0,across=line?dy*lineCos-dx*lineSin:0;
-        const hit=whipCut?Math.hypot(Math.max(0,Math.abs(dx-Math.cos(a)*r/2)-r/2),Math.max(0,Math.abs(dy)-halfHeight))<=body:
-          shape==="cut"?dx*Math.cos(a)+dy*Math.sin(a)>-body&&dx*Math.cos(a)+dy*Math.sin(a)<r+body&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<(cut?.width??18)+body:
+        const hit=whipCut?Math.hypot(Math.max(0,Math.abs(dx-lineCos*r/2)-r/2),Math.max(0,Math.abs(dy)-halfHeight))<=body:
+          shape==="cut"?dx*lineCos+dy*lineSin>-body&&dx*lineCos+dy*lineSin<r+body&&Math.abs(dx*lineSin-dy*lineCos)<(cut?.width??18)+body:
           line?along>-body&&along<r+body&&Math.abs(across)<flameHalfWidth+body:
-          shape==="column"?Math.abs(dx)<r+body&&Math.abs(dy)<(this.halfH||240):Math.hypot(dx,dy)<r+body;
+          shape==="column"?Math.abs(dx)<r+body&&Math.abs(dy)<(this.halfH||240):Math.abs(dx)<r+body&&Math.abs(dy)<r+body&&Math.hypot(dx,dy)<r+body;
         if(hit){
           if(cut)cut.hit[e.id]=true;
           const wasAlive=e.hp>0;
@@ -1680,7 +1702,8 @@ function createSurvivorRules(Galaxy,data){
       }
       for(const e of targets){
         const dx=e.x+(e.bodyX||0)-f.x-patch.x,dy=e.y+(e.bodyY||0)-f.y-patch.y;
-        if(e.hp>0&&Math.hypot(dx,dy)<=f.r+(e.bodyR||e.r))this.damage(e,f.damage,Math.atan2(dy,dx),0,"remote","incendiary");
+        const reach=f.r+(e.bodyR||e.r);
+        if(e.hp>0&&Math.abs(dx)<=reach&&Math.abs(dy)<=reach&&Math.hypot(dx,dy)<=reach)this.damage(e,f.damage,Math.atan2(dy,dx),0,"remote","incendiary");
       }
     }
     casterBurst(x,y,area,power){
@@ -1774,13 +1797,14 @@ function createSurvivorRules(Galaxy,data){
       }
       const walkingBonus=id==="sundering"?Math.min(this.gear[id]*.5,(this.bladeTravel||0)/2000):0;
       const power=((w.power||1)+walkingBonus+(id==="pulse"&&evolved?Math.min(6,(this.soulHeals||0)/60):0))*Math.min(10,this.stats.power),area=Math.max(.25,w.area*Math.min(10,this.stats.area));
-      const eligible=this.enemies.concat(this.crates).filter(e=>e.hp>0);
-      const closest=()=>eligible.reduce((best,e)=>!best||(e.x-this.x)**2+(e.y-this.y)**2<(best.x-this.x)**2+(best.y-this.y)**2?e:best,null);
-      const target=["rockets","lightning","remote","caster","darts","flechettes","plasmaDarts"].includes(id)?eligible[Math.floor(this.random()*eligible.length)]:closest();
+      let eligible;
+      const targets=()=>eligible??=(this.enemies.concat(this.crates).filter(e=>e.hp>0));
+      const closest=()=>targets().reduce((best,e)=>!best||(e.x-this.x)**2+(e.y-this.y)**2<(best.x-this.x)**2+(best.y-this.y)**2?e:best,null);
+      const target=["rockets","lightning","remote","caster","darts","flechettes","plasmaDarts"].includes(id)?targets()[Math.floor(this.random()*targets().length)]:["bolt","throw","choke"].includes(id)?closest():null;
       let a=target?Math.atan2(target.y-this.y,target.x-this.x):this.facing;
       if(id==="mind"){
         const keep=evolved||this.random()<w.chance*this.stats.luck;
-        for(const e of eligible){
+        for(const e of targets()){
           if(!e.refID||Math.abs(e.x-this.x)>this.halfW||Math.abs(e.y-this.y)>this.halfH||data.enemies[e.refID].res_Rosary)continue;
           this.defeatByPurge(e,id,evolved&&e.drowner?"evolvedMind":id);
           if(evolved&&e.hp<=0)this.drops.push({x:e.x,y:e.y,v:1});

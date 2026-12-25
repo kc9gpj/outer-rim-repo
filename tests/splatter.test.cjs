@@ -3,6 +3,24 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 const Galaxy=require("../engine.js");
 
+test("landed jet particles keep their original angle without computing a flight heading",()=>{
+  const assert=require("node:assert/strict"),ellipses=[];
+  let headings=0;
+  const math=Object.create(Math);math.atan2=(...args)=>{headings++;return Math.atan2(...args)};
+  const g=new Proxy({ellipse:(...args)=>ellipses.push(args),createRadialGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]||(()=>{})});
+  const Art={hash:()=>.5,enemyBody:()=>({}),enemyScale:()=>1,enemyArtScale:1,poly(){}};
+  const effects=vm.runInNewContext(fs.readFileSync(require.resolve("../splatter.js"),"utf8")+";Splatter",{Art,Galaxy,Math:math,document:{createElement:()=>({getContext:()=>g})}});
+  const run=new Galaxy.Survivor();
+  effects.hit(run,{id:1,role:0,hp:0,x:0,y:0,phase:0},.4,"bolt");
+  run.t=1;effects.draw(g,run,-500,-500,1000,1000,false);
+  assert.equal(headings,0);
+  const particles=ellipses.filter(args=>args[2]===2.55*1.7);
+  assert.equal(particles.length,5);
+  assert.ok(particles.every(args=>args[4]===.4));
+  run.t=.1;effects.draw(g,run,-500,-500,1000,1000,true);
+  assert.equal(headings,18);
+});
+
 test("the Mortis boss renders hit particles and reduced-motion remains",()=>{
   const g=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{get:(target,key)=>target[key]||(()=>{})});
   const Art={hash:()=>.5,enemyBody:()=>({}),enemyScale:()=>1,enemyArtScale:1,poly(){}};

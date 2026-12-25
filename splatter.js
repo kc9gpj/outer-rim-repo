@@ -240,20 +240,21 @@ const Splatter=(()=>{
         if(b.body&&age<4)remains(g,b,age,still);
       }
       for(let i=0;i<b.parts.length;i++){
+        if(!air&&i%4!==0)continue;
         const p=b.parts[i],landing=p.lift/165,t=Math.min(age+.035,landing),landed=t===landing;
-        if(air===landed||(!air&&i%4!==0))continue;
+        if(air===landed)continue;
         const px=b.x+p.dx*t,py=b.y+p.dy*t-t*(p.lift-165*t);
         g.globalAlpha=air?1:Math.min(.8,(14-age)*.25);
-        const r=p.r,angle=p.a+p.spin*t;
+        const r=p.r;
         if(b.pattern==="ice"&&i%3!==0||b.kind==="oil"&&i%3!==0){
-          g.save();g.translate(px,py);g.rotate(angle);
+          g.save();g.translate(px,py);g.rotate(p.a+p.spin*t);
           Art.poly(g,b.pattern==="ice"?(i%2?"#b8ebf1":"#78a5b5"):colors[2+i%3],[-2*r,0,-r,-r,r,-.6*r,1.5*r,.8*r]);g.restore();
         }else if(b.pattern==="arc"&&i%2&&air){
           g.strokeStyle="#d1edff";g.lineWidth=1.2;g.beginPath();g.moveTo(px,py);g.lineTo(px-r,py+r);g.lineTo(px+r,py+3*r);g.stroke();
         }else{
           const streak=b.pattern==="jet"||b.pattern==="cut";
-          const flightAngle=Math.atan2(p.dy-p.lift+330*t,p.dx);
-          ellipse(g,px,py,r*(streak?1.7:1),r*.5,landed?p.a:flightAngle,colors[landed?0:i%3?1:2]);
+          const flightAngle=landed?p.a:Math.atan2(p.dy-p.lift+330*t,p.dx);
+          ellipse(g,px,py,r*(streak?1.7:1),r*.5,flightAngle,colors[landed?0:i%3?1:2]);
         }
       }
     }
