@@ -42,7 +42,17 @@ const Splatter=(()=>{
   const electricWeapons=new Set(["lightning","arc","choke"]);
   const electricSprites=new WeakMap();
   const saberWeapons=new Set(["saber","staff","rotors","sundering","twins","throw","handBlades","cleave"]);
-  const cutSprites=new WeakMap(),bodyBounds=new WeakMap();
+  const cutSprites=new WeakMap(),bodyBounds=new WeakMap(),atlasAreas=new WeakMap();
+  function atlasBounds(body){
+    let bounds=atlasAreas.get(body);
+    if(bounds===undefined){bounds=Art.bodyBounds?.(body)||null;atlasAreas.set(body,bounds)}
+    return bounds;
+  }
+  function drawRows(g,image,bounds,top,rows,x,y){
+    const left=bounds?Math.max(0,bounds.left-2):0,right=bounds?Math.min(160,bounds.right+2):160;
+    const first=bounds?Math.max(top,bounds.top-2):top,last=bounds?Math.min(top+rows,bounds.bottom+2):top+rows;
+    if(right>left&&last>first)g.drawImage(image,left,first,right-left,last-first,x+left/2,y+first/2,(right-left)/2,(last-first)/2);
+  }
   function humanEnemy(e){
     if(e.vader||e.mara)return true;
     const name=(e.species||"").toLowerCase();
@@ -72,15 +82,15 @@ const Splatter=(()=>{
   }
   function drawElectric(g,f,still){
     const age=Math.max(0,f.max-f.life),body=corpseBody(f.world,{...f.enemy,x:f.x});
-    const [ash,glow]=electricSprite(body),fade=Math.max(0,1-age/.9);
+    const [ash,glow]=electricSprite(body),fade=Math.max(0,1-age/.9),area=atlasBounds(body);
     g.save();g.translate(f.x,f.y-8*f.bodyScale*(1-1/Art.enemyArtScale));g.scale(f.bodyScale*f.facing,f.bodyScale);
     g.imageSmoothingEnabled=false;
     if(still){
-      g.globalAlpha=fade*.6;g.drawImage(glow,-40,-40,80,64);g.restore();return;
+      g.globalAlpha=fade*.6;drawRows(g,glow,area,0,128,-40,-40);g.restore();return;
     }
     if(f.human){
       if(age<.19){
-        g.globalAlpha=age<.045?1:.45;g.drawImage(glow,-40,-40,80,64);g.globalAlpha=1;
+        g.globalAlpha=age<.045?1:.45;drawRows(g,glow,area,0,128,-40,-40);g.globalAlpha=1;
         g.fillStyle="#ecfdff";g.fillRect(-3,-26,7,7);
         g.fillStyle="#1b3550";g.fillRect(-2,-24,2,2);g.fillRect(2,-24,2,2);
         g.strokeStyle="#d6f5ff";g.lineWidth=1.4;g.beginPath();
@@ -91,13 +101,13 @@ const Splatter=(()=>{
         g.moveTo(-4,-16);g.lineTo(-9,-8);g.moveTo(4,-16);g.lineTo(10,-9);g.stroke();
       }
     }else if(age<.18){
-      g.globalAlpha=1;g.drawImage(age<.04?glow:ash,-40,-40,80,64);
+      g.globalAlpha=1;drawRows(g,age<.04?glow:ash,area,0,128,-40,-40);
     }else{
       const progress=(age-.18)/.72;
       g.globalAlpha=fade;
       for(let i=0;i<8;i++){
         const drift=(Art.hash(f.seed,i)-.5)*progress*14;
-        g.drawImage(ash,0,i*16,160,16,-40+drift,-40+i*8+progress*progress*(12+i),80,8);
+        drawRows(g,ash,area,i*16,16,-40+drift,-40+progress*progress*(12+i));
       }
     }
     const start=f.human?.12:.18,t=Math.max(0,age-start);
@@ -115,7 +125,7 @@ const Splatter=(()=>{
     if(cache.has(cut))return cache.get(cut);
     const canvas=document.createElement("canvas");canvas.width=160;canvas.height=128;
     const g=canvas.getContext("2d");g.drawImage(body,0,0);
-    let bounds=bodyBounds.get(body)||Art.bodyBounds?.(body);
+    let bounds=bodyBounds.get(body)||atlasBounds(body);
     if(!bounds){
       const pixels=g.getImageData(0,0,160,128).data;
       let left=160,right=0,top=128,bottom=0;
@@ -147,10 +157,11 @@ const Splatter=(()=>{
     const fade=Math.min(1,Math.max(0,(1.2-age)/.5));
     g.save();g.translate(f.x,f.y-8*f.bodyScale*(1-1/Art.enemyArtScale));g.scale(f.bodyScale*f.facing,f.bodyScale);
     g.imageSmoothingEnabled=false;g.globalAlpha=fade;
+    const area=atlasBounds(body);
     g.save();g.translate(-pieces.side*progress*2,progress*progress*5);
-    g.rotate(still?0:-pieces.side*progress*.3);g.drawImage(pieces.body,-40,-40,80,64);g.restore();
+    g.rotate(still?0:-pieces.side*progress*.3);drawRows(g,pieces.body,area,0,128,-40,-40);g.restore();
     g.save();g.translate(pieces.side*progress*14,still?0:progress*progress*14-Math.sin(progress*Math.PI)*7);
-    g.rotate(still?0:pieces.side*progress*.65);g.drawImage(pieces.part,-40,-40,80,64);g.restore();
+    g.rotate(still?0:pieces.side*progress*.65);drawRows(g,pieces.part,area,0,128,-40,-40);g.restore();
     if(age<.3){
       g.globalAlpha=(1-age/.3)*fade;g.strokeStyle="#ffd07e";g.lineWidth=1.4;
       g.beginPath();g.moveTo(pieces.seam[0][0]/2-40,pieces.seam[0][1]/2-40);
@@ -195,7 +206,7 @@ const Splatter=(()=>{
     const progress=still?1:Math.min(1,age/.42),ease=1-(1-progress)**2;
     const shattered=b.pattern==="burst"||b.pattern==="ice"||b.kind==="oil";
     const bands=shattered?[0,69,80,128]:b.pattern==="cut"?[0,72,128]:[0,128];
-    const direction=Math.cos(b.angle)>=0?1:-1;
+    const direction=Math.cos(b.angle)>=0?1:-1,area=atlasBounds(b.body);
     g.save();g.translate(b.x,b.y-8*b.bodyScale*(1-1/Art.enemyArtScale));g.scale(b.bodyScale,b.bodyScale);
     g.globalAlpha=Math.min(.92,Math.max(0,(4-age)/1.4));
     for(let i=0;i<bands.length-1;i++){
@@ -205,7 +216,7 @@ const Splatter=(()=>{
       const pivot=Math.min(5,Math.max(-13,(top+height*.5)/2-40));
       g.save();g.translate(dx,dy+pivot*(1-ease)-Math.sin(progress*Math.PI)*(6+Math.abs(offset)*6));
       g.rotate(ease*(direction*1.23+offset*.85));g.scale(b.facing,1-.28*ease);
-      g.drawImage(b.body,0,top,160,height,-40,top/2-40-pivot,80,height/2);g.restore();
+      drawRows(g,b.body,area,top,height,-40,-40-pivot);g.restore();
     }
     g.restore();
   }

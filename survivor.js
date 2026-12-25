@@ -143,6 +143,15 @@ function createSurvivorRules(Galaxy,data){
   };
   const discRanks=equipment.BONE.map((row,i)=>i?row:{...row,evoInto:"RICOCHET",evoSynergy:["ARMOR"]});
   const dioxisRanks=equipment.CHERRY.map((row,i)=>i?row:{...row,evoInto:"DIOXIS",evoSynergy:["DURATION"]});
+  const spaceHead=new Int32Array(4096).fill(-1),spaceTail=new Int32Array(4096),spaceUsed=new Int32Array(4096);
+  let spaceStore;
+  function spaceBuffers(count){
+    if(!spaceStore||spaceStore.next.length<count){
+      const n=Math.max(1024,count*2),floats=()=>new Float64Array(n);
+      spaceStore={x:floats(),y:floats(),bodyX:floats(),bodyY:floats(),radius:floats(),column:floats(),row:floats(),next:new Int32Array(n),members:new Array(n).fill(null)};
+    }
+    return spaceStore;
+  }
   function sheet(id){return id==="booma"?dioxisRanks:id==="disc"?discRanks:equipment[weaponIDs[id]||passiveIDs[id]]}
   function recipe(id){return (sheet(id)?.[0].evoSynergy||[]).map(key=>byPassive[key]||byWeapon[key]||(key==="VAMPIRICA"?"saber":null)).filter(Boolean)}
   function describe(stats){
@@ -204,7 +213,6 @@ function createSurvivorRules(Galaxy,data){
   class Survivor extends Galaxy.Run{
     constructor(pilot=0,world=0,random=Math.random){
       super(pilot,world,random);
-      Object.defineProperties(this,{enemySpace:{value:new Map()},enemySpaceBuckets:{value:[]}});
       Object.defineProperty(this,"wallField",{value:stageFields[world],writable:true,configurable:true,enumerable:false});
       this.survivor=true;this.need=5;this.gear={[starter(pilot)]:1};
       this.lightSources=[];this.crates=this.lightSources;this.stageMinute=-1;this.stageEvents=[];
@@ -1054,32 +1062,34 @@ function createSurvivorRules(Galaxy,data){
       for(const e of this.enemies)if(e.hp>0&&e.frozen>this.t)this.resolveTerrain(e,e.r*.7);
     }
     spaceEnemies(){
-      const cells=this.enemySpace,buckets=this.enemySpaceBuckets,size=80;
-      for(const bucket of buckets)bucket.length=0;
-      cells.clear();
-      let largest=0,reuse=0;
+      const {x:px,y:py,bodyX:bx,bodyY:by,radius:rr,column,row,next,members}=spaceBuffers(this.enemies.length),size=80;
+      let largest=0,count=0,used=0;
       for(const e of this.enemies){
         if(!e.refID||e.hp<=0||data.enemies[e.refID]?.passThroughWalls)continue;
-        const radius=e.bodyR||e.r,bodyX=e.bodyX||0,bodyY=e.bodyY||0,cx=e.x+bodyX,cy=e.y+bodyY,range=radius+largest;
+        const radius=e.bodyR||e.r,bodyX=e.bodyX||0,bodyY=e.bodyY||0,range=radius+largest;
         let x0=e.x,y0=e.y;
+        const cx=x0+bodyX,cy=y0+bodyY;
         const minX=Math.floor((cx-range)/size),maxX=Math.floor((cx+range)/size);
         const minY=Math.floor((cy-range)/size),maxY=Math.floor((cy+range)/size);
         for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
-          const near=cells.get(x+y*65536);if(!near)continue;
-          for(const other of near){
-            let dx=x0+bodyX-other.x-(other.bodyX||0),dy=y0+bodyY-other.y-(other.bodyY||0);
-            const gap=radius+(other.bodyR||other.r),d2=dx*dx+dy*dy;
+          for(let i=spaceHead[(x&63)|((y&63)<<6)];i>=0;i=next[i]){
+            if(column[i]!==x||row[i]!==y)continue;
+            let dx=x0+bodyX-px[i]-bx[i],dy=y0+bodyY-py[i]-by[i];
+            const gap=radius+rr[i],d2=dx*dx+dy*dy;
             if(d2>=gap*gap)continue;
             const d=Math.sqrt(d2),delta=((gap-d)*.5+.00018)/(d||1);
             if(!d){dx=Math.cos(e.id*2.4);dy=Math.sin(e.id*2.4)}
-            e.x+=dx*delta;e.y+=dy*delta;other.x-=dx*delta;other.y-=dy*delta;x0=e.x;y0=e.y;
+            x0+=dx*delta;y0+=dy*delta;px[i]-=dx*delta;py[i]-=dy*delta;
           }
         }
-        const key=Math.floor((x0+bodyX)/size)+65536*Math.floor((y0+bodyY)/size);
-        let cell=cells.get(key);
-        if(!cell){cell=buckets[reuse]??(buckets[reuse]=[]);reuse++;cells.set(key,cell)}
-        cell.push(e);largest=Math.max(largest,radius);
+        const x=Math.floor((x0+bodyX)/size),y=Math.floor((y0+bodyY)/size),slot=(x&63)|((y&63)<<6);
+        px[count]=x0;py[count]=y0;bx[count]=bodyX;by[count]=bodyY;rr[count]=radius;column[count]=x;row[count]=y;next[count]=-1;members[count]=e;
+        if(spaceHead[slot]<0){spaceHead[slot]=count;spaceUsed[used++]=slot}else next[spaceTail[slot]]=count;
+        spaceTail[slot]=count++;
+        if(radius>largest)largest=radius;
       }
+      for(let i=0;i<count;i++){const e=members[i];e.x=px[i];e.y=py[i];members[i]=null}
+      for(let i=0;i<used;i++)spaceHead[spaceUsed[i]]=-1;
     }
     placeArenaFormation(e){
       if(this.world!==11)return;
@@ -1607,7 +1617,9 @@ function createSurvivorRules(Galaxy,data){
       const whipCut=id==="saber"&&shape==="cut",halfHeight=r*11/147;
       const line=shape==="line",lineCos=line?Math.cos(a):0,lineSin=line?Math.sin(a):0;
       let shock=null;
-      for(const e of this.enemies.concat(this.crates)){
+      const enemies=this.enemies,crates=this.crates,count=enemies.length,total=count+crates.length;
+      for(let i=0;i<total;i++){
+        const e=i<count?enemies[i]:crates[i-count];
         if(e.hp<=0||cut?.hit[e.id])continue;
         const dx=e.x+(e.bodyX||0)-x,dy=e.y+(e.bodyY||0)-y,body=e.bodyR||e.r;
         const along=line?dx*lineCos+dy*lineSin:0,across=line?dy*lineCos-dx*lineSin:0;

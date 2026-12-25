@@ -113,3 +113,36 @@ test("gameplay draws the pixel sheets for every operative and sector",()=>{
     }
   }
 });
+
+test("cached troop blits skip transparent margins without moving any texel",()=>{
+  const draws=[];
+  const g=new Proxy({drawImage:(...args)=>draws.push(args)},{get:(obj,key)=>obj[key]??(()=>{})});
+  class Image {
+    set src(url){
+      const data=fs.readFileSync(path.join(__dirname,"..",url.split("?")[0]));
+      this.sheet=true;this.complete=true;
+      if(url.includes(".webp")){
+        this.naturalWidth=1+(data.readUInt32LE(21)&16383);
+        this.naturalHeight=1+((data.readUInt32LE(21)>>>14)&16383);
+      }
+    }
+  }
+  const context=vm.createContext({Image,Art:{},Galaxy:require("../engine.js"),document:{createElement:()=>({getContext:()=>g,width:160,height:128})}});
+  vm.runInContext(fs.readFileSync(require.resolve("../sprite-bounds.js"),"utf8"),context);
+  vm.runInContext(fs.readFileSync(require.resolve("../opus-art.js"),"utf8"),context);
+  const sc=context.Art.enemyArtScale;
+  let source;
+  for(const world of [0,1,4])for(const facingLeft of [false,true]){
+    draws.length=0;
+    const enemy={x:100,y:200,r:10,role:0,rank:0,hp:1,maxHp:1,phase:0,facingLeft};
+    context.Art.enemy(g,world,enemy,1);
+    source=draws.find(([image,,,w])=>image.sheet&&w===160)??source;
+    const [,sx,sy,sw,sh,dx,dy,dw,dh]=draws.at(-1);
+    const [left,right,top,bottom]=context.SpriteBounds["sector-"+world][source[2]/128*4+source[1]/160];
+    const originX=enemy.x-40*sc,originY=enemy.y-8*sc*(1-1/sc)-40*sc;
+    for(const [actual,expected]of [[dx,originX+sx*sc/2],[dy,originY+sy*sc/2],[dw,sw*sc/2],[dh,sh*sc/2]])assert.ok(Math.abs(actual-expected)<1e-9);
+    assert.ok(sx<=(facingLeft?160-right:left)&&sx+sw>=(facingLeft?160-left:right)&&sy<=top&&sy+sh>=bottom);
+    assert.ok(sx<=58&&sx+sw>=102&&sy<=88&&sy+sh>=104);
+    assert.ok(sw*sh<160*128/2);
+  }
+});

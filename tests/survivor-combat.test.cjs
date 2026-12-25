@@ -83,38 +83,24 @@ test("crowds separate by their body radii and wall-passing enemies ignore the cr
   assert.deepEqual([ghost2.x,ghost2.y],[100.5,100]);
 });
 
-test("crowd spacing reuses one spatial map and its buckets without stale actors",()=>{
-  const run=new Survivor();
+test("crowd spacing reuses its grid without keeping stale actors",async()=>{
+  require("node:v8").setFlagsFromString("--expose-gc");
+  const gc=require("node:vm").runInNewContext("gc"),run=new Survivor(),keys=Object.keys(run).join();
   const spread=[[-160,-80],[0,-80],[160,-80],[0,80]].map(([x,y])=>run.spawnUnit("BAT1",false,0,{x,y}));
   run.spaceEnemies();
-  const cells=run.enemySpace,buckets=run.enemySpaceBuckets,used=new Set(buckets),settled=spread.map(e=>[e.x,e.y]);
-  assert.ok(cells instanceof Map);
-  assert.equal(used.size,4);
-  assert.ok(!Object.keys(run).includes("enemySpace")&&!Object.keys(run).includes("enemySpaceBuckets"));
+  const settled=spread.map(e=>[e.x,e.y]);
   run.spaceEnemies();
-  assert.equal(run.enemySpace,cells);assert.equal(run.enemySpaceBuckets,buckets);
   assert.deepEqual(spread.map(e=>[e.x,e.y]),settled);
-  assert.ok([...cells.values()].every(bucket=>used.has(bucket)&&bucket.length===1));
-  const crowd=Array.from({length:36},(_,i)=>run.spawnUnit("BAT1",false,0,{x:300+(i%6)*2,y:300+Math.floor(i/6)*2}));
-  run.enemies=crowd;
-  run.spaceEnemies();
-  const crowdBuckets=new Set(cells.values()),live=new Set(crowd);
-  assert.ok([...cells.values()].every(bucket=>bucket.length>0&&bucket.every(e=>live.has(e))));
-  assert.ok(buckets.every(bucket=>bucket.every(e=>live.has(e))));
-  assert.ok(buckets.length>=[...cells.values()].length);
-  const highWater=buckets.length;
-  run.enemies=crowd.slice(0,2);
-  run.spaceEnemies();
-  assert.equal(buckets.length,highWater);
-  const pair=new Set(run.enemies);
-  assert.ok(buckets.some(bucket=>crowdBuckets.has(bucket)));
-  assert.ok(buckets.every(bucket=>bucket.every(e=>pair.has(e))));
-  const probe=run.spawnUnit("BAT1",false,0,{x:crowd[0].x+3,y:crowd[0].y});
-  run.enemies=[probe];
+  let crowd=Array.from({length:36},(_,i)=>run.spawnUnit("BAT1",false,0,{x:300+(i%6)*2,y:300+Math.floor(i/6)*2}));
+  run.enemies=crowd;run.spaceEnemies();
+  const stale=new WeakRef(crowd.at(-1)),probe=run.spawnUnit("BAT1",false,0,{x:crowd[0].x+3,y:crowd[0].y});
+  crowd=null;run.enemies=[probe];
   const probeAt=[probe.x,probe.y];
   run.spaceEnemies();
   assert.deepEqual([probe.x,probe.y],probeAt);
-  assert.deepEqual([...cells.values()].flatMap(bucket=>bucket),[probe]);
+  assert.equal(Object.keys(run).join(),keys);
+  await new Promise(setImmediate);gc();
+  assert.equal(stale.deref(),undefined);
 });
 
 test("crowd spacing keeps the pre-optimization positions and checksum",()=>{
@@ -132,6 +118,39 @@ test("crowd spacing keeps the pre-optimization positions and checksum",()=>{
   assert.ok(Math.abs(run.enemies.reduce((sum,e)=>sum+e.x*3+e.y*7,0)-1763.7279892712909)<1e-9);
   assert.deepEqual(run.enemies.slice(0,3).map(e=>[e.x,e.y]),
     [[6.184807950630784,-45.04100404679775],[168.2849122607579,-144.02633401183752],[-105.6435673373148,8.399190526442977]]);
+});
+
+test("crowd spacing visits cells in insertion order across large bodies and wrapped grid slots",()=>{
+  const build=()=>{
+    const run=new Survivor(0,0,()=>.5);let seed=91;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<240;i++){
+      const sx=i%12===0?5120:0,sy=i%12===6?-5120:0;
+      const e=run.spawnUnit("BAT1",false,0,{x:random()*600-300+sx,y:random()*400-200+sy});
+      Object.assign(e,{bodyX:random()*20-10,bodyY:random()*20-10,bodyR:i%40===0?90+random()*60:6+random()*20,hp:100});
+    }
+    return run;
+  };
+  const listed=enemies=>{
+    const cells=new Map();let largest=0;
+    for(const e of enemies){
+      const range=e.bodyR+largest,cx=e.x+e.bodyX,cy=e.y+e.bodyY;let x0=e.x,y0=e.y;
+      for(let y=Math.floor((cy-range)/80);y<=Math.floor((cy+range)/80);y++)for(let x=Math.floor((cx-range)/80);x<=Math.floor((cx+range)/80);x++)for(const other of cells.get(x+","+y)||[]){
+        let dx=x0+e.bodyX-other.x-other.bodyX,dy=y0+e.bodyY-other.y-other.bodyY;
+        const gap=e.bodyR+other.bodyR,d2=dx*dx+dy*dy;
+        if(d2>=gap*gap)continue;
+        const d=Math.sqrt(d2),delta=((gap-d)*.5+.00018)/(d||1);
+        if(!d){dx=Math.cos(e.id*2.4);dy=Math.sin(e.id*2.4)}
+        e.x+=dx*delta;e.y+=dy*delta;other.x-=dx*delta;other.y-=dy*delta;x0=e.x;y0=e.y;
+      }
+      const key=Math.floor((x0+e.bodyX)/80)+","+Math.floor((y0+e.bodyY)/80);
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(e);largest=Math.max(largest,e.bodyR);
+    }
+  };
+  const grid=build(),expected=build();
+  for(let i=0;i<4;i++){grid.spaceEnemies();listed(expected.enemies)}
+  assert.deepEqual(grid.enemies.map(e=>[e.x,e.y]),expected.enemies.map(e=>[e.x,e.y]));
 });
 
 test("Rex evolves with armor and his disc bursts when a fast shot reaches a wall",()=>{
@@ -530,4 +549,16 @@ test("Flamethrower pickup fires a long stream at its original width",()=>{
   assert.equal(old.hp,95);assert.equal(far.hp,95);assert.equal(side.hp,100);assert.equal(past.hp,100);
   const fx=run.fx.find(f=>f.k==="flame");
   assert.deepEqual([fx.r,fx.width,fx.a,fx.x,fx.y],[364,52,0,0,0]);
+});
+
+test("a blast resolves against the enemies and crates present when it starts",()=>{
+  const run=new Survivor(),hits=[];
+  const first=run.spawnUnit("BAT1",false,0,{x:20,y:0});
+  run.crates.push({id:"light/test",crate:true,x:30,y:0,r:10,hp:5,maxHp:5});
+  run.damage=e=>{
+    hits.push(e.id);
+    if(hits.length===1)run.enemies.push({...first,id:-1});
+  };
+  run.blast("thermal",0,0,100,1,"circle");
+  assert.deepEqual(hits,[first.id,"light/test"]);
 });

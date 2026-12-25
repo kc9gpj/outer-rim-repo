@@ -703,7 +703,13 @@ function gungan(g,p){
   bone(g,skin,shade,-2,-9,1,-5,6,-6,1.4,1,.8);
 }
 const FOES=[rat,tusken,scav,snow,wampa,probe,scout,seeker,speeder,geo,b1,droideka,flea,acolyte,sentry,boardingTrooper,royalGuard,cannonTrooper,gungan,b1,droideka],BOSSES=[crawler,atst,commander,acklay,inquisitor,fyyar,(g,p)=>hero(g,13,0,-5,.93,true,{walking:true,walkCycle:p/TAU})];
-const bodyFrames=new Map(),troopSheets=new Map(),frameBounds=new WeakMap();
+const bodyFrames=new Map(),troopSheets=new Map(),frameBounds=new WeakMap(),cellAreas=new WeakMap();
+function cellArea(bounds,f){
+  if(!bounds)return null;
+  const [left,right,top,bottom]=bounds,x0=Math.max(0,Math.min(f<0?160-right:left,58)-2),x1=Math.min(160,Math.max(f<0?160-left:right,102)+2);
+  const y0=Math.max(0,Math.min(top,88)-2),y1=Math.min(128,Math.max(bottom,104)+2);
+  return [x0,y0,x1-x0,y1-y0];
+}
 let cachedSector=-1;
 function darkDuelist(g,p,desann){
   const stride=Math.sin(p)*2;
@@ -1047,9 +1053,15 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
     cell=document.createElement("canvas");cell.width=160;cell.height=128;
     const c=cell.getContext("2d");c.imageSmoothingEnabled=false;c.translate(80,80);c.scale(f*2,2);
     c.fillStyle="#06090e77";c.beginPath();c.ellipse(0,8,11,3.6,0,0,TAU);c.fill();
-    c.drawImage(enemyBody(w,role,false,p,flash,undefined,variant,row,accent),-40,-40,80,64);sheet[pose]=cell;
+    const body=enemyBody(w,role,false,p,flash,undefined,variant,row,accent);
+    c.drawImage(body,-40,-40,80,64);sheet[pose]=cell;
+    const area=cellArea(frameBounds.get(body),f);
+    if(area)cellAreas.set(cell,area);
   }
-  g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);return;
+  const area=cellAreas.get(cell);
+  if(area){const [x,y,cw,ch]=area;g.drawImage(cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2)}
+  else g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);
+  return;
 }
 const body=enemyBody(w,role,r===2,p,e.hit>0?1:e.stasisUntil>time?2:0,e.mini,variant,row,accent),[left,right]=frameBounds.get(body)||[80,80];
 if(r&&e.refID&&!deadly&&e.bodyR>Math.max(15,(80-left)/2,(right-80)/2)*sc+12)contactRing(g,e);
