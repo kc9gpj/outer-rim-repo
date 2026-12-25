@@ -150,7 +150,7 @@ class Batch {
   end(){
     if(this.lost||this.gl.isContextLost())throw Error("Context lost");
     this.flush();
-    if(this.gl.getError()!==this.gl.NO_ERROR)throw Error("Sprite pass failed");
+    if(this.lost||this.gl.isContextLost())throw Error("Context lost");
   }
 }
 let batch,context,still=false,disabled=false,failed=false;

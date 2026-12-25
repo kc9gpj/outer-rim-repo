@@ -1,17 +1,17 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("../enemy-batch.js"),"utf8");
 function setup(available=true){
-  let creates=0,error=0,lost=false,lose;
+  let creates=0,error=0,lost=false,lose,errorReads=0;
   const noop=()=>{},matrix={a:1,b:0,c:0,d:1,e:0,f:0};
   const g={canvas:{width:1688,height:780},globalAlpha:1,globalCompositeOperation:"source-over",filter:"none",shadowBlur:0,imageSmoothingEnabled:false,
     getTransform:()=>matrix,save:noop,restore:noop,setTransform:noop,drawImage:noop};
   const states=[];g.save=()=>states.push({...g});g.restore=()=>Object.assign(g,states.pop());
   const gl=new Proxy({MAX_TEXTURE_SIZE:1,NO_ERROR:0,getExtension:()=>null,getParameter:()=>4096,getShaderParameter:()=>true,getProgramParameter:()=>true,
-    getError:()=>error,isContextLost:()=>lost},{get:(o,k)=>k in o?o[k]:noop});
+    getError:()=>{errorReads++;return error},isContextLost:()=>lost},{get:(o,k)=>k in o?o[k]:noop});
   const document={createElement(){creates++;return {getContext:kind=>kind==="webgl2"?(available?gl:null):{...g},addEventListener:(type,callback)=>{lose=callback}}}};
   const batch=vm.runInNewContext(source+";EnemyBatch",{document,Galaxy:{data:{enemies:{}}}});
   const run={world:0,t:1,fx:[],enemies:Array.from({length:600},()=>({x:0,y:0,hp:1}))};
-  return {batch,g,run,creates:()=>creates,fail:()=>{error=1},lose:()=>{lost=true;lose()}};
+  return {batch,g,run,creates:()=>creates,errorReads:()=>errorReads,fail:()=>{error=1},lose:()=>{lost=true;lose()}};
 }
 test("enemy batching is lazy and excludes light, large-canvas and overlay scenes",()=>{
   const {batch,g,run,creates}=setup();
@@ -29,10 +29,11 @@ test("unavailable WebGL falls back permanently without throwing or repeated crea
   assert.equal(batch.begin(g,run,false),false);assert.equal(creates(),1);
 });
 test("batching keeps context methods intact and requests a full redraw after GPU loss",()=>{
-  const {batch,g,run,lose}=setup(),draw=g.drawImage;
+  const {batch,g,run,lose,errorReads}=setup(),draw=g.drawImage;
   assert.equal(batch.begin(g,run,false),true);
   assert.equal(batch.sprite(g,run.enemies[0],{},0,0,32,32,0,0,32,32),true);
   assert.equal(g.drawImage,draw);assert.equal(batch.end(),true);
+  assert.equal(errorReads(),1);
   assert.equal(batch.stats.sprites,1);
   assert.equal(batch.begin(g,run,false),true);lose();
   assert.equal(batch.end(),false);assert.equal(batch.begin(g,run,false),false);
