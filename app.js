@@ -1578,6 +1578,7 @@ function draw(){
   }
   const gripMarks=new Map();
   for(const f of run.fx)if(f.k==="gripMark"&&f.victim!==undefined)gripMarks.set(f.victim,f);
+  EnemyBatch.begin(g,run,reducedMotion);
   for(const e of run.enemies){
     const padding=48*Art.enemyScale(e);
     if(e.x<ox-padding||e.x>ox+W+padding||e.y<oy-padding||e.y>oy+H+padding)continue;
@@ -1655,6 +1656,7 @@ function draw(){
       Art.poly(g,"#6fcde7aa",[6,11,10,-10,14,3]);g.restore();
     }
   }
+  if(!EnemyBatch.end()){frozenDraft=null;return draw()}
   const shield=run.fambaaShield;
   if(shield&&shield.until>run.t){
     const {x,y,r}=shield;
