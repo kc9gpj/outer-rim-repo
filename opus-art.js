@@ -1059,14 +1059,8 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
     if(area)cellAreas.set(cell,area);
   }
   const area=cellAreas.get(cell);
-   if(area){
-     const [x,y,cw,ch]=area;
-     if(typeof EnemyBatch==="undefined"||!EnemyBatch.sprite(g,e,cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2))
-       g.drawImage(cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2);
-   }else{
-     if(typeof EnemyBatch!=="undefined")EnemyBatch.flush();
-     g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);
-   }
+  if(area){const [x,y,cw,ch]=area;g.drawImage(cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2)}
+  else g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);
   return;
 }
 const body=enemyBody(w,role,r===2,p,e.hit>0?1:e.stasisUntil>time?2:0,e.mini,variant,row,accent),[left,right]=frameBounds.get(body)||[80,80];
