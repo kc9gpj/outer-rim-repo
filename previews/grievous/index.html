@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Grievous animation options</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0b131d;color:#dce8ed;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:1540px;margin:auto;padding:32px 20px}
+    h1{margin:0 0 8px;font-size:clamp(24px,4vw,36px)}
+    .intro{max-width:760px;margin:0 0 24px;color:#afc3cf}
+    .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px}
+    article{overflow:hidden;border:1px solid #2b4051;border-radius:14px;background:#111b25}
+    h2{margin:18px 20px 6px;font-size:20px}
+    article p{min-height:48px;margin:0 20px 14px;color:#afc3cf}
+    img{display:block;width:100%;height:auto;image-rendering:pixelated}
+    .actions{display:flex;align-items:center;gap:18px;padding:16px 20px}
+    button,a{color:#9cddff}
+    button{border:1px solid #54768d;border-radius:7px;padding:8px 12px;background:#172b3b;font:inherit;cursor:pointer}
+    a{text-underline-offset:3px}
+    footer{margin-top:24px;color:#afc3cf}
+    footer a{display:inline-block;margin-top:8px}
+    @media(max-width:600px){main{padding:24px 12px}article p{min-height:0}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Grievous animation options</h1>
+    <p class="intro">Current animation on the left, proposed fix on the right. The top view enlarges the face; the bottom shows the full walking character. These are previews only. No animation fix has been applied to the game.</p>
+    <section class="options" aria-label="Animated comparisons">
+      <article>
+        <h2>A · Fixed jaw</h2>
+        <p>Keep the longer jaw shape steady while the rest of the walking animation continues.</p>
+        <img src="fixed-jaw.gif" width="480" height="438" alt="Animated comparison of the current walk and a fixed jaw">
+        <div class="actions"><button type="button">Restart loop</button><a href="fixed-jaw.gif" target="_blank" rel="noopener">Open GIF</a></div>
+      </article>
+      <article>
+        <h2>B · Shorter, closed jaw</h2>
+        <p>Use the shorter jaw shape throughout the walking cycle.</p>
+        <img src="closed-jaw.gif" width="480" height="438" alt="Animated comparison of the current walk and a shorter closed jaw">
+        <div class="actions"><button type="button">Restart loop</button><a href="closed-jaw.gif" target="_blank" rel="noopener">Open GIF</a></div>
+      </article>
+      <article>
+        <h2>C · Stable jaw and neck</h2>
+        <p>Steady the jaw and central neck connection while limbs and weapons keep moving.</p>
+        <img src="stable-neck.gif" width="480" height="438" alt="Animated comparison of the current walk and a stable jaw and neck">
+        <div class="actions"><button type="button">Restart loop</button><a href="stable-neck.gif" target="_blank" rel="noopener">Open GIF</a></div>
+      </article>
+    </section>
+    <footer>
+      These GIFs loop continuously. Open this page in your browser if a chat or file preview shows a still image.<br>
+      <a href="../../">Back to the game</a>
+    </footer>
+  </main>
+  <script>
+    for(const button of document.querySelectorAll("button")){
+      button.addEventListener("click",()=>{
+        const image=button.closest("article").querySelector("img");
+        image.src=image.getAttribute("src").split("?")[0]+"?restart="+Date.now();
+      });
+    }
+  </script>
+</body>
+</html>
