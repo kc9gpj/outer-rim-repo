@@ -1302,6 +1302,7 @@ motionPreference.addEventListener("change",event=>{reducedMotion=event.matches;f
 const hitPortrait=document.createElement("canvas");
 hitPortrait.width=192;hitPortrait.height=192;
 const hurtRim=document.createElement("canvas");
+const hurtRimStates=new WeakMap();
 const sidePanel=document.createElement("canvas");
 sidePanel.width=0;
 function drawSidePanels(g,width,height,side){
@@ -1578,6 +1579,7 @@ function draw(){
   }
   const gripMarks=new Map();
   for(const f of run.fx)if(f.k==="gripMark"&&f.victim!==undefined)gripMarks.set(f.victim,f);
+  EnemyBatch.begin(g,run,reducedMotion);
   for(const e of run.enemies){
     const padding=48*Art.enemyScale(e);
     if(e.x<ox-padding||e.x>ox+W+padding||e.y<oy-padding||e.y>oy+H+padding)continue;
@@ -1655,6 +1657,7 @@ function draw(){
       Art.poly(g,"#6fcde7aa",[6,11,10,-10,14,3]);g.restore();
     }
   }
+  if(!EnemyBatch.end()){frozenDraft=null;return draw()}
   const shield=run.fambaaShield;
   if(shield&&shield.until>run.t){
     const {x,y,r}=shield;
@@ -1784,7 +1787,10 @@ function draw(){
   const side=run.survivor?Math.max(0,(cw-ch*1.6)/2):0;
   drawSidePanels(g,cw,ch,side);
   if(!reducedMotion&&run.mode==="play")CombatArt.seismicFlash(g,run.fields,cw,ch);
-  if(run.hurtGlow>0){
+  let rimState=hurtRimStates.get(run);
+  if(!rimState)hurtRimStates.set(run,rimState={});
+  const rimAlpha=CombatArt.hurtRimAlpha(rimState,run.hurtGlow,run.t);
+  if(rimAlpha>0){
     const key=cw+"x"+ch;
     if(hurtRim.key!==key){
       hurtRim.key=key;hurtRim.width=Math.max(1,Math.ceil(cw/2));hurtRim.height=Math.max(1,Math.ceil(ch/2));
@@ -1792,7 +1798,7 @@ function draw(){
       const rim=h.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.26,cw/2,ch/2,Math.hypot(cw,ch)*.5);
       rim.addColorStop(0,"transparent");rim.addColorStop(1,"rgb(220,57,53)");h.fillStyle=rim;h.fillRect(0,0,cw,ch);
     }
-    g.save();g.globalAlpha=Math.min(.3,run.hurtGlow*1.1);g.drawImage(hurtRim,0,0,cw,ch);g.restore();
+    g.save();g.globalAlpha=rimAlpha;g.drawImage(hurtRim,0,0,cw,ch);g.restore();
   }
   const vader=camps.some(c=>c?.pilot===8&&c.state==="duel")?run.enemies.find(e=>e.vader&&e.hp>0):null;
   const maul=world===6&&run.boss?run.enemies.find(e=>e.rank===2&&e.hp>0):null;

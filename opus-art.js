@@ -1015,8 +1015,9 @@ function contactRing(g,e){
 }
 function enemy(g,w,e,time,target){
 const deadly=e.refID&&(e.contact??Galaxy.data.enemies[e.refID]?.power)>=40;
-if(deadly)contactRing(g,e);
+if(deadly){if(typeof EnemyBatch!=="undefined")EnemyBatch.flush();contactRing(g,e)}
 if(e.mara||e.vader){
+  if(typeof EnemyBatch!=="undefined")EnemyBatch.flush();
   const clock=e.frozen>time?e.frozenAt??0:time;
   const cycle=Number.isFinite(clock)?clock+(e.phase||0):(e.x+e.y)*.012;
   g.save();if(e.hit>0)g.filter=softHitFlash?"brightness(1.4)":"brightness(1.9)";else if(e.stasisUntil>time)g.filter="sepia(1) saturate(5) hue-rotate(180deg) brightness(.6)";
@@ -1059,10 +1060,17 @@ if(!r&&sc===enemyArtScale&&!e.ewok&&!e.boar&&e.mini===undefined){
     if(area)cellAreas.set(cell,area);
   }
   const area=cellAreas.get(cell);
-  if(area){const [x,y,cw,ch]=area;g.drawImage(cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2)}
-  else g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);
+  if(area){
+    const [x,y,cw,ch]=area;
+    if(typeof EnemyBatch==="undefined"||!EnemyBatch.sprite(g,e,cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2))
+      g.drawImage(cell,x,y,cw,ch,e.x-40*sc+x*sc/2,groundY-40*sc+y*sc/2,cw*sc/2,ch*sc/2);
+  }else{
+    if(typeof EnemyBatch!=="undefined")EnemyBatch.flush();
+    g.drawImage(cell,e.x-40*sc,groundY-40*sc,80*sc,64*sc);
+  }
   return;
 }
+if(typeof EnemyBatch!=="undefined")EnemyBatch.flush();
 const body=enemyBody(w,role,r===2,p,e.hit>0?1:e.stasisUntil>time?2:0,e.mini,variant,row,accent),[left,right]=frameBounds.get(body)||[80,80];
 if(r&&e.refID&&!deadly&&e.bodyR>Math.max(15,(80-left)/2,(right-80)/2)*sc+12)contactRing(g,e);
 g.save();g.translate(e.x,groundY);g.scale(sc,sc);g.lineJoin="round";

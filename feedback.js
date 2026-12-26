@@ -1822,5 +1822,19 @@ const CombatArt=(()=>{
       g.fillStyle="rgba(207,234,255,"+opacity+")";g.fillRect(0,0,width,height);
     }
   }
-  return {shot,effect,field,drawCraft,grippedEnemy,airborneCanisters,seismicDrop,seismicFlash,saberColors};
+  const hurtRimWindow=.5,hurtRimHold=.22,hurtRimRise=1.5,hurtRimFall=1.1;
+  function hurtRimAlpha(state,glow,time){
+    if(!(time>=state.time))Object.assign(state,{time,glow:0,level:0,hitAt:-Infinity,sustained:false});
+    const dt=time-state.time,since=time-state.hitAt;
+    if(glow>state.glow+1e-6){state.sustained=since<hurtRimWindow;state.hitAt=time}
+    else if(state.sustained&&glow>.2)state.hitAt=time;
+    if(state.sustained){
+      const target=time-state.hitAt<hurtRimWindow?hurtRimHold:0;
+      state.level+=Math.max(-hurtRimFall*dt,Math.min(hurtRimRise*dt,target-state.level));
+      if(!target&&state.level<=0)state.sustained=false;
+    }else state.level=Math.max(0,Math.min(.3,glow*1.1));
+    state.time=time;state.glow=glow;
+    return state.level;
+  }
+  return {shot,effect,field,drawCraft,grippedEnemy,airborneCanisters,seismicDrop,seismicFlash,saberColors,hurtRimAlpha};
 })();
